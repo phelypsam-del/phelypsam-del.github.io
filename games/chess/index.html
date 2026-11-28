@@ -1756,13 +1756,14 @@ function awardCrowns(res){
 function stats(){
   const H=gameHistory(),B=H.filter(g=>!g.local&&!g.online&&g.bot!=='ghost');
   const w=B.filter(g=>g.score===1).length,l=B.filter(g=>g.score===0).length,d=B.filter(g=>g.score===.5).length;
-  let streak=0;for(const g of B){if(g.score===1)streak++;else break;}
-  let best=0,run=0;for(const g of B.slice().reverse()){if(g.score===1){run++;best=Math.max(best,run);}else run=0;}
+  const O0=H.filter(g=>g.online||g.bot==='ghost'||g.bot==='remote');
+  let streak=0;for(const g of O0){if(g.score===1)streak++;else break;}
+  let best=0,run=0;for(const g of O0.slice().reverse()){if(g.score===1){run++;best=Math.max(best,run);}else run=0;}
   const accs=B.map(g=>g.acc).filter(a=>a!=null);
   const count=(arr,key)=>{const m={};for(const g of arr)if(g[key])m[g[key]]=(m[g[key]]||0)+1;return Object.entries(m).sort((a,b)=>b[1]-a[1])[0]||null;};
   const O=H.filter(g=>g.online||g.bot==='ghost'||g.bot==='remote');
   const ow=O.filter(g=>g.score===1).length,ol=O.filter(g=>g.score===0).length,od=O.filter(g=>g.score===.5).length;
-  return{all:H.length,games:B.length,w,l,d,local:H.length-B.length-O.length,online:O.length,ow,ol,od,winPct:B.length?Math.round(100*(w+d/2)/B.length):null,streak,bestStreak:best,
+  return{all:H.length,games:B.length,w,l,d,local:H.length-B.length-O.length,online:O.length,ow,ol,od,winPct:O.length?Math.round(100*(ow+od/2)/O.length):null,streak,bestStreak:best,
     acc:accs.length?Math.round(accs.reduce((a,b)=>a+b,0)/accs.length):null,peak:store.get('peak',store.get('rating',800)),
     opening:count(H,'opening'),foe:count(B,'bot')};
 }
@@ -1806,8 +1807,8 @@ function renderHome(){
         <div class="prog"><div class="bar"><i style="width:${k.pct}%"></i></div>
           <small>${k.next?`${k.next.at-r} points to <b>${k.next.name}</b>`:'Top rank reached. Long live the Grandmaster!'}</small></div>
         <div class="pc-stats">
-          <div><b>${st.games}</b><small>games</small></div>
-          <div><b>${st.w}<i>·</i>${st.l}<i>·</i>${st.d}</b><small>W · L · D</small></div>
+          <div><b>${st.online}</b><small>online games</small></div>
+          <div><b>${st.ow}<i>·</i>${st.ol}<i>·</i>${st.od}</b><small>W · L · D</small></div>
           <div><b>${st.streak}</b><small>win streak</small></div>
           <div class="cr"><b>${totalCrowns()}<i>/</i>${BOTS.length*3}</b><small>${CROWN(true)} crowns</small></div>
         </div>
@@ -1862,10 +1863,10 @@ function renderHome(){
     v.innerHTML=`${vhead('Stats & history')}
     <div class="tiles">
       <div><b>${r}</b><small>Rating</small></div><div><b>${st.peak}</b><small>Best rating</small></div>
-      <div><b>${st.games}</b><small>Games vs computer</small></div><div><b>${st.winPct==null?'—':st.winPct+'%'}</b><small>Score</small></div>
-      <div><b>${st.acc==null?'—':st.acc+'%'}</b><small>Avg accuracy</small></div><div><b>${st.bestStreak}</b><small>Best win streak</small></div>
-      <div><b>${totalCrowns()}<i>/</i>${BOTS.length*3}</b><small>Crowns</small></div><div><b>${st.local}</b><small>Pass &amp; play games</small></div>
-      <div><b>${st.online}</b><small>Online games</small></div><div><b>${st.ow}<i>·</i>${st.ol}<i>·</i>${st.od}</b><small>Online W · L · D</small></div>
+      <div><b>${st.online}</b><small>Online games</small></div><div><b>${st.ow}<i>·</i>${st.ol}<i>·</i>${st.od}</b><small>W · L · D</small></div>
+      <div><b>${st.winPct==null?'—':st.winPct+'%'}</b><small>Score</small></div><div><b>${st.bestStreak}</b><small>Best win streak</small></div>
+      <div><b>${st.acc==null?'—':st.acc+'%'}</b><small>Avg accuracy</small></div><div><b>${totalCrowns()}<i>/</i>${BOTS.length*3}</b><small>Crowns</small></div>
+      <div><b>${st.games}</b><small>Games vs computer</small></div><div><b>${st.local}</b><small>Pass &amp; play games</small></div>
     </div>
     ${ratingChart(H)}
     <div class="favs">${st.opening?`<div><small>Most played opening</small><b>${esc(st.opening[0])}</b><span>${st.opening[1]}×</span></div>`:''}
@@ -2852,7 +2853,7 @@ CC.fetchLeaderboard=fetchLeaderboard;
 CC.online={create:onlineCreate,join:onlineJoin,findPublic:onlineFindPublic,send:onlineSend,ping:onlinePing,close:onlineClose,watch:onlineWatch,uid:myUid};
 const publish=()=>publishLeaderboard({rating:CC.getRating(),games:chess?(chess.games||0)+(chess.online||0):0,crowns:CC.totalCrowns?CC.totalCrowns():0,chuck:CC.beatChuck?CC.beatChuck():false}).catch(e=>console.warn('leaderboard',e));
 CC.publishLB=()=>{if(state.user&&!state.user.anon)publish();};
-const rows=()=>[['Chess rating',String(CC.getRating())],['Games vs computer',String(chess&&chess.games||0)],['Online games',chess?`${chess.online||0} (${chess.onlineWins||0} W · ${chess.onlineLosses||0} L · ${chess.onlineDraws||0} D)`:'0'],['Wins · Losses · Draws',chess?`${chess.wins||0} · ${chess.losses||0} · ${chess.draws||0}`:'0 · 0 · 0']];
+const rows=()=>[['Chess rating',String(CC.getRating())],['Online games',String(chess&&chess.online||0)],['Wins · Losses · Draws',chess?`${chess.onlineWins||0} · ${chess.onlineLosses||0} · ${chess.onlineDraws||0}`:'0 · 0 · 0'],['Games vs computer',String(chess&&chess.games||0)]];
 const accts=[mountAccount(document.getElementById('account'),rows),mountAccount(document.getElementById('menuAccount'),rows),mountAccount(document.getElementById('homeAccount'),rows)];
 const acct={redraw:()=>accts.forEach(a=>a.redraw())};
 onAuth(async st=>{
@@ -2870,7 +2871,7 @@ document.addEventListener('cc:rated',async e=>{
   const{rating,score}=e.detail;
   const onl=String(e.detail.bot||'').startsWith('online');
   if(chess){chess.rating=rating;if(onl){chess.online=(chess.online||0)+1;const k=score===1?'onlineWins':score===0?'onlineLosses':'onlineDraws';chess[k]=(chess[k]||0)+1;}
-    else{chess.games=(chess.games||0)+1;if(score===1)chess.wins=(chess.wins||0)+1;else if(score===0)chess.losses=(chess.losses||0)+1;else chess.draws=(chess.draws||0)+1;}}
+    else chess.games=(chess.games||0)+1;}
   try{await recordChessGame({rating,score,online:String(e.detail.bot||'').startsWith('online')});}catch(err){console.warn('Could not save game',err);}
   publish();
   acct.redraw();

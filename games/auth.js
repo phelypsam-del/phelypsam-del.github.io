@@ -64,11 +64,11 @@ export async function recordChessGame({ rating, score, online }) {
   const inc = fb.increment(1);
   const result = online
     ? (score === 1 ? { 'chess.onlineWins': inc } : score === 0 ? { 'chess.onlineLosses': inc } : { 'chess.onlineDraws': inc })
-    : (score === 1 ? { 'chess.wins': inc } : score === 0 ? { 'chess.losses': inc } : { 'chess.draws': inc });
+    : {}; // the permanent win/loss record is for online games only
   await fb.updateDoc(ref(), { 'chess.rating': rating, [online ? 'chess.online' : 'chess.games']: inc, ...result, updatedAt: fb.serverTimestamp() })
     .catch(() => savePlayer({ chess: online
       ? { rating, online: 1, onlineWins: score === 1 ? 1 : 0, onlineLosses: score === 0 ? 1 : 0, onlineDraws: score === .5 ? 1 : 0 }
-      : { rating, games: 1, wins: score === 1 ? 1 : 0, losses: score === 0 ? 1 : 0, draws: score === .5 ? 1 : 0 } }));
+      : { rating, games: 1 } }));
 }
 
 // Public leaderboard: leaderboard/{uid} holds only a display name, photo, rating and counts.
