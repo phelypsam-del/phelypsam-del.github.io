@@ -1840,19 +1840,19 @@ function renderHome(){
     v.innerHTML=`${vhead('Leaderboard')}
     <div class="tabs"><button class="${HOME.tab==='ladder'?'on':''}" data-tab="ladder">The Ladder</button><button class="${HOME.tab==='world'?'on':''}" data-tab="world">Worldwide</button></div>
     ${HOME.tab==='ladder'?`
-      <p class="lead txt">You're <b>#${myPos}</b> of ${rows.length}. Beat each opponent to collect crowns. Win cleanly (no hints or takebacks) for all 3. Games against the computer don't change your rating, so play freely. Only online games are rated.
+      <p class="lead txt">You're <b>#${myPos}</b> of ${rows.length}. Beat each opponent in <b>Play the computer</b> to collect crowns. Win cleanly (no hints or takebacks) for all 3. Games against the computer don't change your rating, so play freely. Only online games are rated.
         <span class="crtot">${CROWN(true)} ${totalCrowns()} / ${BOTS.length*3}</span></p>
       <ol class="lb">${rows.map((x,i)=>{
         if(x.me)return`<li class="lbrow me"><span class="pos">${i+1}</span>${meAvatar()}<span class="nm"><b>${esc(meName())}</b>${rankBadge(r)}</span><span class="rec"></span><span class="rt">${r}</span><span class="act"></span></li>`;
         const B=x.bot,rc=vsRecord(B.id),c=bestCrowns(B.id);
         return`<li class="lbrow${c===3?' done':''}"><span class="pos">${i+1}</span>${avatar(B)}<span class="nm"><b>${esc(B.name)}</b><small>${esc(B.tag)}</small></span>
           <span class="rec">${crownsHTML(c)}<small>${rc.w+rc.l+rc.d?`W ${rc.w} · L ${rc.l} · D ${rc.d}`:'Not played yet'}</small></span><span class="rt">${B.elo}</span>
-          <span class="act"><button class="btn sm" data-a="challenge" data-bot="${B.id}">Play</button></span></li>`;}).join('')}</ol>
+          <span class="act"></span></li>`;}).join('')}</ol>
       <h3 class="lbsec">✨ Special games <small style="color:var(--muted);font-weight:500">· unrated</small></h3>
       <ol class="lb">${SPECIALS.map(B=>{const rc=vsRecord(B.id),c=bestCrowns(B.id);
         return`<li class="lbrow${c===3?' done':''}"><span class="pos">🔮</span>${avatar(B)}<span class="nm"><b>${esc(B.name)}</b><small>${esc(B.tag)}</small></span>
           <span class="rec">${crownsHTML(c)}<small>${rc.w+rc.l+rc.d?`W ${rc.w} · L ${rc.l} · D ${rc.d}`:'Not played yet'}</small></span><span class="rt">${B.elo}</span>
-          <span class="act"><button class="btn sm" data-a="challenge" data-bot="${B.id}">Play</button></span></li>`;}).join('')}</ol>`
+          <span class="act"></span></li>`;}).join('')}</ol>`
     :`<div id="worldList" class="lbworld"><div class="empty">Loading…</div></div>`}`;
     if(HOME.tab==='world')loadWorld();
   }else if(HOME.view==='stats'){
