@@ -378,6 +378,26 @@ body.trt-theme .sq .coord{color:rgba(255,245,225,.75);text-shadow:0 1px 2px #000
 .bdg.gl{background:linear-gradient(180deg,#f0c35a,#c48d2c);color:#1d1408;box-shadow:0 0 10px rgba(240,195,90,.45)}
 .lbrow.gl1{border-color:#a37c2c;box-shadow:0 0 0 1px rgba(240,195,90,.3),0 8px 22px rgba(200,140,40,.15)}
 .lbrow .rt small{display:block;font-size:11px;font-weight:700}.lbrow .rt small.up{color:#7de0a6}.lbrow .rt small.dn{color:#ff9d93}
+.lbrow.click{cursor:pointer}.lbrow.click:hover{background:#2a241d;border-color:#4d4030}
+#profOv{z-index:300}#profOv .modal.prof{padding-top:58px;position:relative}#profOv .mback{position:absolute;top:14px;right:14px;left:auto;margin:0}
+.prof h3{margin:16px 0 8px;font-size:15px}
+.phead{display:flex;align-items:center;gap:14px;margin:6px 0 12px}.phead>.av{width:64px;height:64px;font-size:24px;flex:none}.phead>.av img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+.pid{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}.pid h2{margin:0;font-size:20px;display:flex;align-items:center;flex-wrap:wrap;gap:2px;overflow-wrap:anywhere}
+.pid small{color:var(--muted);font-size:12px;display:flex;align-items:center}.pid .flag{font-size:17px;margin-left:4px}
+.odot{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%;background:#6b6256;margin-right:5px}.odot.on{background:#3fd18f;box-shadow:0 0 6px #3fd18f}
+.prt{text-align:right}.prt b{display:block;font-size:28px;font-variant-numeric:tabular-nums}.prt small{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.1em}
+.spark{width:100%;height:80px;display:block}.sparkl{display:flex;justify-content:space-between;color:var(--muted);font-size:11px;margin-top:2px}
+.ptiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;margin-top:12px}.ptiles div{background:#221d18;border:1px solid #362e25;border-radius:10px;padding:8px;text-align:center}
+.ptiles b{display:block;font-size:16px;font-variant-numeric:tabular-nums}.ptiles small{color:var(--muted);font-size:11px}
+.pinfo{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}.pinfo span{background:#1e1a15;border-radius:10px;padding:8px}.pinfo small{display:block;color:var(--muted);font-size:11px}.pinfo b{font-size:13px}
+.pms{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:6px}
+.pm{display:grid;grid-template-columns:48px 1fr auto;gap:10px;align-items:center;background:#221d18;border:1px solid #362e25;border-radius:10px;padding:7px 10px}
+.pm .rs{font-size:12px;font-weight:800;text-align:center;border-radius:6px;padding:3px 0}.rs.w{background:#1f3a2a;color:#7de0a6}.rs.l{background:#3d2220;color:#ff9d93}.rs.d{background:#2f2b24;color:#cfc4b2}
+.pmo{min-width:0}.pmo b{font-size:14px}.pmo small{color:var(--muted);font-size:12px}.pmo .pmd{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pmr{display:flex;flex-direction:column;align-items:flex-end}.pmr small{font-size:11px;color:var(--muted)}.pmr small.up{color:#7de0a6;font-weight:700}.pmr small.dn{color:#ff9d93;font-weight:700}
+.plink{cursor:pointer}.plink:hover{text-decoration:underline}
+.bdg.bt{background:#2a1f3a;border:1px solid #8a6fd0;color:#d9c8ff}
+@media(max-width:520px){.pinfo{grid-template-columns:1fr 1fr}.phead{flex-wrap:wrap}.phead>.av{width:52px;height:52px}.pid{flex:1 1 60%}.prt{flex-basis:100%;text-align:left;display:flex;align-items:baseline;gap:8px}.prt b{font-size:24px;display:inline}.ptiles{grid-template-columns:1fr 1fr}}
 .lbrow .rt{font-weight:800;font-size:18px;text-align:right;font-variant-numeric:tabular-nums}
 .lbrow .act{text-align:right}
 .lbrow.me{background:linear-gradient(90deg,#3a2f1a,#2a2318);border-color:#a37c2c;box-shadow:0 0 0 1px rgba(240,195,90,.25)}
@@ -545,6 +565,13 @@ body.trt-theme .sq .coord{color:rgba(255,245,225,.75);text-shadow:0 1px 2px #000
   <div class="hwrap">
     <div class="htop"><a class="hlink" href="../">← All games</a><div class="hright"><button class="abtn" id="abHome" type="button" aria-label="Sound settings">🔊</button><div id="homeAccount"></div></div></div>
     <div id="homeView"></div>
+  </div>
+</div>
+
+<div class="overlay" id="profOv">
+  <div class="modal wide prof">
+    <button class="mback" type="button" data-p="close">✕ Close</button>
+    <div id="profBody"></div>
   </div>
 </div>
 
@@ -1547,7 +1574,7 @@ function render(){
   const B=S.bot||BOTS[3],rating=store.get('rating',800);
   const who=side=>S.local?`${avatar(side==='w'?PW:PB,S.moods&&S.moods[side])}<span>${sideName(side)}${(G.w?'w':'b')===side&&!S.over?' <span class="elo">to move</span>':''}</span>`
     :side===(S.human||'w')?`${meAvatar()}<span>${meName()} <span class="elo">${rating}</span></span>`:`${avatar(B,botMood())}<span>${B.name} <span class="elo">${B.show||B.elo||''}</span></span>`;
-  $('oppWho').innerHTML=who(topSide());$('meWho').innerHTML=who(bottomSide());
+  $('oppWho').innerHTML=who(topSide());$('oppWho').classList.toggle('plink',!!(S.ghost&&S.bot&&(S.bot.rid||S.bot.name)));$('meWho').innerHTML=who(bottomSide());
   // captured
   const capW=[],capB=[];for(const h of S.hist)if(h.m.cap)(isW(h.m.cap)?capW:capB).push(up(h.m.cap));
   const srt=a=>a.sort((x,y)=>VAL[y]-VAL[x]);
@@ -1901,17 +1928,18 @@ function ratingChart(H){
     <circle cx="${x(pts.length-1)}" cy="${y(pts[pts.length-1])}" r="4" fill="#e4b54e"/></svg></div>`;
 }
 let WORLD={real:[],at:0,err:null};
+let WROWS=[];
 function drawWorld(){
   const el=$('worldList');if(!el)return;
   const A=window.ChessCoach.authInfo?window.ChessCoach.authInfo():null,myId=A&&A.user&&!A.user.anon?A.user.uid:null;
-  const rows=worldRows(WORLD.real);let shown=rows.slice(0,50);
+  const rows=WROWS=worldRows(WORLD.real);let shown=rows.slice(0,50);
   const mi=myId?rows.findIndex(x=>x.uid===myId):-1;if(mi>=50)shown=shown.concat([rows[mi]]);
   const badge=(x,i)=>(x.chuck?`<span class="bdg bc" title="The legendary chuckisurmom">${CROWN(true)}</span>`:'')+(i===0?'<span class="bdg gl" title="Global Leader: #1 in the world">GL</span>':'');
   el.innerHTML=(myId?'':'<p class="lead">Sign in with Google to put your name on the board.</p>')+
     `<p class="lead small txt">Updates live. ${rows[0].chuck?'To take the <b>GL</b> badge you\'ll have to beat <b>chuckisurmom</b> and pass his 1550 rating. Find him in quick match, if you\'re lucky.':''}</p>`+
     `<ol class="lb">${shown.map(x=>{const i=rows.indexOf(x),d=x.delta||0;
       const av=x.photo?`<span class="av"><img src="${esc(x.photo)}" alt="" referrerpolicy="no-referrer"></span>`:avatar({id:'w'+(x.id||x.uid||i),name:x.name||'?',col:x.col||'#6b5a3e'});
-      return`<li class="lbrow${x.uid&&x.uid===myId?' me':''}${i===0?' gl1':''}"><span class="pos">${i+1}</span>${av}
+      return`<li class="lbrow click${x.uid&&x.uid===myId?' me':''}${i===0?' gl1':''}" data-wi="${i}"><span class="pos">${i+1}</span>${av}
         <span class="nm"><b>${esc(x.name||'Player')}${badge(x,i)}</b>${rankBadge(x.rating)}</span>
         <span class="rec"><small>${x.games||0} games</small>${x.crowns?`<small>${CROWN(true)} ${x.crowns}</small>`:''}</span>
         <span class="rt">${x.rating}${d?`<small class="${d>0?'up':'dn'}">${d>0?'▲':'▼'}${Math.abs(d)}</small>`:''}</span>
@@ -1930,7 +1958,8 @@ async function loadWorld(){
 }
 setInterval(()=>{if(homeOpen()&&HOME.view==='board'&&HOME.tab==='world')loadWorld();},12000);
 $('home').addEventListener('click',e=>{
-  const t=e.target.closest('[data-a],[data-tab],[data-lesson],[data-course]');if(!t)return;
+  const t=e.target.closest('[data-a],[data-tab],[data-lesson],[data-course],[data-wi]');if(!t)return;
+  if(t.dataset.wi!=null){const x=WROWS[+t.dataset.wi];if(x)openProfile(x.real?x:x.id);return;}
   if(t.dataset.lesson!=null){startLesson(+t.dataset.lesson,0);return;}
   if(t.dataset.course){startSession(t.dataset.course);return;}
   if(t.dataset.tab){HOME.tab=t.dataset.tab;renderHome();return;}
@@ -2353,6 +2382,107 @@ function netLost(bye){
 }
 function renderNet(){}
 
+
+/* ================= PLAYER PROFILES ================= */
+const strHash=str=>{let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;};
+const FLAGS=['🇺🇸','🇺🇸','🇺🇸','🇬🇧','🇨🇦','🇩🇪','🇫🇷','🇪🇸','🇮🇹','🇳🇱','🇵🇱','🇺🇦','🇮🇳','🇮🇳','🇧🇷','🇲🇽','🇦🇷','🇯🇵','🇰🇷','🇵🇭','🇦🇺','🇸🇪','🇳🇴','🇹🇷','🇳🇬','🇿🇦','🇨🇿','🇭🇺','🇮🇪','🇵🇹'];
+const BIOS=['blitz addict','London System or nothing','just here to have fun','trying to hit 1500 this year','i play too much bullet','learning the Sicilian','gg wp always','dad, coffee, chess','sorry for the premoves','no takebacks in real life either','e4 best by test','queen sacrifice enjoyer','endgames > openings','','','','playing between classes','rated 1200 in my dreams','I resign too early'];
+const POPULAR=()=>OPENINGS.filter(o=>o.m.length>=3&&o.m.length<=8);
+function rosterById(id){return ROSTER.find(b=>b.id===id);}
+function findPlayerRef(name){const b=ROSTER.find(x=>x.name===name);return b?{id:b.id}:name===CHUCK.name?{id:'chuck'}:null;}
+// ratings over time for anyone generated (roster players use their real drift)
+function fakeRatingAt(ref,t){if(ref.id==='chuck')return CHUCK.rating;const b=rosterById(ref.id);if(b)return rosterAt(b,t);
+  const r=mulberry(strHash(ref.name||'x'));return Math.round((ref.base||1000)+(10+r()*25)*Math.sin(t/(20+r()*60)+r()*6.28));}
+function fakeMeta(ref){
+  const b=rosterById(ref.id),chuck=ref.id==='chuck',name=chuck?CHUCK.name:b?b.name:ref.name;
+  const r=mulberry(strHash('p:'+name)),t=Date.now()/60000;
+  const g0=chuck?3100:b?b.g0:Math.floor(40+r()*600),gi=chuck?7:b?b.gi:6+r()*20;
+  const games=g0+Math.max(0,Math.floor((t-RT0)/gi));
+  const rating=chuck?CHUCK.rating:b?rosterAt(b,t):(ref.base||1000);
+  const wr=chuck?.72:Math.min(.6,Math.max(.4,.44+(rating-900)/9000+(r()-.5)*.08)),dr=.04+r()*.07;
+  const w=Math.round(games*wr),d=Math.round(games*dr),l=Math.max(0,games-w-d);
+  const joined=chuck?new Date(2023,2,14):new Date(2024,0,1+Math.floor(r()*1000));
+  const favMode=chuck?'blitz5':['bullet','blitz3','blitz5','blitz5','rapid','casual'][Math.floor(r()*6)];
+  const P=POPULAR();const fav=chuck?'Sicilian Defense':P[Math.floor(r()*P.length)].name;
+  const on=Math.sin(t/(30+r()*90)+r()*6.28)>.35;const seen=on?0:Math.floor(3+r()*55+((t/17)%40));
+  return {ref:{id:chuck?'chuck':b?b.id:null,name,base:rating},name,col:chuck?'#c9a64a':b?b.col:'#6b8fd0',chuck,rating,games,w,l,d,joined,favMode,fav,gi,g0,
+    flag:chuck?'🇺🇸':FLAGS[Math.floor(r()*FLAGS.length)],bio:chuck?'you know who i am 👑':BIOS[Math.floor(r()*BIOS.length)],online:on,seen,
+    crowns:chuck?24:b?b.cr:Math.floor(r()*8)};
+}
+// the last few games a generated player has played: same answers for everyone, new games keep appearing
+function fakeMatches(M,n){
+  const out=[],now=Date.now()/60000,last=M.games;
+  const others=ROSTER.filter(b=>b.name!==M.name);
+  for(let k=last;k>last-n&&k>0;k--){
+    const tEnd=RT0+(k-M.g0)*M.gi;const r=mulberry(strHash(M.name+':'+k));
+    const myR=fakeRatingAt(M.ref,tEnd);
+    let opp=null,oppR=0;
+    if(!M.chuck&&myR>1380&&r()<.06){opp={name:CHUCK.name,id:'chuck'};oppR=CHUCK.rating;}
+    else{const near=others.filter(b=>Math.abs(rosterAt(b,tEnd)-myR)<=220);const pool=near.length?near:others;const o=pool[Math.floor(r()*pool.length)];opp={name:o.name,id:o.id};oppR=rosterAt(o,tEnd);}
+    const exp=1/(1+Math.pow(10,(oppR-myR)/400))+(M.chuck?.25:0)-(opp.id==='chuck'?.3:0),x=r();
+    const res=x<.06?'D':x<.06+exp*.94?'W':'L';
+    const how=res==='D'?['draw by agreement','stalemate','repetition','insufficient material'][Math.floor(r()*4)]:['checkmate','resignation','resignation','time','checkmate'][Math.floor(r()*5)];
+    const mode=r()<.6?M.favMode:MODES[Math.floor(r()*MODES.length)].id;
+    const P=POPULAR();const op=r()<.25&&M.fav?M.fav:P[Math.floor(r()*P.length)].name;
+    const chg=res==='D'?Math.round((oppR-myR)/60):Math.round((res==='W'?1:-1)*(8+r()*8-(res==='W'?1:-1)*(myR-oppR)/80));
+    out.push({res,how,opp,oppR,myR,mode,op,moves:Math.floor(16+r()*r()*60+r()*8),t:tEnd*60000,chg,side:r()<.5?'w':'b'});
+  }
+  return out;
+}
+function sparkSVG(pts){
+  if(pts.length<2)return'';const lo=Math.min(...pts)-10,hi=Math.max(...pts)+10,W=520,H=90;
+  const xy=pts.map((v,i)=>[i/(pts.length-1)*W,H-(v-lo)/(hi-lo)*H]);
+  const d=xy.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
+  return`<svg class="spark" viewBox="0 0 ${W} ${H+4}" preserveAspectRatio="none"><path d="${d} L${W} ${H+4} L0 ${H+4}Z" fill="rgba(240,195,90,.12)"/><path d="${d}" fill="none" stroke="#f0c35a" stroke-width="2.2" vector-effect="non-scaling-stroke"/></svg>`;
+}
+const RESC={W:['Win','w'],L:['Loss','l'],D:['Draw','d']};
+function matchRow(m){
+  const M=modeById(m.mode),pr=m.opp.id?`data-prof-id="${m.opp.id}"`:m.opp.me?'data-prof-id="me"':'';
+  return`<li class="pm"><span class="rs ${RESC[m.res][1]}">${RESC[m.res][0]}</span>
+    <span class="pmo"><b ${pr} class="${pr?'plink':''}">${esc(m.opp.name)}</b> <small>${m.oppR||''}</small><small class="pmd">${esc(m.how)} · ${m.moves} moves · ${esc(M.name)}${M.t?' '+M.sub:''}${m.op?' · '+esc(m.op):''}</small></span>
+    <span class="pmr">${m.chg!=null?`<small class="${m.chg>0?'up':m.chg<0?'dn':''}">${m.chg>0?'+':''}${m.chg}</small>`:''}<small>${ago(m.t)}</small></span></li>`;
+}
+function profBadges(x,isTop){return(x.chuck&&x.ref&&x.ref.id==='chuck'?`<span class="bdg bc" title="The legendary chuckisurmom">${CROWN(true)}</span>`:'')+(isTop?'<span class="bdg gl" title="Global Leader: #1 in the world">GL</span>':'')+(x.beatChuck?`<span class="bdg bt" title="Has beaten chuckisurmom">⚔ chuck</span>`:'');}
+function openProfile(key){
+  // key: roster id, 'chuck', 'me', or {real row}
+  const rows=worldRows(WORLD.real),top=rows[0];
+  let h='';
+  if(key==='me'||(key&&key.uid&&window.ChessCoach.authInfo&&(()=>{const A=window.ChessCoach.authInfo();return A&&A.user&&A.user.uid===key.uid;})())){
+    const r=store.get('rating',800),st=stats(),H=gameHistory();
+    const isTop=top&&top.uid&&key.uid===top.uid;
+    const ms=H.filter(g=>g.net||!g.local).slice(0,12).map(g=>({res:g.score===1||(g.net&&g.winner&&g.winner===g.side)?'W':g.score===0||(g.net&&g.winner&&g.winner!==g.side)?'L':'D',how:{mate:'checkmate',resign:'resignation',time:'time',abandon:'abandoned'}[g.type]||g.type||'',
+      opp:g.net?{name:g.net,id:(findPlayerRef(g.net)||{}).id}:{name:botById(g.bot).name+' (computer)'},oppR:g.net?null:botById(g.bot).elo,mode:g.mode,op:g.opening,moves:g.moves||0,t:g.t,chg:null}));
+    h=`<div class="phead">${meAvatar()}<div class="pid"><h2>${esc(meName())}${profBadges({beatChuck:store.get('beatChuck',false)},isTop)}</h2>${rankBadge(r)}<small>This is you</small></div><div class="prt"><b>${r}</b><small>rating</small></div></div>
+      <div class="ptiles"><div><b>${st.all||0}</b><small>Games</small></div><div><b>${st.w}·${st.l}·${st.d}</b><small>W · L · D</small></div><div><b>${st.peak}</b><small>Best</small></div><div><b>${totalCrowns()}</b><small>Crowns</small></div></div>
+      <h3>Recent matches</h3>${ms.length?`<ol class="pms">${ms.map(matchRow).join('')}</ol>`:'<div class="empty">No games yet.</div>'}`;
+  }else if(key&&key.uid){ // a real signed-in player
+    const isTop=top===rows.find(x=>x.uid===key.uid);
+    h=`<div class="phead">${key.photo?`<span class="av big"><img src="${esc(key.photo)}" alt="" referrerpolicy="no-referrer"></span>`:avatar({id:'u'+key.uid,name:key.name||'?',col:'#6b5a3e'})}
+      <div class="pid"><h2>${esc(key.name||'Player')}${profBadges({beatChuck:key.chuck},isTop)}</h2>${rankBadge(key.rating||800)}</div><div class="prt"><b>${key.rating||800}</b><small>rating</small></div></div>
+      <div class="ptiles"><div><b>${key.games||0}</b><small>Games</small></div><div><b>${key.crowns||0}</b><small>Crowns</small></div><div><b>#${rows.indexOf(rows.find(x=>x.uid===key.uid))+1}</b><small>World rank</small></div></div>
+      <div class="empty">This player keeps their match history private.</div>`;
+  }else{
+    const M=fakeMeta(typeof key==='string'?{id:key}:key);
+    const isTop=top&&((M.chuck&&top.id==='chuck')||(M.ref.id&&top.id===M.ref.id));
+    const pts=[];const t=Date.now()/60000;for(let i=29;i>=0;i--)pts.push(fakeRatingAt(M.ref,t-i*1440));
+    const peak=Math.max(...pts),mine=gameHistory().filter(g=>g.online&&g.net===M.name).slice(0,5).map(g=>({res:g.winner?(g.winner===g.side?'L':'W'):'D',how:{mate:'checkmate',resign:'resignation',time:'time'}[g.type]||g.type||'',opp:{name:meName(),me:true},oppR:store.get('rating',800),mode:g.mode,op:g.opening,moves:g.moves||0,t:g.t,chg:null}));
+    const ms=mine.concat(fakeMatches(M,12)).sort((a,b)=>b.t-a.t).slice(0,12);
+    const md=modeById(M.favMode),pct=Math.round(M.w/Math.max(1,M.games)*100);
+    h=`<div class="phead">${avatar({id:'p'+(M.ref.id||M.name),name:M.name,col:M.col})}<div class="pid"><h2>${esc(M.name)} <span class="flag">${M.flag}</span>${profBadges(M,isTop)}</h2>${rankBadge(M.rating)}
+        <small><i class="odot ${M.online?'on':''}"></i><span>${M.online?'Online now':'Last seen '+M.seen+'m ago'}${M.bio?' · '+esc(M.bio):''}</span></small></div><div class="prt"><b>${M.rating}</b><small>rating</small></div></div>
+      ${sparkSVG(pts)}<div class="sparkl"><small>30 days ago</small><small>Peak ${peak}</small><small>Now</small></div>
+      <div class="ptiles"><div><b>${M.games.toLocaleString()}</b><small>Games</small></div><div><b>${M.w.toLocaleString()}·${M.l.toLocaleString()}·${M.d.toLocaleString()}</b><small>W · L · D</small></div><div><b>${pct}%</b><small>Wins</small></div><div><b>${M.crowns}</b><small>Crowns</small></div></div>
+      <div class="pinfo"><span><small>Member since</small><b>${M.joined.toLocaleDateString(undefined,{month:'short',year:'numeric'})}</b></span><span><small>Favourite opening</small><b>${esc(M.fav)}</b></span><span><small>Plays mostly</small><b>${esc(md.name)}${md.t?' '+md.sub:''}</b></span></div>
+      <h3>Recent matches</h3><ol class="pms">${ms.map(matchRow).join('')}</ol>`;
+  }
+  $('profBody').innerHTML=h;$('profOv').classList.add('on');$('profOv').querySelector('.modal').scrollTop=0;
+}
+$('profOv').addEventListener('click',e=>{
+  if(e.target===$('profOv')||e.target.closest('[data-p="close"]')){$('profOv').classList.remove('on');return;}
+  const l=e.target.closest('[data-prof-id]');if(l)openProfile(l.dataset.profId);
+});
+
+$('oppWho').addEventListener('click',()=>{if(S.ghost&&S.bot)openProfile(S.bot.rid||{name:S.bot.name,base:S.bot.elo});});
 /* ================= LEARN: tutorial lessons with the coach ================= */
 const isMateNow=()=>inCheck(G.w)&&legal(false).length===0;
 const LESSONS=[
@@ -2566,7 +2696,7 @@ function rosterNow(){const t=Date.now()/60000;
 const CHUCK={name:'chuckisurmom',rating:1550};
 const chuckRow=()=>({id:'chuck',name:CHUCK.name,col:'#c9a64a',bot:true,chuck:true,rating:CHUCK.rating,delta:0,games:3100+Math.max(0,Math.floor((Date.now()/60000-RT0)/7)),crowns:24});
 function chuckBot(){const V=BOTS.find(b=>b.id==='viktor')||BOTS[4],q=[''];
-  return {id:'ghost',ghost:true,chuck:true,name:CHUCK.name,elo:CHUCK.rating,col:'#c9a64a',tag:'Global leader',depth:V.depth,noise:V.noise*.85,rand:0,book:1,aggr:V.aggr,
+  return {id:'ghost',ghost:true,chuck:true,rid:'chuck',name:CHUCK.name,elo:CHUCK.rating,col:'#c9a64a',tag:'Global leader',depth:V.depth,noise:V.noise*.85,rand:0,book:1,aggr:V.aggr,
     think:[900,3600],lines:{hi:q,cap:q,lost:q,check:q,win:q,lose:q,draw:q}};}
 // who's #1: chuck stays on top unless a real player has beaten him AND passed his rating
 function worldRows(real){
@@ -2586,7 +2716,7 @@ function ghostMake(){
   const near=BOTS.slice().sort((a,b)=>Math.abs(a.elo-elo)-Math.abs(b.elo-elo))[0];
   const cols=['#5b8fd0','#d0795b','#6fb37d','#a777c9','#c9a64a','#5bb6c9','#c95b7e','#8a9a5b'];
   const quiet=[''];
-  return {id:'ghost',ghost:true,name:pick?pick.name:ghostName(),elo,col:pick?pick.col:cols[Math.floor(Math.random()*cols.length)],tag:'Online player',
+  return {id:'ghost',ghost:true,rid:pick?pick.id:null,name:pick?pick.name:ghostName(),elo,col:pick?pick.col:cols[Math.floor(Math.random()*cols.length)],tag:'Online player',
     depth:near.depth,noise:near.noise*(.8+Math.random()*.5),rand:near.rand,book:Math.min(1,near.book+.1),aggr:near.aggr,
     think:[700+Math.random()*600,2600+Math.random()*3400],
     lines:{hi:quiet,cap:quiet,lost:quiet,check:quiet,win:quiet,lose:quiet,draw:quiet}};
@@ -2735,14 +2865,14 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt">🎉 The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-11-28e';
+const GAME_VERSION='2026-11-28f';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.textContent=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
 document.getElementById('updX').onclick=()=>bar.classList.remove('on');
 // just updated? say so once
 try{const seen=localStorage.getItem('cc_ver');localStorage.setItem('cc_ver',GAME_VERSION);
-  if(seen&&seen!==GAME_VERSION){show('🌍 The worldwide leaderboard is live! Can you dethrone chuckisurmom?',false);setTimeout(()=>bar.classList.remove('on'),6000);}}catch(e){}
+  if(seen&&seen!==GAME_VERSION){show('👤 New: tap any player on the worldwide leaderboard to see their profile and recent matches.',false);setTimeout(()=>bar.classList.remove('on'),6000);}}catch(e){}
 // a newer version was published while this page is open
 let found=false;
 async function check(){
