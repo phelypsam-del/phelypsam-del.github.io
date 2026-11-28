@@ -69,10 +69,10 @@ export async function recordChessGame({ rating, score }) {
 
 // Public leaderboard: leaderboard/{uid} holds only a display name, photo, rating and counts.
 const shortName = n => { const p = String(n || 'Player').trim().split(/\s+/); return p.length > 1 ? `${p[0]} ${p[p.length - 1][0]}.` : p[0]; };
-export async function publishLeaderboard({ rating, games, crowns }) {
+export async function publishLeaderboard({ rating, games, crowns, chuck }) {
   if (!state.user || !db) return;
   await fb.setDoc(fb.doc(db, 'leaderboard', state.user.uid), {
-    name: shortName(state.user.name), photo: state.user.photo || '', rating, games: games || 0, crowns: crowns || 0,
+    name: shortName(state.user.name), photo: state.user.photo || '', rating, games: games || 0, crowns: crowns || 0, chuck: !!chuck,
     updatedAt: fb.serverTimestamp() }, { merge: true });
 }
 export async function fetchLeaderboard(n = 50) {

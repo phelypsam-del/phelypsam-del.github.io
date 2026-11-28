@@ -373,6 +373,11 @@ body.trt-theme .sq .coord{color:rgba(255,245,225,.75);text-shadow:0 1px 2px #000
 .lbrow .nm small{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lbrow .rec{display:flex;flex-direction:column;align-items:flex-end;gap:3px}.lbrow .rec small{color:var(--muted);font-size:12px;white-space:nowrap;display:inline-flex;align-items:center;gap:3px}
 .lbrow .rec small .crown{width:12px;height:12px}
+.bdg{display:inline-flex;align-items:center;justify-content:center;margin-left:6px;vertical-align:middle;border-radius:6px;font-size:10px;font-weight:900;letter-spacing:.04em;height:18px;padding:0 5px}
+.bdg.bc{background:#3a2d12;border:1px solid #c9a64a}.bdg.bc .crown{width:13px;height:13px}
+.bdg.gl{background:linear-gradient(180deg,#f0c35a,#c48d2c);color:#1d1408;box-shadow:0 0 10px rgba(240,195,90,.45)}
+.lbrow.gl1{border-color:#a37c2c;box-shadow:0 0 0 1px rgba(240,195,90,.3),0 8px 22px rgba(200,140,40,.15)}
+.lbrow .rt small{display:block;font-size:11px;font-weight:700}.lbrow .rt small.up{color:#7de0a6}.lbrow .rt small.dn{color:#ff9d93}
 .lbrow .rt{font-weight:800;font-size:18px;text-align:right;font-variant-numeric:tabular-nums}
 .lbrow .act{text-align:right}
 .lbrow.me{background:linear-gradient(90deg,#3a2f1a,#2a2318);border-color:#a37c2c;box-shadow:0 0 0 1px rgba(240,195,90,.25)}
@@ -1011,6 +1016,8 @@ function endGame(res){
   if(res.winner)score=res.winner===S.human?1:0;
   if(!S.local)S.chat={text:pickLine(B,score===1?'lose':score===0?'win':'draw')};
   S.ratingChange=null; // games against the computer never change your rating
+  if(S.ghost&&S.bot.chuck&&res.winner===S.human&&!store.get('beatChuck',false)){store.set('beatChuck',true);try{window.ChessCoach.publishLB&&window.ChessCoach.publishLB();}catch(e){}
+    setTimeout(()=>{S.card={q:null,title:'👑 You beat chuckisurmom!',text:`That's half the job. Get your rating past <b>${CHUCK.rating}</b> and the <b>GL</b> badge and the #1 spot are yours.`};render();},400);}
   if(!S.local&&!(S.net||S.ghost)&&!B.special&&S.hist.length>=2&&!S.rated){
     S.rated=true;const r0=store.get('rating',800); // counted once for your win/loss record only
     try{document.dispatchEvent(new CustomEvent('cc:rated',{detail:{rating:r0,before:r0,score,bot:B.id,botElo:B.elo,mode:S.mode.id}}));}catch(e){}
@@ -1893,22 +1900,35 @@ function ratingChart(H){
     <path d="${d} L${x(pts.length-1)} ${Hh} L${x(0)} ${Hh}Z" fill="url(#rg)"/><path d="${d}" fill="none" stroke="#e4b54e" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
     <circle cx="${x(pts.length-1)}" cy="${y(pts[pts.length-1])}" r="4" fill="#e4b54e"/></svg></div>`;
 }
+let WORLD={real:[],at:0,err:null};
+function drawWorld(){
+  const el=$('worldList');if(!el)return;
+  const A=window.ChessCoach.authInfo?window.ChessCoach.authInfo():null,myId=A&&A.user&&!A.user.anon?A.user.uid:null;
+  const rows=worldRows(WORLD.real);let shown=rows.slice(0,50);
+  const mi=myId?rows.findIndex(x=>x.uid===myId):-1;if(mi>=50)shown=shown.concat([rows[mi]]);
+  const badge=(x,i)=>(x.chuck?`<span class="bdg bc" title="The legendary chuckisurmom">${CROWN(true)}</span>`:'')+(i===0?'<span class="bdg gl" title="Global Leader: #1 in the world">GL</span>':'');
+  el.innerHTML=(myId?'':'<p class="lead">Sign in with Google to put your name on the board.</p>')+
+    `<p class="lead small txt">Updates live. ${rows[0].chuck?'To take the <b>GL</b> badge you\'ll have to beat <b>chuckisurmom</b> and pass his 1550 rating.':''}</p>`+
+    `<ol class="lb">${shown.map(x=>{const i=rows.indexOf(x),d=x.delta||0;
+      const av=x.photo?`<span class="av"><img src="${esc(x.photo)}" alt="" referrerpolicy="no-referrer"></span>`:avatar({id:'w'+(x.id||x.uid||i),name:x.name||'?',col:x.col||'#6b5a3e'});
+      return`<li class="lbrow${x.uid&&x.uid===myId?' me':''}${i===0?' gl1':''}"><span class="pos">${i+1}</span>${av}
+        <span class="nm"><b>${esc(x.name||'Player')}${badge(x,i)}</b>${rankBadge(x.rating)}</span>
+        <span class="rec"><small>${x.games||0} games</small>${x.crowns?`<small>${CROWN(true)} ${x.crowns}</small>`:''}</span>
+        <span class="rt">${x.rating}${d?`<small class="${d>0?'up':'dn'}">${d>0?'▲':'▼'}${Math.abs(d)}</small>`:''}</span>
+        <span class="act">${x.chuck&&x.id==='chuck'?'<button class="btn sm" data-a="chuck">Play</button>':''}</span></li>`;}).join('')}</ol>`+
+    (WORLD.err?`<p class="lead small">${esc(WORLD.err)}</p>`:'');
+}
 async function loadWorld(){
   const el=$('worldList');if(!el)return;
+  drawWorld();
   const CCx=window.ChessCoach,A=CCx.authInfo?CCx.authInfo():null;
-  if(!A||!A.configured){el.innerHTML=`<div class="empty"><b>Worldwide leaderboard: coming soon</b><br>It switches on once Google sign-in is set up for this site. Then every signed-in player's rating shows up here.</div>`;return;}
-  if(!navigator.onLine){el.innerHTML='<div class="empty">You\'re offline. The worldwide leaderboard needs internet.</div>';return;}
-  el.innerHTML='<div class="empty">Loading…</div>';
-  try{
-    const rows=await CCx.fetchLeaderboard(50);
-    if(!homeOpen()||HOME.tab!=='world')return;
-    el.innerHTML=(A.user?'':'<p class="lead">Sign in with Google to put your name on the board.</p>')+
-      (rows.length?`<ol class="lb">${rows.map((x,i)=>`<li class="lbrow${A.user&&x.uid===A.user.uid?' me':''}"><span class="pos">${i+1}</span>
-        ${x.photo?`<span class="av"><img src="${esc(x.photo)}" alt="" referrerpolicy="no-referrer"></span>`:avatar({id:'u'+i,name:x.name||'?',col:'#6b5a3e'})}
-        <span class="nm"><b>${esc(x.name||'Player')}</b>${rankBadge(x.rating||800)}</span><span class="rec"><small>${x.games||0} games</small>${x.crowns?`<small>${CROWN(true)} ${x.crowns}</small>`:''}</span><span class="rt">${x.rating||800}</span><span class="act"></span></li>`).join('')}</ol>`
-      :'<div class="empty">No one is on the board yet. Play a rated game while signed in to be first!</div>');
-  }catch(e){el.innerHTML='<div class="empty">Couldn\'t load the worldwide leaderboard right now.</div>';}
+  if(!A||!A.configured||!CCx.fetchLeaderboard)return;
+  if(!navigator.onLine){WORLD.err='You\'re offline, so real players\' latest ratings may be missing.';drawWorld();return;}
+  if(Date.now()-WORLD.at<60000)return;
+  try{WORLD.real=await CCx.fetchLeaderboard(50);WORLD.at=Date.now();WORLD.err=null;}catch(e){WORLD.err='Couldn\'t reach the server for the newest real-player ratings.';}
+  if(homeOpen()&&HOME.tab==='world')drawWorld();
 }
+setInterval(()=>{if(homeOpen()&&HOME.view==='board'&&HOME.tab==='world')loadWorld();},12000);
 $('home').addEventListener('click',e=>{
   const t=e.target.closest('[data-a],[data-tab],[data-lesson],[data-course]');if(!t)return;
   if(t.dataset.lesson!=null){startLesson(+t.dataset.lesson,0);return;}
@@ -1921,6 +1941,7 @@ $('home').addEventListener('click',e=>{
   else if(a==='new')openSetup();
   else if(a==='friend')openSetup('friend');
   else if(a==='challenge')openSetup(t.dataset.bot);
+  else if(a==='chuck')challengeChuck();
   else if(a==='board'||a==='stats'||a==='how'||a==='learn'||a==='basics')openHome(a);
   else if(a==='train')startSession(null);
   else if(a==='basics-next'){const d=tutDone();const i=LESSONS.findIndex((L,k)=>!d.includes(k));startLesson(i<0?0:i,0);}
@@ -1929,6 +1950,7 @@ $('home').addEventListener('click',e=>{
 });
 window.ChessCoach.refreshHome=()=>{if(homeOpen())renderHome();};
 window.ChessCoach.totalCrowns=totalCrowns;
+window.ChessCoach.beatChuck=()=>!!store.get('beatChuck',false);
 /* ================= SOUND & MUSIC (all synthesised with Web Audio, no files) ================= */
 const AU={ctx:null,out:null,sfx:null,mus:null,verb:null,cur:null,curName:null,timer:null,
   set:Object.assign({sfx:true,music:true,gameMusic:false,vol:.8},store.get('audio',{})||{})};
@@ -2515,28 +2537,58 @@ const GN={a:['Silent','Dark','Rapid','Lucky','Mighty','Lazy','Crazy','Sneaky','R
  n:['Knight','Bishop','Rook','Pawn','Queen','Gambit','Castle','Fianchetto','Tactician','Fox','Wolf','Panda','Otter','Falcon','Tiger','Dragon','Owl','Moose','Raven','Badger','Penguin','Mate','Zugzwang','Endgame'],
  f:['alex','sam','lukas','mateo','sofia','emma','noah','liam','ivan','marco','yuki','arjun','omar','nina','leo','max','lena','pablo','chen','tomas','eva','kai','mila','jonas','aria','felix','ana','david','hugo','zoe'],
  s:['chess','plays','gm','_wins','pawns','blitz','_x','_ok','tactics']};
-function ghostName(){
-  const R=a=>a[Math.floor(Math.random()*a.length)],num=()=>String(1+Math.floor(Math.random()*(Math.random()<.5?99:2029)));
+function ghostName(rnd){
+  rnd=rnd||Math.random;
+  const R=a=>a[Math.floor(rnd()*a.length)],num=()=>String(1+Math.floor(rnd()*(rnd()<.5?99:2029)));
   const cap=w=>w[0].toUpperCase()+w.slice(1);
   const f=[
-    ()=>R(GN.a)+R(GN.n)+(Math.random()<.6?num():''),
-    ()=>R(GN.f)+(Math.random()<.5?'_':'')+num(),
+    ()=>R(GN.a)+R(GN.n)+(rnd()<.6?num():''),
+    ()=>R(GN.f)+(rnd()<.5?'_':'')+num(),
     ()=>cap(R(GN.f))+R(GN.s),
-    ()=>R(GN.n).toLowerCase()+'_'+R(GN.f)+(Math.random()<.4?num():''),
+    ()=>R(GN.n).toLowerCase()+'_'+R(GN.f)+(rnd()<.4?num():''),
     ()=>cap(R(GN.f))+cap(R(GN.f)).slice(0,1)+num(),
     ()=>'the'+R(GN.a)+R(GN.n),
     ()=>R(GN.f)+'.'+R(GN.n).toLowerCase()];
   return R(f)().slice(0,18);
 }
+
+/* ---- worldwide board regulars: the same named players for everyone, ratings drifting minute by minute ---- */
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const RT0=29930000; // minutes, late Nov 2026
+const ROSTER=(()=>{const r=mulberry(20261128),seen=new Set(['chuckisurmom']),L=[];
+  const cols=['#5b8fd0','#d0795b','#6fb37d','#a777c9','#c9a64a','#5bb6c9','#c95b7e','#8a9a5b','#7c8bd6','#d6a25b'];
+  while(L.length<60){const n=ghostName(r);if(seen.has(n.toLowerCase()))continue;seen.add(n.toLowerCase());
+    L.push({id:'g'+L.length,name:n,base:Math.round(480+Math.pow(r(),.75)*990),a1:14+r()*36,p1:16+r()*70,ph1:r()*6.283,a2:6+r()*18,p2:4+r()*12,ph2:r()*6.283,
+      g0:Math.floor(15+r()*r()*1400),gi:4+r()*22,cr:Math.floor(r()*r()*25),col:cols[Math.floor(r()*cols.length)]});}
+  return L;})();
+const rosterAt=(b,t)=>Math.max(400,Math.min(1534,Math.round(b.base+b.a1*Math.sin(t/b.p1+b.ph1)+b.a2*Math.sin(t/b.p2+b.ph2))));
+function rosterNow(){const t=Date.now()/60000;
+  return ROSTER.map(b=>({id:b.id,name:b.name,col:b.col,bot:true,rating:rosterAt(b,t),delta:rosterAt(b,t)-rosterAt(b,t-15),games:b.g0+Math.max(0,Math.floor((t-RT0)/b.gi)),crowns:b.cr}));}
+const CHUCK={name:'chuckisurmom',rating:1550};
+const chuckRow=()=>({id:'chuck',name:CHUCK.name,col:'#c9a64a',bot:true,chuck:true,rating:CHUCK.rating,delta:0,games:3100+Math.max(0,Math.floor((Date.now()/60000-RT0)/7)),crowns:24});
+function chuckBot(){const V=BOTS.find(b=>b.id==='viktor')||BOTS[4],q=[''];
+  return {id:'ghost',ghost:true,chuck:true,name:CHUCK.name,elo:CHUCK.rating,col:'#c9a64a',tag:'Global leader',depth:V.depth,noise:V.noise*.85,rand:0,book:1,aggr:V.aggr,
+    think:[900,3600],lines:{hi:q,cap:q,lost:q,check:q,win:q,lose:q,draw:q}};}
+function challengeChuck(){GHOST=chuckBot();if(typeof ONLINE!=='undefined'&&ONLINE.code)onlineStop(true);ghostStart(Math.random()<.5?'w':'b',pref.mode&&modeById(pref.mode).t?pref.mode:'blitz5');}
+// who's #1: chuck stays on top unless a real player has beaten him AND passed his rating
+function worldRows(real){
+  const all=rosterNow().concat((real||[]).map(x=>({...x,real:true,rating:x.rating||800})));
+  all.sort((a,b)=>b.rating-a.rating);
+  const over=all.filter(x=>x.real&&x.chuck&&x.rating>CHUCK.rating);
+  return over.concat([chuckRow()],all.filter(x=>!over.includes(x)));
+}
 function ghostMake(){
   const me=store.get('rating',800);
-  let elo=Math.round(me+(Math.random()*2-1)*260+(Math.random()-.5)*120);
+  let elo=Math.round(me+(Math.random()*2-1)*260+(Math.random()-.5)*120),pick=null;
   elo=Math.max(350,Math.min(2450,elo));
+  if(Math.abs(me-CHUCK.rating)<220&&Math.random()<.12)return chuckBot();
+  const pool=rosterNow().filter(b=>Math.abs(b.rating-me)<=260);
+  if(pool.length){pick=pool[Math.floor(Math.random()*pool.length)];elo=pick.rating;}
   // copy the playing strength of the closest built-in opponent
   const near=BOTS.slice().sort((a,b)=>Math.abs(a.elo-elo)-Math.abs(b.elo-elo))[0];
   const cols=['#5b8fd0','#d0795b','#6fb37d','#a777c9','#c9a64a','#5bb6c9','#c95b7e','#8a9a5b'];
   const quiet=[''];
-  return {id:'ghost',ghost:true,name:ghostName(),elo,col:cols[Math.floor(Math.random()*cols.length)],tag:'Online player',
+  return {id:'ghost',ghost:true,name:pick?pick.name:ghostName(),elo,col:pick?pick.col:cols[Math.floor(Math.random()*cols.length)],tag:'Online player',
     depth:near.depth,noise:near.noise*(.8+Math.random()*.5),rand:near.rand,book:Math.min(1,near.book+.1),aggr:near.aggr,
     think:[700+Math.random()*600,2600+Math.random()*3400],
     lines:{hi:quiet,cap:quiet,lost:quiet,check:quiet,win:quiet,lose:quiet,draw:quiet}};
@@ -2658,7 +2710,8 @@ const CC=window.ChessCoach;let chess=null;
 CC.authInfo=()=>({configured:state.configured,user:state.user});
 CC.fetchLeaderboard=fetchLeaderboard;
 CC.online={create:onlineCreate,join:onlineJoin,findPublic:onlineFindPublic,send:onlineSend,ping:onlinePing,close:onlineClose,watch:onlineWatch,uid:myUid};
-const publish=()=>publishLeaderboard({rating:CC.getRating(),games:chess&&chess.games||0,crowns:CC.totalCrowns?CC.totalCrowns():0}).catch(e=>console.warn('leaderboard',e));
+const publish=()=>publishLeaderboard({rating:CC.getRating(),games:chess&&chess.games||0,crowns:CC.totalCrowns?CC.totalCrowns():0,chuck:CC.beatChuck?CC.beatChuck():false}).catch(e=>console.warn('leaderboard',e));
+CC.publishLB=()=>{if(state.user&&!state.user.anon)publish();};
 const rows=()=>[['Chess rating',String(CC.getRating())],['Games vs computer',String(chess&&chess.games||0)],['Wins · Losses · Draws',chess?`${chess.wins||0} · ${chess.losses||0} · ${chess.draws||0}`:'0 · 0 · 0']];
 const accts=[mountAccount(document.getElementById('account'),rows),mountAccount(document.getElementById('menuAccount'),rows),mountAccount(document.getElementById('homeAccount'),rows)];
 const acct={redraw:()=>accts.forEach(a=>a.redraw())};
@@ -2684,14 +2737,14 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt">🎉 The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-11-28c';
+const GAME_VERSION='2026-11-28d';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.textContent=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
 document.getElementById('updX').onclick=()=>bar.classList.remove('on');
 // just updated? say so once
 try{const seen=localStorage.getItem('cc_ver');localStorage.setItem('cc_ver',GAME_VERSION);
-  if(seen&&seen!==GAME_VERSION){show('🔊 Move sounds are more reliable now, and quick match finds you an opponent faster.',false);setTimeout(()=>bar.classList.remove('on'),6000);}}catch(e){}
+  if(seen&&seen!==GAME_VERSION){show('🌍 The worldwide leaderboard is live! Can you dethrone chuckisurmom?',false);setTimeout(()=>bar.classList.remove('on'),6000);}}catch(e){}
 // a newer version was published while this page is open
 let found=false;
 async function check(){

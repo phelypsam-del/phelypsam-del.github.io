@@ -28,7 +28,7 @@ service cloud.firestore {
     match /leaderboard/{uid} {
       allow read: if true;
       allow write: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['name', 'photo', 'rating', 'games', 'crowns', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['name', 'photo', 'rating', 'games', 'crowns', 'chuck', 'updatedAt'])
         && request.resource.data.rating is int && request.resource.data.rating >= 100 && request.resource.data.rating <= 3500;
     }
   }
