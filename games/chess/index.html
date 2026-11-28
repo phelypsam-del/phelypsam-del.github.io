@@ -1908,14 +1908,14 @@ function drawWorld(){
   const mi=myId?rows.findIndex(x=>x.uid===myId):-1;if(mi>=50)shown=shown.concat([rows[mi]]);
   const badge=(x,i)=>(x.chuck?`<span class="bdg bc" title="The legendary chuckisurmom">${CROWN(true)}</span>`:'')+(i===0?'<span class="bdg gl" title="Global Leader: #1 in the world">GL</span>':'');
   el.innerHTML=(myId?'':'<p class="lead">Sign in with Google to put your name on the board.</p>')+
-    `<p class="lead small txt">Updates live. ${rows[0].chuck?'To take the <b>GL</b> badge you\'ll have to beat <b>chuckisurmom</b> and pass his 1550 rating.':''}</p>`+
+    `<p class="lead small txt">Updates live. ${rows[0].chuck?'To take the <b>GL</b> badge you\'ll have to beat <b>chuckisurmom</b> and pass his 1550 rating. Find him in quick match, if you\'re lucky.':''}</p>`+
     `<ol class="lb">${shown.map(x=>{const i=rows.indexOf(x),d=x.delta||0;
       const av=x.photo?`<span class="av"><img src="${esc(x.photo)}" alt="" referrerpolicy="no-referrer"></span>`:avatar({id:'w'+(x.id||x.uid||i),name:x.name||'?',col:x.col||'#6b5a3e'});
       return`<li class="lbrow${x.uid&&x.uid===myId?' me':''}${i===0?' gl1':''}"><span class="pos">${i+1}</span>${av}
         <span class="nm"><b>${esc(x.name||'Player')}${badge(x,i)}</b>${rankBadge(x.rating)}</span>
         <span class="rec"><small>${x.games||0} games</small>${x.crowns?`<small>${CROWN(true)} ${x.crowns}</small>`:''}</span>
         <span class="rt">${x.rating}${d?`<small class="${d>0?'up':'dn'}">${d>0?'▲':'▼'}${Math.abs(d)}</small>`:''}</span>
-        <span class="act">${x.chuck&&x.id==='chuck'?'<button class="btn sm" data-a="chuck">Play</button>':''}</span></li>`;}).join('')}</ol>`+
+        <span class="act"></span></li>`;}).join('')}</ol>`+
     (WORLD.err?`<p class="lead small">${esc(WORLD.err)}</p>`:'');
 }
 async function loadWorld(){
@@ -1941,7 +1941,6 @@ $('home').addEventListener('click',e=>{
   else if(a==='new')openSetup();
   else if(a==='friend')openSetup('friend');
   else if(a==='challenge')openSetup(t.dataset.bot);
-  else if(a==='chuck')challengeChuck();
   else if(a==='board'||a==='stats'||a==='how'||a==='learn'||a==='basics')openHome(a);
   else if(a==='train')startSession(null);
   else if(a==='basics-next'){const d=tutDone();const i=LESSONS.findIndex((L,k)=>!d.includes(k));startLesson(i<0?0:i,0);}
@@ -2569,7 +2568,6 @@ const chuckRow=()=>({id:'chuck',name:CHUCK.name,col:'#c9a64a',bot:true,chuck:tru
 function chuckBot(){const V=BOTS.find(b=>b.id==='viktor')||BOTS[4],q=[''];
   return {id:'ghost',ghost:true,chuck:true,name:CHUCK.name,elo:CHUCK.rating,col:'#c9a64a',tag:'Global leader',depth:V.depth,noise:V.noise*.85,rand:0,book:1,aggr:V.aggr,
     think:[900,3600],lines:{hi:q,cap:q,lost:q,check:q,win:q,lose:q,draw:q}};}
-function challengeChuck(){GHOST=chuckBot();if(typeof ONLINE!=='undefined'&&ONLINE.code)onlineStop(true);ghostStart(Math.random()<.5?'w':'b',pref.mode&&modeById(pref.mode).t?pref.mode:'blitz5');}
 // who's #1: chuck stays on top unless a real player has beaten him AND passed his rating
 function worldRows(real){
   const all=rosterNow().concat((real||[]).map(x=>({...x,real:true,rating:x.rating||800})));
@@ -2581,7 +2579,7 @@ function ghostMake(){
   const me=store.get('rating',800);
   let elo=Math.round(me+(Math.random()*2-1)*260+(Math.random()-.5)*120),pick=null;
   elo=Math.max(350,Math.min(2450,elo));
-  if(Math.abs(me-CHUCK.rating)<220&&Math.random()<.12)return chuckBot();
+  if(Math.random()<(Math.abs(me-CHUCK.rating)<300?.15:.04))return chuckBot(); // he hangs around the quick-match lobby like anyone else
   const pool=rosterNow().filter(b=>Math.abs(b.rating-me)<=260);
   if(pool.length){pick=pool[Math.floor(Math.random()*pool.length)];elo=pick.rating;}
   // copy the playing strength of the closest built-in opponent
@@ -2737,7 +2735,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt">🎉 The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-11-28d';
+const GAME_VERSION='2026-11-28e';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.textContent=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
