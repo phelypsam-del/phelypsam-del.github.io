@@ -2469,7 +2469,7 @@ function openProfile(key){
     const ms=mine.concat(fakeMatches(M,12)).sort((a,b)=>b.t-a.t).slice(0,12);
     const md=modeById(M.favMode),pct=Math.round(M.w/Math.max(1,M.games)*100);
     h=`<div class="phead">${avatar({id:'p'+(M.ref.id||M.name),name:M.name,col:M.col})}<div class="pid"><h2>${esc(M.name)} <span class="flag">${M.flag}</span>${profBadges(M,isTop)}</h2>${rankBadge(M.rating)}
-        <small><i class="odot ${M.online?'on':''}"></i><span>${M.online?'Online now':'Last seen '+M.seen+'m ago'}${M.bio?' · '+esc(M.bio):''}</span></small></div><div class="prt"><b>${M.rating}</b><small>rating</small></div></div>
+        <small><i class="odot ${M.online?'on':''}"></i><span>${M.online?'Online now':'Last seen '+M.seen+'m ago'}</span></small></div><div class="prt"><b>${M.rating}</b><small>rating</small></div></div>
       ${sparkSVG(pts)}<div class="sparkl"><small>30 days ago</small><small>Peak ${peak}</small><small>Now</small></div>
       <div class="ptiles"><div><b>${M.games.toLocaleString()}</b><small>Games</small></div><div><b>${M.w.toLocaleString()}·${M.l.toLocaleString()}·${M.d.toLocaleString()}</b><small>W · L · D</small></div><div><b>${pct}%</b><small>Wins</small></div><div><b>${M.crowns}</b><small>Crowns</small></div></div>
       <div class="pinfo"><span><small>Member since</small><b>${M.joined.toLocaleDateString(undefined,{month:'short',year:'numeric'})}</b></span><span><small>Favourite opening</small><b>${esc(M.fav)}</b></span><span><small>Plays mostly</small><b>${esc(md.name)}${md.t?' '+md.sub:''}</b></span></div>
