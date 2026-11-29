@@ -1996,10 +1996,11 @@ function drawWorld(){
     return;
   }
   const A=window.ChessCoach.authInfo?window.ChessCoach.authInfo():null,myId=A&&A.user&&!A.user.anon?A.user.uid:null;
-  const rows=WROWS=worldRows(WORLD.real),shown=rows; // everyone is listed, so no real player ever drops off the bottom
+  const rows=WROWS=worldRows(WORLD.real),shown=rows.slice(0,50); // the top 50, real and regulars together
+  const myPos=myId?rows.findIndex(x=>x.uid===myId):-1;
   const badge=(x,i)=>(x.chuck?`<span class="bdg bc" title="The legendary chuckisurmom">${CROWN(true)}</span>`:'')+(i===0?'<span class="bdg gl" title="Global Leader: #1 in the world">GL</span>':'');
   el.innerHTML=(myId?'':'<p class="lead txt"><b>Sign in with Google</b> and play rated online games to get your name on the board.</p>')+
-    `<p class="lead small txt">Updates live. ${rows[0].chuck?'To take the <b>GL</b> badge you\'ll have to beat <b>chuckisurmom</b> and pass his 1550 rating. Find him in quick match, if you\'re lucky.':''}</p>`+
+    (myPos>=50?`<p class="lead small txt">You're <b>#${myPos+1}</b>. Reach the top 50 to appear on the board.</p>`:'')+`<p class="lead small txt">Top 50 players. Updates live. ${rows[0].chuck?'To take the <b>GL</b> badge you\'ll have to beat <b>chuckisurmom</b> and pass his 1550 rating. Find him in quick match, if you\'re lucky.':''}</p>`+
     `<ol class="lb">${shown.map(x=>{const i=rows.indexOf(x),d=x.delta||0;
       const av=x.photo?`<span class="av"><img src="${esc(x.photo)}" alt="" referrerpolicy="no-referrer"></span>`:avatar({id:'w'+(x.id||x.uid||i),name:x.name||'?',col:x.col||'#6b5a3e'});
       return`<li class="lbrow click${x.uid&&x.uid===myId?' me':''}${i===0?' gl1':''}" data-wi="${i}"><span class="pos">${i+1}</span>${av}
