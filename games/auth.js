@@ -7,6 +7,11 @@ export const state = { ready: false, configured: !!firebaseConfig, user: null, e
 const listeners = new Set();
 let auth = null, db = null, fb = {};
 
+function setUser(u) {
+  const g = u && (u.providerData || []).find(p => p.providerId === 'google.com');
+  state.user = u ? { uid: u.uid, name: u.displayName || (g && g.displayName) || 'Player', photo: u.photoURL || (g && g.photoURL) || '',
+    email: u.email || (g && g.email) || '', anon: !!u.isAnonymous } : null;
+}
 export function onAuth(cb) { listeners.add(cb); cb(state); return () => listeners.delete(cb); }
 function emit() { listeners.forEach(cb => { try { cb(state); } catch (e) { console.error(e); } }); }
 
@@ -21,10 +26,7 @@ async function init() {
     db = fsMod.getFirestore(app);
     await authMod.setPersistence(auth, authMod.browserLocalPersistence);
     authMod.getRedirectResult(auth).catch(() => {});
-    authMod.onAuthStateChanged(auth, u => {
-      state.user = u ? { uid: u.uid, name: u.displayName || 'Player', photo: u.photoURL || '', email: u.email || '', anon: !!u.isAnonymous } : null;
-      state.ready = true; state.error = null; emit();
-    });
+    authMod.onAuthStateChanged(auth, u => { setUser(u); state.ready = true; state.error = null; emit(); });
   } catch (e) {
     // usually: offline, or the Firebase scripts were blocked
     state.ready = true; state.error = navigator.onLine === false ? 'offline' : 'unavailable'; emit();
@@ -36,7 +38,26 @@ export async function signIn() {
   if (!auth) return state.error || 'unavailable';
   const provider = new fb.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
-  try { await fb.signInWithPopup(auth, provider); return 'ok'; }
+  try {
+    const cur = auth.currentUser;
+    if (cur && cur.isAnonymous) {
+      // a guest who signs in keeps the same player (and leaderboard spot); if that Google account
+      // already has a player, switch to it instead
+      try {
+        const r = await fb.linkWithPopup(cur, provider);
+        const g = (r.user.providerData || []).find(p => p.providerId === 'google.com');
+        if (g) await fb.updateProfile(r.user, { displayName: g.displayName || null, photoURL: g.photoURL || null }).catch(() => {});
+        setUser(auth.currentUser); emit(); return 'ok';
+      } catch (e) {
+        if (e.code === 'auth/credential-already-in-use' || e.code === 'auth/email-already-in-use') {
+          const cred = fb.GoogleAuthProvider.credentialFromError(e);
+          if (cred) { await fb.signInWithCredential(auth, cred); return 'ok'; }
+        }
+        throw e;
+      }
+    }
+    await fb.signInWithPopup(auth, provider); return 'ok';
+  }
   catch (e) {
     if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-environment') {
       await fb.signInWithRedirect(auth, provider); return 'redirect';
@@ -73,10 +94,14 @@ export async function recordChessGame({ rating, score, online }) {
 
 // Public leaderboard: leaderboard/{uid} holds only a display name, photo, rating and counts.
 const shortName = n => { const p = String(n || 'Player').trim().split(/\s+/); return p.length > 1 ? `${p[0]} ${p[p.length - 1][0]}.` : p[0]; };
-export async function publishLeaderboard({ rating, games, crowns, chuck }) {
+const guestLabel = n => {
+  n = String(n || '').trim().slice(0, 18);
+  return !n || n === 'Player' || /chuckisurmom/i.test(n) ? 'Guest' + state.user.uid.slice(-4).toUpperCase() : n;
+};
+export async function publishLeaderboard({ rating, games, crowns, chuck, guestName }) {
   if (!state.user || !db) return;
   await fb.setDoc(fb.doc(db, 'leaderboard', state.user.uid), {
-    name: shortName(state.user.name), photo: state.user.photo || '', rating, games: games || 0, crowns: crowns || 0, chuck: !!chuck,
+    name: state.user.anon ? guestLabel(guestName) : shortName(state.user.name), photo: state.user.photo || '', rating, games: games || 0, crowns: crowns || 0, chuck: !!chuck,
     updatedAt: fb.serverTimestamp() }, { merge: true });
 }
 export async function fetchLeaderboard(n = 50) {

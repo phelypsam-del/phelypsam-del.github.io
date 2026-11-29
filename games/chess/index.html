@@ -1989,11 +1989,11 @@ let WORLD={real:[],at:0,err:null};
 let WROWS=[];
 function drawWorld(){
   const el=$('worldList');if(!el)return;
-  const A=window.ChessCoach.authInfo?window.ChessCoach.authInfo():null,myId=A&&A.user&&!A.user.anon?A.user.uid:null;
+  const A=window.ChessCoach.authInfo?window.ChessCoach.authInfo():null,myId=A&&A.user?A.user.uid:null;
   const rows=WROWS=worldRows(WORLD.real);let shown=rows.slice(0,50);
   const mi=myId?rows.findIndex(x=>x.uid===myId):-1;if(mi>=50)shown=shown.concat([rows[mi]]);
   const badge=(x,i)=>(x.chuck?`<span class="bdg bc" title="The legendary chuckisurmom">${CROWN(true)}</span>`:'')+(i===0?'<span class="bdg gl" title="Global Leader: #1 in the world">GL</span>':'');
-  el.innerHTML=(myId?'':'<p class="lead">Sign in with Google to put your name on the board.</p>')+
+  el.innerHTML=(myId?'':'<p class="lead txt">Win or lose, every <b>rated online game</b> puts you on the board. Sign in with Google to keep your spot on all your devices.</p>')+
     `<p class="lead small txt">Updates live. ${rows[0].chuck?'To take the <b>GL</b> badge you\'ll have to beat <b>chuckisurmom</b> and pass his 1550 rating. Find him in quick match, if you\'re lucky.':''}</p>`+
     `<ol class="lb">${shown.map(x=>{const i=rows.indexOf(x),d=x.delta||0;
       const av=x.photo?`<span class="av"><img src="${esc(x.photo)}" alt="" referrerpolicy="no-referrer"></span>`:avatar({id:'w'+(x.id||x.uid||i),name:x.name||'?',col:x.col||'#6b5a3e'});
@@ -2037,6 +2037,8 @@ $('home').addEventListener('click',e=>{
 window.ChessCoach.refreshHome=()=>{if(homeOpen())renderHome();};
 window.ChessCoach.totalCrowns=totalCrowns;
 window.ChessCoach.beatChuck=()=>!!store.get('beatChuck',false);
+window.ChessCoach.netName=()=>myNetName();
+window.ChessCoach.onlineCount=()=>stats().online;
 /* ================= SOUND & MUSIC (all synthesised with Web Audio, no files) ================= */
 const AU={ctx:null,out:null,sfx:null,mus:null,verb:null,cur:null,curName:null,timer:null,
   set:Object.assign({sfx:true,music:true,gameMusic:false,vol:.8},store.get('audio',{})||{})};
@@ -2909,8 +2911,8 @@ const CC=window.ChessCoach;let chess=null;
 CC.authInfo=()=>({configured:state.configured,user:state.user});
 CC.fetchLeaderboard=fetchLeaderboard;
 CC.online={create:onlineCreate,join:onlineJoin,findPublic:onlineFindPublic,send:onlineSend,ping:onlinePing,close:onlineClose,watch:onlineWatch,uid:myUid};
-const publish=()=>publishLeaderboard({rating:CC.getRating(),games:chess?(chess.games||0)+(chess.online||0):0,crowns:CC.totalCrowns?CC.totalCrowns():0,chuck:CC.beatChuck?CC.beatChuck():false}).catch(e=>console.warn('leaderboard',e));
-CC.publishLB=()=>{if(state.user&&!state.user.anon)publish();};
+const publish=()=>publishLeaderboard({guestName:CC.netName?CC.netName():'',rating:CC.getRating(),games:chess?(chess.games||0)+(chess.online||0):(CC.onlineCount?CC.onlineCount():0),crowns:CC.totalCrowns?CC.totalCrowns():0,chuck:CC.beatChuck?CC.beatChuck():false}).catch(e=>console.warn('leaderboard',e));
+CC.publishLB=()=>{if(state.user)publish();};
 const rows=()=>[['Chess rating',String(CC.getRating())],['Online games',String(chess&&chess.online||0)],['Wins · Losses · Draws',chess?`${chess.onlineWins||0} · ${chess.onlineLosses||0} · ${chess.onlineDraws||0}`:'0 · 0 · 0'],['Games vs computer',String(chess&&chess.games||0)]];
 const accts=[mountAccount(document.getElementById('account'),rows),mountAccount(document.getElementById('menuAccount'),rows),mountAccount(document.getElementById('homeAccount'),rows)];
 const acct={redraw:()=>accts.forEach(a=>a.redraw())};
@@ -2925,7 +2927,8 @@ onAuth(async st=>{
   }catch(e){console.warn('Could not load saved chess data',e);}
 });
 document.addEventListener('cc:rated',async e=>{
-  if(!state.user||state.user.anon)return;
+  if(state.user&&state.user.anon){if(String(e.detail.bot||'').startsWith('online'))publish();return;} // guests: rated online games put them on the world board
+  if(!state.user)return;
   const{rating,score}=e.detail;
   const onl=String(e.detail.bot||'').startsWith('online');
   if(chess){chess.rating=rating;if(onl){chess.online=(chess.online||0)+1;const k=score===1?'onlineWins':score===0?'onlineLosses':'onlineDraws';chess[k]=(chess[k]||0)+1;}
