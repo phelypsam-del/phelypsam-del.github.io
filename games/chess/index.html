@@ -1648,14 +1648,14 @@ function render(){
   const pip=st.querySelector('.pip');pip.style.background=G.w?'#f3efe6':'#2b2925';
   if(S.tut)txt=S.tut.done?'✅ Solved!':S.busy?'Opponent is replying…':humanTurn()?(S.tut.kind==='puz'?`Your move (${S.human==='w'?'White':'Black'})`:'Your move'):'…';
   else if(S.over)txt=endText().title;
-  else if(S.busy){txt=null;st.classList.add('think');}
+  else if(S.busy&&!humanTurn())txt=`${B.name} to move`;
   else if(humanTurn()){
     if(chk>=0){txt=(S.local?sideName(G.w?'w':'b')+' is in check!':'Check! Protect your king.');st.classList.add('check');}
     else txt=S.note||(S.local?sideName(G.w?'w':'b')+' to move':'Your move');
   }else txt=`${B.name} to move`;
   if(!S.over&&humanTurn()&&chk>=0&&S.note)txt=S.note;
   if(txt===null)$('statusTxt').innerHTML=`${B.name} is thinking<span class="ell">...</span>`;else $('statusTxt').textContent=txt;
-  $('tchip').hidden=!(S.busy&&!S.over&&!humanTurn());
+  $('tchip').hidden=true;
   // opponent chat
   const ai=$('ai');ai.hidden=!S.chat||!S.human||S.local;
   if(S.chat&&S.human&&!S.local){
