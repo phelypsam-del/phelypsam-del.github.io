@@ -490,6 +490,18 @@ body.trt-theme .sq .coord{color:rgba(255,245,225,.75);text-shadow:0 1px 2px #000
 .nm-in{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--muted);margin-bottom:12px}
 .nm-in input{flex:1;max-width:220px;background:#15120e;border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--text);font:inherit}
 .signgate{margin:10px 0;text-align:center}.signgate p{color:var(--muted);font-size:14px;margin:6px 0 12px}
+.endmatch{background:#221b10;border:1px solid #6b5326;border-radius:12px;padding:10px 12px;margin:10px 0;text-align:center}
+.endmatch .mhd{font-size:12px;letter-spacing:.06em;color:#e6c77a;font-weight:800;text-transform:uppercase}
+.endmatch .mrow2{display:flex;gap:6px;align-items:center;justify-content:center;margin:8px 0}.endmatch i{font-style:normal;font-weight:900;font-size:12px;width:24px;height:24px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center}
+.endmatch .mw{background:#1f3a2a;color:#7de0a6}.endmatch .ml{background:#3d2220;color:#ff9d93}.endmatch .md{background:#2f2b24;color:#cfc4b2}
+.endmatch .msc{font-size:22px;font-weight:900;margin-left:10px;font-variant-numeric:tabular-nums}.endmatch .mst{font-size:13px;color:var(--muted)}.endmatch .mst b{color:var(--ink,#f3ead8)}
+.trec{display:flex;justify-content:space-between;background:#221d18;border:1px solid #362e25;border-radius:10px;padding:8px 12px;margin:8px 0;font-size:14px}.trec span{color:var(--muted)}
+.th{font-size:15px;margin:14px 0 8px}
+.tlist{list-style:none;padding:0;margin:0 0 12px;display:flex;flex-direction:column;gap:6px}
+.tlist li{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;background:#221d18;border:1px solid #362e25;border-radius:10px;padding:7px 10px}
+.tp{display:flex;align-items:center;gap:10px;min-width:0;cursor:pointer}.tp>.av{width:38px;height:38px;min-width:38px;font-size:15px;flex:none}.tp>span:last-child{display:flex;flex-direction:column;min-width:0}.tp b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tr{font-weight:800;font-variant-numeric:tabular-nums}
+.tpend{display:flex;align-items:center;gap:10px;background:#1e1a15;border-radius:10px;padding:10px;margin-bottom:12px;font-size:14px}.tpend span{flex:1}
 .netchoice{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .nc{background:#221d18;border:1px solid #362e25;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px}
 .nc h3{margin:0;font-size:17px}.nc p{margin:0;color:var(--muted);font-size:13px}
@@ -577,6 +589,14 @@ body.trt-theme .sq .coord{color:rgba(255,245,225,.75);text-shadow:0 1px 2px #000
   </div>
 </div>
 
+<div class="overlay" id="tourOv">
+  <div class="modal wide">
+    <button class="mback" type="button" data-t="close">← Menu</button>
+    <h2>🏆 Tournament</h2>
+    <div id="tourBody"></div>
+  </div>
+</div>
+
 <div class="overlay" id="onlineOv">
   <div class="modal wide">
     <button class="mback" type="button" data-o="close">← Menu</button>
@@ -609,6 +629,7 @@ body.trt-theme .sq .coord{color:rgba(255,245,225,.75);text-shadow:0 1px 2px #000
     <h2 id="endTitle"></h2>
     <p id="endSub"></p>
     <div class="endbot" id="endBot"></div>
+    <div class="endmatch" id="endMatch" hidden></div>
     <div class="endcrowns" id="endCrowns"></div>
     <div class="sum" id="endSum"></div>
     <div class="rating" id="endRating"></div>
@@ -1059,7 +1080,8 @@ function endGame(res){
     S.rated=true;const r0=store.get('rating',800); // counted once for your win/loss record only
     try{document.dispatchEvent(new CustomEvent('cc:rated',{detail:{rating:r0,before:r0,score,bot:B.id,botElo:B.elo,mode:S.mode.id}}));}catch(e){}
   }
-  if(S.ghost)ghostAfterGame();
+  if(MATCH.on&&!MATCH.done)matchGameOver(res,score);
+  if(S.ghost&&!MATCH.on)ghostAfterGame();
   awardCrowns(res);recordGame(res,score);
   render();setTimeout(()=>showEnd(S.gid),700);
 }
@@ -1206,6 +1228,7 @@ function psychicFogCheck(botScore){
   return null;
 }
 function startGame(side,botId,modeId){
+  if(MATCH.starting){MATCH.starting=false;MATCH.n++;}else if(MATCH.on){MATCH.on=false;clearInterval(MATCH.cd);}
   if(botId!=='remote'&&typeof ONLINE!=='undefined'&&ONLINE.code)onlineStop(true);
   resetPos();
   document.querySelectorAll('.pc.ghost').forEach(g=>g.remove());
@@ -1638,7 +1661,7 @@ function render(){
   const bw=bottomSide()==='w',hc=bw?capB:capW,ac=bw?capW:capB,adv=bw?mat:-mat;
   $('capBot').innerHTML=capStr(hc,bw?'b':'w',adv);
   $('capTop').innerHTML=capStr(ac,bw?'w':'b',-adv);
-  $('sideTxt').textContent=S.tut?(S.tut.kind==='puz'?'Puzzle':'Lesson'):(S.net||S.ghost)?'Online':S.local?'2 players · offline':S.human?'You: '+(humanW()?'White':'Black'):'';
+  $('sideTxt').textContent=MATCH.on&&(S.net||S.ghost)?`Tournament · Game ${MATCH.n} · ${fmtScore(MATCH.me)}–${fmtScore(MATCH.them)}`:S.tut?(S.tut.kind==='puz'?'Puzzle':'Lesson'):(S.net||S.ghost)?'Online':S.local?'2 players · offline':S.human?'You: '+(humanW()?'White':'Black'):'';
   $('modeTxt').innerHTML=esc(S.mode?S.mode.name+(S.mode.t?' '+S.mode.sub:''):'')+(S.human&&!S.local&&!S.over?` · <span title="Crowns for winning this game (each hint or takeback costs one)">${crownsHTML(crownsAtStake(),'sm')}</span>`:'');
   // opening
   const op=$('opening');
@@ -1704,7 +1727,8 @@ function showEnd(gid){
   const e=endText();$('endTitle').textContent=e.title;$('endSub').textContent=e.sub;
   const B=S.bot;
   $('endBot').hidden=!!S.local;
-  $('endUndoBtn').hidden=!!(S.net||S.ghost);$('rematchBtn').textContent=(S.net&&NET.theirRematch)||(S.ghost&&S.ghostAsk&&!S.ghostLeft)?'Accept rematch':'Rematch';
+  matchPanel();
+  $('endUndoBtn').hidden=!!(S.net||S.ghost);if(!MATCH.on)$('rematchBtn').textContent=(S.net&&NET.theirRematch)||(S.ghost&&S.ghostAsk&&!S.ghostLeft)?'Accept rematch':'Rematch';
   const ec=$('endCrowns');
   if(S.local||S.net||S.ghost||S.over.winner!==S.human){ec.innerHTML=S.local||S.net||S.ghost?'':`<small>Win with no hints or takebacks to earn all 3 ${CROWN(true)}</small>`;}
   else{const n=S.crownsEarned||0,a=assists();
@@ -1755,6 +1779,7 @@ $('newBtn').onclick=()=>openHome();
 $('setupBack').onclick=()=>openHome();
 $('againBtn').onclick=openMenu;
 $('rematchBtn').onclick=()=>{
+  if(MATCH.on){if(MATCH.done){$('endOv').classList.remove('on');MATCH.on=false;openTour();}else matchNext();return;}
   if(S.net){if(!NET.open){openOnline();return;}NET.myRematch=true;netSend({t:'rematch'});$('rematchBtn').textContent='Waiting…';
     if(NET.theirRematch&&NET.role==='host')netStartFromHost();return;}
   if(S.ghost){ghostRematch();return;}
@@ -1866,6 +1891,7 @@ function renderHome(){
         <button class="hbtn${gameInProgress()?'':' primary'}" data-a="quick">${icon('N')}<span><b>Quick play</b><small>${M.name}${M.t?' '+M.sub:''} · ${QB.id==='friend'?'vs a friend':'vs '+esc(QB.name)}</small></span></button>
         <button class="hbtn" data-a="new">${icon('Q')}<span><b>Play the computer</b><small>Pick an opponent and a time control</small></span></button>
         <button class="hbtn" data-a="online"><span class="hic lt">${pieceHTML('k')}</span><span><b>Play online</b><small>Rated games vs anyone, anywhere · sign-in needed</small></span></button>
+        <button class="hbtn" data-a="tour"><span class="hic lt">🏆</span><span><b>Tournament</b><small>Challenge a player · best of 3 · Rapid 10 + 0</small></span></button>
         <button class="hbtn" data-a="friend">${icon('P')}<span><b>Pass &amp; play</b><small>2 players taking turns on this screen</small></span></button>
         <h4 class="mhead">Learn</h4>
         <div class="hpair">
@@ -1913,7 +1939,7 @@ function renderHome(){
       <div><b>${st.online}</b><small>Online games</small></div><div><b>${st.ow}<i>·</i>${st.ol}<i>·</i>${st.od}</b><small>W · L · D</small></div>
       <div><b>${st.winPct==null?'—':st.winPct+'%'}</b><small>Score</small></div><div><b>${st.bestStreak}</b><small>Best win streak</small></div>
       <div><b>${st.acc==null?'—':st.acc+'%'}</b><small>Avg accuracy</small></div><div><b>${totalCrowns()}<i>/</i>${BOTS.length*3}</b><small>Crowns</small></div>
-      <div><b>${st.games}</b><small>Games vs computer</small></div><div><b>${st.local}</b><small>Pass &amp; play games</small></div>
+      <div><b>${store.get('tourRec',{w:0}).w}<i>·</i>${store.get('tourRec',{l:0}).l}</b><small>Tournament matches W · L</small></div><div><b>${st.games}</b><small>Games vs computer</small></div><div><b>${st.local}</b><small>Pass &amp; play games</small></div>
     </div>
     ${ratingChart(H)}
     <div class="favs">${st.opening?`<div><small>Most played opening</small><b>${esc(st.opening[0])}</b><span>${st.opening[1]}×</span></div>`:''}
@@ -2049,6 +2075,7 @@ $('home').addEventListener('click',e=>{
   else if(a==='train')startSession(null);
   else if(a==='basics-next'){const d=tutDone();const i=LESSONS.findIndex((L,k)=>!d.includes(k));startLesson(i<0?0:i,0);}
   else if(a==='online')openOnline();
+  else if(a==='tour')openTour();
   else if(a==='clear'){if(t.dataset.sure){store.set('history',[]);renderHome();}else{t.dataset.sure='1';t.textContent='Tap again to clear all history';}}
 });
 window.ChessCoach.refreshHome=()=>{if(homeOpen())renderHome();};
@@ -2425,10 +2452,12 @@ function netStartFromHost(){
 }
 function startNetGame(color,mode){
   REMOTE.name=NET.peer||'Friend';
+  if(MATCH.on&&MATCH.kind==='net'&&!MATCH.done)MATCH.starting=true;
   startGame(color,'remote',mode);
   S.net=true;S.chat={text:`Connected to ${esc(REMOTE.name)}. Good luck!`};
   if(!humanTurn())S.busy=true;
   S.card={q:null,title:'Online game',text:`You're playing <b>${esc(REMOTE.name)}</b> online. You have ${color==='w'?'White, so you move first':'Black'}.`};
+  if(MATCH.on)matchCard(color);
   render();
 }
 function netRecv(msg){
@@ -2454,7 +2483,8 @@ function netRecv(msg){
 function netLost(bye){
   if(!NET.open&&!bye)return;
   NET.open=false;
-  if(S.net&&!S.over){S.card={q:null,title:'Connection lost',text:`The connection to ${esc(NET.peer)} dropped${bye?' (they left the game)':''}. You can start a new game from the menu: Play online.`};S.busy=false;S.over={type:'abandon'};render();}
+  if(MATCH.on&&MATCH.kind==='net'&&!MATCH.done)matchForfeit();
+  if(S.net&&!S.over){S.card={q:null,title:'Connection lost',text:`The connection to ${esc(NET.peer)} dropped${bye?' (they left the game)':''}. ${MATCH.on&&MATCH.forfeit?'You win the tournament match by forfeit. 🏆':'You can start a new game from the menu: Play online.'}`};S.busy=false;S.over={type:'abandon'};render();}
   renderNet();
 }
 function renderNet(){}
@@ -2560,6 +2590,101 @@ $('profOv').addEventListener('click',e=>{
 });
 
 $('oppWho').addEventListener('click',()=>{if(S.ghost&&S.bot)openProfile(S.bot.rid||{name:S.bot.name,base:S.bot.elo});});
+
+/* ================= TOURNAMENT: best-of-3 matches of Rapid 10 + 0 ================= */
+const MATCH={on:false};
+const fmtScore=x=>x%1?(Math.floor(x)?Math.floor(x):'')+'½':String(x);
+function matchBegin(kind,opp,rid){Object.assign(MATCH,{on:true,kind,opp,rid,n:0,me:0,them:0,res:[],done:false,won:null,forfeit:false,starting:false});clearInterval(MATCH.cd);}
+function matchDecided(){const left=Math.max(0,3-MATCH.res.length);
+  if(MATCH.me>MATCH.them+left)return 'me';if(MATCH.them>MATCH.me+left)return 'them';
+  if(MATCH.res.length>=3&&MATCH.me!==MATCH.them)return MATCH.me>MATCH.them?'me':'them';return null;}
+function matchCard(color){
+  const extra=MATCH.res.length>=3;
+  S.card={q:null,title:`🏆 Tournament · Game ${MATCH.n}${extra?' (decider)':' of 3'}`,
+    text:`Best of 3 vs <b>${esc(MATCH.opp)}</b>. Match score <b>${fmtScore(MATCH.me)}–${fmtScore(MATCH.them)}</b>. You have ${color==='w'?'White, so you move first':'Black'}.`};
+}
+function matchFinish(won){
+  MATCH.done=true;MATCH.won=won;clearInterval(MATCH.cd);
+  const r=store.get('tourRec',{w:0,l:0});won?r.w++:r.l++;store.set('tourRec',r);
+  setTimeout(()=>sfx(won?'win':'lose'),900);
+}
+function matchGameOver(res,score){
+  if(res.type==='abandon'&&MATCH.kind==='net')return; // handled by the forfeit
+  MATCH.res.push(score);MATCH.me+=score;MATCH.them+=1-score;
+  const d=matchDecided();
+  if(d){matchFinish(d==='me');return;}
+  MATCH.count=8;clearInterval(MATCH.cd);
+  MATCH.cd=setInterval(()=>{MATCH.count--;matchPanel();if(MATCH.count<=0){clearInterval(MATCH.cd);matchNext();}},1000);
+}
+function matchForfeit(){if(MATCH.done)return;MATCH.forfeit=true;matchFinish(true);if($('endOv').classList.contains('on'))matchPanel();}
+function matchNext(){
+  if(!MATCH.on||MATCH.done)return;clearInterval(MATCH.cd);const b=$('rematchBtn');
+  if(MATCH.kind==='net'){
+    if(!NET.open){matchForfeit();return;}
+    NET.myRematch=true;netSend({t:'rematch'});b.textContent='Waiting…';
+    if(NET.theirRematch&&NET.role==='host')netStartFromHost();return;
+  }
+  b.textContent='Starting…';const side=S.human==='w'?'b':'w';
+  setTimeout(()=>{if(!MATCH.on||MATCH.done)return;$('endOv').classList.remove('on');ghostStart(side,'rapid');},500+Math.random()*900);
+}
+function matchPanel(){
+  const el=$('endMatch');if(!el)return;
+  if(!MATCH.on){el.hidden=true;return;}
+  el.hidden=false;const chip=x=>x===1?'<i class="mw">W</i>':x===0?'<i class="ml">L</i>':'<i class="md">D</i>';
+  const status=MATCH.done?(MATCH.forfeit?`<b>${esc(MATCH.opp)} left the match. You win by forfeit! 🏆</b>`:MATCH.won?`<b>You won the match ${fmtScore(MATCH.me)}–${fmtScore(MATCH.them)}! 🏆</b>`:`<b>${esc(MATCH.opp)} won the match ${fmtScore(MATCH.them)}–${fmtScore(MATCH.me)}.</b>`)
+    :`Game ${MATCH.n+1}${MATCH.res.length>=2&&MATCH.me===MATCH.them&&MATCH.res.length>=3?' (decider)':''} starts in ${Math.max(0,MATCH.count||0)}s · colours swap`;
+  el.innerHTML=`<div class="mhd">🏆 Tournament · Best of 3 vs ${esc(MATCH.opp)}</div><div class="mrow2">${MATCH.res.map(chip).join('')}<span class="msc">${fmtScore(MATCH.me)} – ${fmtScore(MATCH.them)}</span></div><div class="mst">${status}</div>`;
+  $('rematchBtn').textContent=MATCH.done?'New match':'Next game';
+}
+// --- the lobby ---
+const TOUR={pending:null,declined:{},timer:null};
+function tourPlayers(){
+  const me=store.get('rating',800);
+  const list=ROSTER.map(b=>fakeMeta({id:b.id})).filter(M=>M.online);
+  const ch=fakeMeta({id:'chuck'});if(ch.online)list.push(ch);
+  return list.sort((a,b)=>Math.abs(a.rating-me)-Math.abs(b.rating-me)).slice(0,10).sort((a,b)=>b.rating-a.rating);
+}
+function openTour(){$('home').classList.remove('on');$('tourOv').classList.add('on');renderTour();clearInterval(TOUR.timer);TOUR.timer=setInterval(()=>{if($('tourOv').classList.contains('on')&&!TOUR.pending)renderTour();},20000);setTimeout(musicSync,0);}
+function renderTour(){
+  const v=$('tourBody');if(!v)return;
+  const A=window.ChessCoach.authInfo?window.ChessCoach.authInfo():null,signedIn=!!(A&&A.user&&!A.user.anon);
+  const rec=store.get('tourRec',{w:0,l:0});
+  if(!signedIn){v.innerHTML=`<p class="lead txt">Challenge players to a <b>best-of-3 match</b> of Rapid 10 + 0 games. Every game is rated.</p>
+    <div class="nc signgate"><h3>🔒 Sign in to play tournaments</h3><p>Tournament games are rated online games, so you need a Google account.</p><button class="btn pri full" data-t="signin">Sign in with Google</button></div>`;return;}
+  const P=tourPlayers();
+  v.innerHTML=`<p class="lead txt">Challenge a player to a <b>best-of-3 match</b> of <b>Rapid 10 + 0</b>. Colours swap every game, every game is rated, and if it's tied after 3 you play a decider.</p>
+    <div class="trec"><span>Your matches</span><b>${rec.w} won · ${rec.l} lost</b></div>
+    <h3 class="th">🟢 Players online</h3>
+    <ol class="tlist">${P.map(M=>{const id=M.ref.id,pend=TOUR.pending&&TOUR.pending.id===id,dec=TOUR.declined[id];
+      return `<li><span class="tp" data-prof-t="${id}">${avatar({id:'p'+id,name:M.name,col:M.col})}<span><b>${esc(M.name)} <span class="flag">${M.flag}</span></b>${rankBadge(M.rating)}</span></span>
+        <span class="tr">${M.rating}</span>
+        <span>${pend?'<button class="btn sm" disabled>Waiting…</button>':dec?`<button class="btn sm" disabled>${esc(dec)}</button>`:`<button class="btn sm pri" data-t="ch" data-id="${id}"${TOUR.pending?' disabled':''}>Challenge</button>`}</span></li>`;}).join('')||'<div class="empty">Nobody is online right now. Check back in a minute.</div>'}</ol>
+    ${TOUR.pending?`<div class="tpend"><div class="spin"></div><span>Waiting for <b>${esc(TOUR.pending.name)}</b> to accept your challenge…</span><button class="btn sm" data-t="cancel">Cancel</button></div>`:''}
+    <div class="nc"><h3>✉️ Challenge a friend</h3><p>Get a code and a link for a best-of-3 match with anyone.</p><button class="btn full" data-t="friend">Create match invite</button></div>`;
+}
+function tourChallenge(id){
+  const M=fakeMeta({id});TOUR.pending={id,name:M.name};renderTour();
+  const t=TOUR.pending,x=Math.random();
+  setTimeout(()=>{if(TOUR.pending!==t)return;
+    if(x<.2){TOUR.pending=null;TOUR.declined[id]=x<.1?'Declined':'No answer';sfx('nope');renderTour();return;}
+    TOUR.pending=null;
+    let g;if(id==='chuck')g=chuckBot();else{g=ghostMake();const near=BOTS.slice().sort((a,b)=>Math.abs(a.elo-M.rating)-Math.abs(b.elo-M.rating))[0];
+      Object.assign(g,{rid:id,name:M.name,elo:M.rating,depth:near.depth,noise:near.noise*(.8+Math.random()*.4),rand:near.rand,book:Math.min(1,near.book+.1),aggr:near.aggr});}
+    GHOST=g;matchBegin('ghost',M.name,id);
+    $('tourOv').classList.remove('on');sfx('start');ghostStart(Math.random()<.5?'w':'b','rapid');
+  },x<.1?2500+Math.random()*2000:x<.2?9000:2000+Math.random()*4500);
+}
+$('tourOv').addEventListener('click',e=>{
+  if(e.target===$('tourOv')){$('tourOv').classList.remove('on');TOUR.pending=null;openHome();return;}
+  const pr=e.target.closest('[data-prof-t]');if(pr){openProfile(pr.dataset.profT);return;}
+  const b=e.target.closest('[data-t]');if(!b)return;const a=b.dataset.t;
+  if(a==='close'){$('tourOv').classList.remove('on');TOUR.pending=null;openHome();}
+  else if(a==='ch')tourChallenge(b.dataset.id);
+  else if(a==='cancel'){TOUR.pending=null;renderTour();}
+  else if(a==='friend'){$('tourOv').classList.remove('on');ONLINE.mode='rapid';ONLINE.color='r';ONLINE.match=true;openOnline();onlineHost(false);}
+  else if(a==='signin'){b.disabled=true;b.textContent='Signing in…';Promise.resolve(window.ChessCoach.signIn?window.ChessCoach.signIn():'').then(()=>renderTour());}
+});
+
 /* ================= LEARN: tutorial lessons with the coach ================= */
 const isMateNow=()=>inCheck(G.w)&&legal(false).length===0;
 const LESSONS=[
@@ -2720,7 +2845,7 @@ function onlineStop(sendBye){
   if(sendBye&&ONLINE.code&&O){if(ONLINE.started)O.send(ONLINE.code,{t:'bye',from:O.uid(),id:Math.random().toString(36).slice(2)}).catch(()=>{});else O.close(ONLINE.code).catch(()=>{});}
   if(ONLINE.unsub)try{ONLINE.unsub();}catch(e){}
   clearInterval(ONLINE.ping);clearTimeout(ONLINE.ghostT);
-  Object.assign(ONLINE,{code:null,role:null,unsub:null,seen:0,ping:null,stage:'idle',started:false});
+  Object.assign(ONLINE,{match:false,code:null,role:null,unsub:null,seen:0,ping:null,stage:'idle',started:false});
 }
 function onlineWatchGame(){
   const O=OL(),uid=O.uid();
@@ -2730,6 +2855,7 @@ function onlineWatchGame(){
       ONLINE.started=true;clearInterval(ONLINE.ping);clearTimeout(ONLINE.ghostT);
       Object.assign(NET,{peer:d.guestName||'Opponent',role:'host',open:true,myRematch:false,theirRematch:false,lastHostColor:ONLINE.myColor});
       O.send(ONLINE.code,{t:'hi',name:myNetName(),r:store.get('rating',800),from:uid,id:Math.random().toString(36).slice(2)}).catch(()=>{});
+      if(d.match)matchBegin('net',d.guestName||'Opponent',null);
       netOpts.mode=d.mode;startNetGame(ONLINE.myColor,d.mode);S.online=true;$('onlineOv').classList.remove('on');sfx('start');render();
     }
     const ev=d.events||[];
@@ -2799,9 +2925,11 @@ function ghostMake(){
     lines:REMOTE.lines};
 }
 function ghostStart(side,mode){
+  if(MATCH.on&&MATCH.kind==='ghost'&&!MATCH.done)MATCH.starting=true;
   startGame(side,'ghost',mode);
   S.ghost=true;S.ghostLeft=false;S.ghostAsk=false;S.chat={text:`Connected to ${esc(GHOST.name)}. Good luck!`};
   S.card={q:null,title:'Online game',text:`You're playing <b>${esc(GHOST.name)}</b> online. You have ${side==='w'?'White, so you move first':'Black'}.`};
+  if(MATCH.on)matchCard(side);
   render();
 }
 function ghostMatch(){
@@ -2841,7 +2969,7 @@ async function onlineHost(pub){
       if(found)return onlineBeginGuest(found.code,found.game);
     }
     const color=ONLINE.color==='r'?(Math.random()<.5?'w':'b'):ONLINE.color;
-    const code=await O.create({name:myNetName(),color,mode:ONLINE.mode,pub});
+    const code=await O.create({name:myNetName(),color,mode:ONLINE.mode,pub,match:!!ONLINE.match&&!pub});
     Object.assign(ONLINE,{code,role:'host',myColor:color,seen:0,stage:pub?'searching':'invite'});
     ONLINE.ping=setInterval(()=>{if(ONLINE.code&&!ONLINE.started)O.ping(ONLINE.code).catch(()=>{});},25000);
     if(pub){clearTimeout(ONLINE.ghostT);ONLINE.ghostT=setTimeout(ghostMatch,7000+Math.random()*9000);}
@@ -2859,6 +2987,7 @@ function onlineBeginGuest(code,g){
   const mine=g.hostColor==='w'?'b':'w';
   Object.assign(ONLINE,{code,role:'guest',myColor:mine,seen:0,started:true,stage:'playing'});
   Object.assign(NET,{peer:g.hostName||'Opponent',role:'guest',open:true,myRematch:false,theirRematch:false});
+  if(g.match)matchBegin('net',g.hostName||'Opponent',null);
   netOpts.mode=g.mode;startNetGame(mine,g.mode);S.online=true;
   $('onlineOv').classList.remove('on');onlineWatchGame();
   OL().send(code,{t:'hi',name:myNetName(),r:store.get('rating',800),from:OL().uid(),id:Math.random().toString(36).slice(2)}).catch(()=>{});
@@ -2897,7 +3026,7 @@ function renderOnline(){
   else if(st==='searching'){h=`<div class="empty searching"><div class="spin"></div><span><b>Looking for an opponent…</b><br>${esc(m.name)}${m.t?' '+m.sub:''} · this can take a minute. You'll be matched with the next player who searches.</span></div>
     <button class="btn full" data-o="cancel">Cancel</button>`;}
   else if(st==='invite'){const link=inviteLink(ONLINE.code);
-    h=`<p class="lead">Send this to your friend. The game starts as soon as they join.</p>
+    h=`<p class="lead txt">${ONLINE.match?'🏆 <b>Tournament match invite</b>: best of 3, Rapid 10 + 0. ':''}Send this to your friend. The ${ONLINE.match?'match':'game'} starts as soon as they join.</p>
     <div class="invite"><div class="code">${ONLINE.code}</div><small>Game code</small></div>
     <div class="linkrow"><input readonly id="olLink" value="${esc(link)}"><button class="btn pri" data-o="share">${navigator.share?'Share link':'Copy link'}</button></div>
     <div class="empty searching"><div class="spin"></div><span>Waiting for your friend to join… You'll play <b>${ONLINE.myColor==='w'?'White':'Black'}</b>, ${esc(m.name)}${m.t?' '+m.sub:''}.</span></div>
@@ -2971,14 +3100,14 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt">🎉 The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-11-28h';
+const GAME_VERSION='2026-11-28i';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.textContent=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
 document.getElementById('updX').onclick=()=>bar.classList.remove('on');
 // just updated? say so once
 try{const seen=localStorage.getItem('cc_ver');localStorage.setItem('cc_ver',GAME_VERSION);
-  if(seen&&seen!==GAME_VERSION){show('⚡ Premoves! Drag a piece while your opponent is thinking to queue your next move.',false);setTimeout(()=>bar.classList.remove('on'),6000);}}catch(e){}
+  if(seen&&seen!==GAME_VERSION){show('🏆 New: Tournament mode! Challenge players to best-of-3 Rapid matches.',false);setTimeout(()=>bar.classList.remove('on'),6000);}}catch(e){}
 // a newer version was published while this page is open
 let found=false;
 async function check(){

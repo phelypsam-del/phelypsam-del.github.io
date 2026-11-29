@@ -123,14 +123,14 @@ export async function ensurePlayer() {
 }
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), x => CODE_CHARS[x % CODE_CHARS.length]).join('');
-export async function onlineCreate({ name, color, mode, pub }) {
+export async function onlineCreate({ name, color, mode, pub, match }) {
   const u = await ensurePlayer();
   for (let i = 0; i < 6; i++) {
     const code = newCode(), ref = fb.doc(db, 'games', code);
     try {
       await fb.runTransaction(db, async tx => {
         if ((await tx.get(ref)).exists()) throw new Error('taken');
-        tx.set(ref, { host: u.uid, hostName: name, hostColor: color, mode, guest: null, guestName: null,
+        tx.set(ref, { host: u.uid, hostName: name, hostColor: color, mode, match: !!match, guest: null, guestName: null,
           status: pub ? 'public' : 'waiting', events: [], createdAt: fb.serverTimestamp(), updatedAt: fb.serverTimestamp() });
       });
       return code;
