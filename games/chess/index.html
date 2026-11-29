@@ -2762,7 +2762,7 @@ function chuckBot(){const V=BOTS.find(b=>b.id==='viktor')||BOTS[4],q=[''];
     think:[900,3600],lines:REMOTE.lines};}
 // who's #1: chuck stays on top unless a real player has beaten him AND passed his rating
 function worldRows(real){
-  const all=rosterNow().concat((real||[]).map(x=>({...x,real:true,rating:x.rating||800})));
+  const all=rosterNow().concat((real||[]).filter(x=>!/^Guest[0-9A-Z]{4}$/.test(x.name||'')).map(x=>({...x,real:true,rating:x.rating||800}))); // guests aren't ranked
   all.sort((a,b)=>b.rating-a.rating);
   const over=all.filter(x=>x.real&&x.chuck&&x.rating>CHUCK.rating);
   return over.concat([chuckRow()],all.filter(x=>!over.includes(x)));
