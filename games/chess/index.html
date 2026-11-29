@@ -1996,8 +1996,7 @@ function drawWorld(){
     return;
   }
   const A=window.ChessCoach.authInfo?window.ChessCoach.authInfo():null,myId=A&&A.user&&!A.user.anon?A.user.uid:null;
-  const rows=WROWS=worldRows(WORLD.real);let shown=rows.slice(0,50);
-  const mi=myId?rows.findIndex(x=>x.uid===myId):-1;if(mi>=50)shown=shown.concat([rows[mi]]);
+  const rows=WROWS=worldRows(WORLD.real),shown=rows; // everyone is listed, so no real player ever drops off the bottom
   const badge=(x,i)=>(x.chuck?`<span class="bdg bc" title="The legendary chuckisurmom">${CROWN(true)}</span>`:'')+(i===0?'<span class="bdg gl" title="Global Leader: #1 in the world">GL</span>':'');
   el.innerHTML=(myId?'':'<p class="lead txt"><b>Sign in with Google</b> and play rated online games to get your name on the board.</p>')+
     `<p class="lead small txt">Updates live. ${rows[0].chuck?'To take the <b>GL</b> badge you\'ll have to beat <b>chuckisurmom</b> and pass his 1550 rating. Find him in quick match, if you\'re lucky.':''}</p>`+
