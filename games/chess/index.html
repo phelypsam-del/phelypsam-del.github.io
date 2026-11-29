@@ -68,6 +68,7 @@ h1 span{font-size:12px;color:var(--muted);font-weight:500}
 .tchip i{width:5px;height:5px;border-radius:50%;background:var(--accent);animation:bob 1s infinite ease-in-out}
 .tchip i:nth-child(2){animation-delay:.15s}.tchip i:nth-child(3){animation-delay:.3s}
 @keyframes bob{0%,80%,100%{transform:translateY(0);opacity:.4}40%{transform:translateY(-4px);opacity:1}}
+.sq.pre .hl{background:rgba(214,72,60,.55)}
 .sq.ponder .hl{background:rgba(90,150,255,.32);animation:pond 1s ease-in-out infinite}
 .sq.ponder-to .hl{background:radial-gradient(circle,rgba(90,150,255,.45) 0 22%,transparent 24%)}
 .sq.ponder-to.has .hl{background:none;box-shadow:inset 0 0 0 4px rgba(90,150,255,.55)}
@@ -1035,7 +1036,7 @@ function insufficient(){
 function endGame(res){
   S.over=res;
   if(res.type==='poison')sfx('poison');
-  setTimeout(()=>sfx(res.type==='abandon'?'nope':S.local&&!(S.net||S.ghost)?(res.winner?'win':'draw'):res.winner?(res.winner===S.human?'win':'lose'):'draw'),res.type==='poison'?700:250);S.busy=false;S.ponder=null;S.dragFrom=null;
+  setTimeout(()=>sfx(res.type==='abandon'?'nope':S.local&&!(S.net||S.ghost)?(res.winner?'win':'draw'):res.winner?(res.winner===S.human?'win':'lose'):'draw'),res.type==='poison'?700:250);S.busy=false;S.ponder=null;S.dragFrom=null;S.premove=null;
   document.querySelectorAll('.pc.ghost').forEach(g=>g.remove());D=null;document.body.classList.remove('dragging');
   $('promoOv').classList.remove('on');
   // bot reaction + rating
@@ -1243,10 +1244,16 @@ function updateMoods(){
 }
 const botMood=()=>S.moods&&S.human?S.moods[aiSide()]:'normal';
 function beginHumanTurn(){
+  const held=D&&D.pre?D.from:null;
   S.coach=null;S.sel=null;S.targets=[];
   S.legal=legal(false);
-  if(checkEnd())return;
+  if(checkEnd()){S.premove=null;return;}
+  if(held!=null&&G.b[held]&&isW(G.b[held])===humanW()&&!S.premove){
+    S.sel=held;const seen={};for(const m of S.legal)if(m.from===held&&!seen[m.to]){seen[m.to]=1;S.targets.push({to:m.to,cap:!!m.cap});}
+    for(const m of S.legal)if(m.from===held&&m.castle){const r=+Object.keys(ROOK_TO_CASTLE).find(k=>ROOK_TO_CASTLE[k]===m.to);if(!seen[r]){seen[r]=1;S.targets.push({to:r,cap:false});}}
+  }
   render();
+  if(S.premove){setTimeout(firePremove,40);return;}
   const g=S.gid;
   setTimeout(()=>{if(S.gid===g&&!S.coach&&!S.over&&humanTurn()){analyze();render();}},30);
 }
@@ -1414,7 +1421,7 @@ function canUndo(){
 function undo(){sfx('undo');if(S.tut){if(S.tut.kind==='puz'){puzzleSetup();puzCard();render();}else startLesson(S.tut.i,0);return;}S.hint=null;
   if(!canUndo())return;
   // stop the bot if it's thinking or mid-move
-  S.aiTok=(S.aiTok||0)+1;S.busy=false;S.ponder=null;S.dragFrom=null;
+  S.aiTok=(S.aiTok||0)+1;S.busy=false;S.ponder=null;S.dragFrom=null;S.premove=null;
   document.querySelectorAll('.pc.ghost').forEach(g=>g.remove());D=null;document.body.classList.remove('dragging');
   $('promoOv').classList.remove('on');$('endOv').classList.remove('on');
   const wasOver=!!S.over;S.over=null;
@@ -1473,8 +1480,41 @@ function sqFromPoint(x,y){
   if(col<0||col>7||row<0||row>7)return -1;
   const i=row*8+col;return S.flip?63-i:i;
 }
+// premoves: while the opponent thinks you can pick up a piece and queue one move
+const canPremove=()=>S.human&&!S.over&&!S.local&&!S.tut&&!humanTurn();
+function premoveTargets(sq){
+  const p=G.b[sq];if(!p)return[];
+  const sw=G.w,sep=G.ep;G.w=!G.w;G.ep=-1;let ms=[];
+  try{ms=gen(false).filter(m=>m.from===sq);}finally{G.w=sw;G.ep=sep;}
+  const seen={},out=[];
+  for(const m of ms){if(seen[m.to])continue;seen[m.to]=1;out.push({to:m.to,cap:!!G.b[m.to]});}
+  if(up(p)==='P'){const dir=isW(p)?-8:8,c=sq&7;for(const dc of[-1,1]){const t=sq+dir+dc;if(c+dc<0||c+dc>7||t<0||t>63||seen[t])continue;if(!G.b[t]||isW(G.b[t])!==isW(p)){seen[t]=1;out.push({to:t,cap:!!G.b[t]});}}}
+  if(up(p)==='K'){for(const k of Object.keys(ROOK_TO_CASTLE)){const r=+k,to=ROOK_TO_CASTLE[k];if(seen[to]&&!seen[r]&&G.b[r]&&up(G.b[r])==='R'&&isW(G.b[r])===isW(p)){seen[r]=1;out.push({to:r,cap:false});}}}
+  return out;
+}
+function setPremove(from,to){S.premove={from,to};S.sel=null;S.targets=[];sfx('select');render();}
+function clearPremove(){if(S.premove||S.sel!=null){S.premove=null;S.sel=null;S.targets=[];render();}}
+function firePremove(){
+  const pm=S.premove;S.premove=null;if(!pm||S.over||!humanTurn()||S.busy)return;
+  let c=S.legal.filter(m=>m.from===pm.from&&m.to===pm.to);
+  if(!c.length&&G.b[pm.from]&&up(G.b[pm.from])==='K'&&ROOK_TO_CASTLE[pm.to]!=null)c=S.legal.filter(m=>m.castle&&m.from===pm.from&&m.to===ROOK_TO_CASTLE[pm.to]);
+  if(!c.length){sfx('nope');analyze();render();return;}
+  humanMove(c.find(m=>m.promo&&up(m.promo)==='Q')||c[0]);
+}
 function onPointerDown(e,sq){
+  if(e.button===2&&canPremove()){clearPremove();return;}
   if(e.button>0)return;
+  if(canPremove()){
+    e.preventDefault();
+    const p=G.b[sq];
+    if(S.sel!=null&&S.sel!==sq&&S.targets.some(t=>t.to===sq)){setPremove(S.sel,sq);return;}
+    if(p&&isW(p)===humanW()){
+      const wasSel=S.sel===sq;S.premove=null;S.sel=sq;S.targets=premoveTargets(sq);sfx('select');
+      const g=document.createElement('span');g.className='pc ghost';g.innerHTML=boardPieceHTML(p);document.body.appendChild(g);
+      D={from:sq,wasSel,x0:e.clientX,y0:e.clientY,moved:false,ghost:g,pre:true};moveGhost(e.clientX,e.clientY);
+    }else{S.sel=null;S.targets=[];S.premove=null;}
+    render();return;
+  }
   if(!S.human||S.over||S.busy||!humanTurn())return;
   e.preventDefault();
   const p=G.b[sq];S.note=null;
@@ -1501,6 +1541,12 @@ function endDrag(e,cancel){
   if(!D)return;
   const d=D;D=null;d.ghost.remove();document.body.classList.remove('dragging');S.dragFrom=null;S.dragOver=-1;
   if(S.over){render();return;}
+  if(d.pre&&!humanTurn()){ // still the opponent's move: queue it
+    const to=cancel?-1:sqFromPoint(e.clientX,e.clientY);
+    if(d.moved&&to!==d.from&&S.targets.some(t=>t.to===to)){setPremove(d.from,to);return;}
+    if(!d.moved&&d.wasSel){S.sel=null;S.targets=[];}
+    render();return;
+  }
   if(!cancel&&d.moved){
     const to=sqFromPoint(e.clientX,e.clientY);
     if(to!==d.from&&tryMove(d.from,to))return;
@@ -1557,8 +1603,7 @@ function render(){
     const t=tg[sq];if(t&&!S.psyFog)cls+=' tgt';
     if(S.hint&&sq===S.hint.from)cls+=' hint';
     if(S.hint&&S.hint.stage>1&&sq===S.hint.to)cls+=' hint-to'+(p?' has':'');
-    if(S.ponder&&sq===S.ponder.from)cls+=' ponder';
-    if(S.ponder&&sq===S.ponder.to)cls+=' ponder-to'+(p?' has':'');
+    if(S.premove&&(sq===S.premove.from||sq===S.premove.to))cls+=' pre';
     d.className=cls;
     if(TRT.on)d.style.animationDelay=trtDelay(r,c);
     let h='<div class="hl"></div>';
@@ -1567,7 +1612,7 @@ function render(){
     if(i>=56)h+=`<span class="coord fl">${'abcdefgh'[c]}</span>`;
     if(p)h+=`<span class="pc${S.dragFrom===sq?' lifted':''}">${boardPieceHTML(p)}</span>`;
     if(t&&!S.psyFog)h+=t.cap||p?'<div class="ring"></div>':'<div class="dot"></div>'; // hidden during the Psychic's haze
-    d.innerHTML=h;d.onpointerdown=e=>onPointerDown(e,sq);el.appendChild(d);
+    d.innerHTML=h;d.onpointerdown=e=>onPointerDown(e,sq);d.oncontextmenu=e=>{if(S.premove||canPremove()){e.preventDefault();clearPremove();}};el.appendChild(d);
   }
   // eval bar
   const e=Math.max(-2000,Math.min(2000,S.evalW||0));
@@ -2880,14 +2925,14 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt">🎉 The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-11-28g';
+const GAME_VERSION='2026-11-28h';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.textContent=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
 document.getElementById('updX').onclick=()=>bar.classList.remove('on');
 // just updated? say so once
 try{const seen=localStorage.getItem('cc_ver');localStorage.setItem('cc_ver',GAME_VERSION);
-  if(seen&&seen!==GAME_VERSION){show('📈 Online games are now rated! Win online to climb the worldwide leaderboard.',false);setTimeout(()=>bar.classList.remove('on'),6000);}}catch(e){}
+  if(seen&&seen!==GAME_VERSION){show('⚡ Premoves! Drag a piece while your opponent is thinking to queue your next move.',false);setTimeout(()=>bar.classList.remove('on'),6000);}}catch(e){}
 // a newer version was published while this page is open
 let found=false;
 async function check(){
