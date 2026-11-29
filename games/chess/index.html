@@ -1986,10 +1986,15 @@ function ratingChart(H){
     <path d="${d} L${x(pts.length-1)} ${Hh} L${x(0)} ${Hh}Z" fill="url(#rg)"/><path d="${d}" fill="none" stroke="#e4b54e" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
     <circle cx="${x(pts.length-1)}" cy="${y(pts[pts.length-1])}" r="4" fill="#e4b54e"/></svg></div>`;
 }
-let WORLD={real:[],at:0,err:null};
+let WORLD=(()=>{const c=store.get('worldReal',null);return{real:c&&Array.isArray(c.rows)?c.rows:[],loaded:!!(c&&Array.isArray(c.rows)),at:0,err:null,busy:false};})();
 let WROWS=[];
 function drawWorld(){
   const el=$('worldList');if(!el)return;
+  if(!WORLD.loaded){ // never show the board without the real players on it
+    el.innerHTML=WORLD.err?`<div class="empty"><p>${esc(WORLD.err)}</p><button class="btn" data-a="worldRetry">Try again</button></div>`
+      :'<div class="empty searching"><div class="spin"></div><span>Loading the worldwide leaderboard…</span></div>';
+    return;
+  }
   const A=window.ChessCoach.authInfo?window.ChessCoach.authInfo():null,myId=A&&A.user&&!A.user.anon?A.user.uid:null;
   const rows=WROWS=worldRows(WORLD.real);let shown=rows.slice(0,50);
   const mi=myId?rows.findIndex(x=>x.uid===myId):-1;if(mi>=50)shown=shown.concat([rows[mi]]);
@@ -2003,19 +2008,29 @@ function drawWorld(){
         <span class="rec"><small>${x.games||0} games</small>${x.crowns?`<small>${CROWN(true)} ${x.crowns}</small>`:''}</span>
         <span class="rt">${x.rating}${d?`<small class="${d>0?'up':'dn'}">${d>0?'▲':'▼'}${Math.abs(d)}</small>`:''}</span>
         <span class="act"></span></li>`;}).join('')}</ol>`+
-    (WORLD.err?`<p class="lead small">${esc(WORLD.err)}</p>`:'');
+    (WORLD.err?`<p class="lead small txt">${esc(WORLD.err)} Showing the last saved results.</p>`:'');
 }
-async function loadWorld(){
-  const el=$('worldList');if(!el)return;
+async function loadWorld(force){
   drawWorld();
-  const CCx=window.ChessCoach,A=CCx.authInfo?CCx.authInfo():null;
-  if(!A||!A.configured||!CCx.fetchLeaderboard)return;
-  if(!navigator.onLine){WORLD.err='You\'re offline, so real players\' latest ratings may be missing.';drawWorld();return;}
-  if(Date.now()-WORLD.at<60000)return;
-  try{WORLD.real=await CCx.fetchLeaderboard(50);WORLD.at=Date.now();WORLD.err=null;}catch(e){WORLD.err='Couldn\'t reach the server for the newest real-player ratings.';}
-  if(homeOpen()&&HOME.tab==='world')drawWorld();
+  if(WORLD.busy||(!force&&WORLD.at&&Date.now()-WORLD.at<60000))return;
+  WORLD.busy=true;
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  try{
+    // wait for the sign-in/database module to finish loading
+    let CCx=window.ChessCoach,A=null;
+    for(let i=0;i<60;i++){CCx=window.ChessCoach;A=CCx.authInfo?CCx.authInfo():null;if(CCx.fetchLeaderboard&&A&&(A.configured===false||CCx.dbReady&&CCx.dbReady()))break;await sleep(250);}
+    if(!A||A.configured===false||!CCx.fetchLeaderboard){WORLD.err='The worldwide leaderboard isn\'t available right now.';return;}
+    let rows=null,last=null;
+    for(let t=0;t<3&&!rows;t++){
+      if(!navigator.onLine){last='offline';break;}
+      try{rows=await CCx.fetchLeaderboard(50);}catch(e){last=e;await sleep(1200*(t+1));}
+    }
+    if(rows){WORLD.real=rows;WORLD.loaded=true;WORLD.at=Date.now();WORLD.err=null;store.set('worldReal',{rows,t:Date.now()});}
+    else WORLD.err=last==='offline'?'You\'re offline. Connect to the internet to see the worldwide leaderboard.':'Couldn\'t load the worldwide leaderboard. Check your connection and try again.';
+  }finally{WORLD.busy=false;if(homeOpen()&&HOME.tab==='world')drawWorld();}
 }
 setInterval(()=>{if(homeOpen()&&HOME.view==='board'&&HOME.tab==='world')loadWorld();},12000);
+setTimeout(()=>loadWorld(),1500); // fetch real players early so the board is ready when opened
 $('home').addEventListener('click',e=>{
   const t=e.target.closest('[data-a],[data-tab],[data-lesson],[data-course],[data-wi]');if(!t)return;
   if(t.dataset.wi!=null){const x=WROWS[+t.dataset.wi];if(x)openProfile(x.real?x:x.id);return;}
@@ -2029,6 +2044,7 @@ $('home').addEventListener('click',e=>{
   else if(a==='new')openSetup();
   else if(a==='friend')openSetup('friend');
   else if(a==='challenge')openSetup(t.dataset.bot);
+  else if(a==='worldRetry'){WORLD.err=null;loadWorld(true);}
   else if(a==='board'||a==='stats'||a==='how'||a==='learn'||a==='basics')openHome(a);
   else if(a==='train')startSession(null);
   else if(a==='basics-next'){const d=tutDone();const i=LESSONS.findIndex((L,k)=>!d.includes(k));startLesson(i<0?0:i,0);}
@@ -2922,6 +2938,7 @@ if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.ser
 import {signIn,mountAccount,onAuth,loadPlayer,savePlayer,recordChessGame,publishLeaderboard,fetchLeaderboard,state,myUid,onlineCreate,onlineJoin,onlineFindPublic,onlineSend,onlinePing,onlineClose,onlineWatch} from '../auth.js';
 const CC=window.ChessCoach;let chess=null;
 CC.authInfo=()=>({configured:state.configured,user:state.user});
+CC.dbReady=()=>state.ready&&!state.error;
 CC.fetchLeaderboard=fetchLeaderboard;
 CC.signIn=signIn;CC.online={create:onlineCreate,join:onlineJoin,findPublic:onlineFindPublic,send:onlineSend,ping:onlinePing,close:onlineClose,watch:onlineWatch,uid:myUid};
 const publish=()=>publishLeaderboard({guestName:CC.netName?CC.netName():'',rating:CC.getRating(),games:chess?(chess.games||0)+(chess.online||0):(CC.onlineCount?CC.onlineCount():0),crowns:CC.totalCrowns?CC.totalCrowns():0,chuck:CC.beatChuck?CC.beatChuck():false}).catch(e=>console.warn('leaderboard',e));
