@@ -117,9 +117,9 @@ export const myUid = () => (auth && auth.currentUser ? auth.currentUser.uid : nu
 export async function ensurePlayer() {
   if (!state.configured) throw new Error('not-configured');
   if (!auth) throw new Error(state.error || 'unavailable');
-  if (auth.currentUser) return auth.currentUser;
-  try { return (await fb.signInAnonymously(auth)).user; }
-  catch (e) { if (/admin-restricted|operation-not-allowed/.test(e.code || '')) throw new Error('need-signin'); throw e; }
+  // online play needs a Google account
+  if (auth.currentUser && !auth.currentUser.isAnonymous) return auth.currentUser;
+  throw new Error('need-signin');
 }
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), x => CODE_CHARS[x % CODE_CHARS.length]).join('');
