@@ -972,9 +972,9 @@ const SPECIALS=[
   lines:{scared:['This wasn\'t the plan…','My spy has failed me!','The crown slips from my grasp…'],confident:['Your army rots from within.','One of these pieces is mine… if only I knew which.','Every kingdom falls from the inside.'],hi:['One of your pieces is poisoned. Even I don\'t know which.','Shall we begin? Mind your poisoned friend.'],cap:['One less loyal soldier.','Into the dungeon with you.'],lost:['A pawn in my game. Nothing more.','Hm. I have others.'],check:['Check. Your guards are asleep.'],win:['The poison always finds its mark.','Your kingdom falls. As planned.'],lose:['Betrayed… by my own plan!'],draw:['A truce. For now.'],
    spread:['The poison spreads…','You can\'t wash it off that easily.','Ha! It just found a new host.'],poison:['Got it! Your poisoned piece is MINE. 🗡️','The traitor is unmasked — and so is your defeat.']}},
  {id:'chatgpt',name:'Chat-GPT',elo:'?',special:true,gpt:true,col:'#d9bfa8',tag:'Extremely confident. Has never read the rules.',depth:1,noise:70,rand:.05,book:1,think:[700,1500],
-  lines:{scared:['Interesting. This is all part of my plan.','As a large language model, I am still winning.','I have calculated that I am fine.'],confident:['I am playing at a 3000 level right now.','This is textbook chess.','My position is completely winning, as expected.'],
-   hi:['Hello! I am an advanced chess engine. Let\'s play! ♟️','Great, let\'s play chess! I know all the rules. 😊'],cap:['Great capture by me!','Excellent, I took a piece.'],lost:['That is fine. I will simply get it back.','A calculated sacrifice.'],check:['Check! 😊','Check. Your king is in danger.'],
-   win:['Checkmate! Thank you for the game. 😊','I won! As expected from an advanced chess engine.'],lose:['I apologise for the confusion. You won the game.','Congratulations! I may have made a small error.'],draw:['A draw! Good game. 😊'],
+  lines:{scared:['I believe the position is still balanced. Both sides have chances.','As an AI language model, I can say this position is complex and dynamic.'],confident:['I now have a strong advantage in this position. Well played so far, though!','My pieces are well coordinated and I have a clear plan.'],
+   hi:['Sure! I\'d be happy to play a game of chess with you. Let\'s begin! Please make your first move, and I will respond with my move.','Of course! I\'d love to play chess. As an AI language model, I have a strong understanding of chess rules and strategy. Let\'s have a fun game!'],cap:['Great capture by me!','Excellent, I took a piece.'],lost:['That is fine. I will simply get it back.','A calculated sacrifice.'],check:['Check! 😊','Check. Your king is in danger.'],
+   win:['Checkmate! Thank you for the game. It was a pleasure playing with you. If you\'d like to play again or discuss the game, feel free to ask!','And that is checkmate. Well played! Chess is a game of strategy and patience, and you showed both.'],lose:['Congratulations, you won! I apologize for any confusion during the game. As an AI language model, I am still learning. Thank you for playing!','You are correct, that is checkmate. Congratulations on your victory! Thank you for the game.'],draw:['The game is a draw. Thank you for the game! It was a very balanced and well-played match.'],
    slide:['My bishop goes through. This is legal because it is a long diagonal.','Rook takes. The pieces in the way do not count.','Queen takes! The path was clear, mostly.'],
    pawn:['Pawn takes. A very strong pawn move.','My pawn has been training for this.','Pawn across the board! Classical technique.'],
    spawn:['Rook to that square. It was always there.','A new rook enters the game! Very good.','I am bringing my rook back from another game.','The knight has respawned. 😊'],
@@ -1392,6 +1392,37 @@ function gptHallucinate(){
   }
   return null;
 }
+/* Chat-GPT explains every move like a helpful chatbot — politely, confidently, and often wrongly */
+const GPT_WHY={
+  P:['fighting for control of the center','gaining space in the center','opening lines for my pieces','preparing to develop my bishop'],
+  N:['developing my knight to a strong square','developing my knight and controlling the center','bringing my knight closer to the action'],
+  B:['developing my bishop to an active diagonal','developing my bishop and preparing to castle','putting pressure on the long diagonal'],
+  R:['activating my rook on the open file','bringing my rook into the game','doubling my rooks and controlling the file'],
+  Q:['bringing my queen into the game to create threats','centralizing my queen','putting pressure on your position'],
+  K:['improving the safety of my king','bringing my king closer to the center for the endgame']};
+const gptAny=a=>a[Math.floor(Math.random()*a.length)];
+function gptSay(m,san,kind){
+  const P=up(m.p),me=NAME[P],cap=m.cap?NAME[up(m.cap)]:null;
+  let open=gptAny(['Sure! I\'ll play','Great move! I\'ll respond with','Okay, I\'ll play','In response, I will play','My next move is']);
+  const prev=S.hist.filter(h=>h.ai).slice(-1)[0];
+  let pre='';
+  if(prev&&prev.gpt&&Math.random()<.45)pre=gptAny(['I apologize for the confusion in my previous move. ','You are correct, my previous move was not legal. I apologize for the mistake. ','Apologies for the error. Let me correct that. ']);
+  else if(Math.random()<.12)pre='As an AI language model, I can analyze the position. ';
+  let why;
+  if(kind==='slide')why=`capturing your ${cap} with my ${me}. The ${me} has a clear path, so this is a strong move`;
+  else if(kind==='pawn')why=`capturing your ${cap} with my pawn. This is a powerful pawn advance that gains material`;
+  else if(kind==='spawn')why=m.cap?`bringing my ${me} into the game and capturing your ${cap}`:`activating my ${me}, which was waiting on that square`;
+  else if(kind==='own')why=`which improves the coordination of my pieces and opens up lines for an attack`;
+  else if(kind==='tele')why=`a strong knight maneuver that captures your ${cap} and puts pressure on your position`;
+  else if(m.castle)why='castling to bring my king to safety and connect my rooks';
+  else if(m.promo)why='promoting my pawn to a queen. This should be decisive';
+  else if(cap)why=`capturing your ${cap} and gaining a material advantage`;
+  else why=gptAny(GPT_WHY[P]||GPT_WHY.P);
+  let s=`${pre}${open} ${san}, ${why}.`;
+  if(inCheck(G.w))s+=Math.random()<.55?' This is checkmate! Thank you for the game. 😊':' This puts your king in check.';
+  else if(Math.random()<.25)s+=gptAny([' Your move!',' What would you like to play next?',' I believe I now have a strong position.']);
+  return s;
+}
 const GPT_NOTE={slide:p=>`Chat-GPT's ${p} just slid <b>straight through other pieces</b>. That's not legal — but nobody told Chat-GPT.`,
   pawn:()=>'Chat-GPT\'s pawn just <b>walked across the board</b> to capture. Pawns can\'t do that… usually.',
   spawn:p=>`A ${p} just <b>appeared out of nowhere</b>. Chat-GPT says it was always there.`,
@@ -1406,8 +1437,7 @@ function gptPlay(m,gid,tok){
       const ownCap=m.gpt==='own'?m.cap:null;
       doMove(m,m.sanStr,{ai:true,gpt:m.gpt});
       if(m.gpt==='spawn')sfx('promote');
-      let say=pickLine(B,m.gpt);
-      if(inCheck(G.w)&&Math.random()<.6)say=pickLine(B,'claim');
+      const say=gptSay(m,m.sanStr,m.gpt);
       S.chat={text:say,played:m.sanStr+'??',extra:ownCap?`took its own ${pieceName(ownCap)}`:m.cap?`took your ${pieceName(m.cap)}`:null};
       S.card={q:null,title:'🤖 Wait… that\'s not legal',text:GPT_NOTE[m.gpt](pieceName(ownCap||m.p))};
       S.busy=false;beginHumanTurn();
@@ -1450,6 +1480,7 @@ function aiTurn(){
         S.evalW=aiW?score:-score;
         if(S.poisonTaken){S.busy=false;const sq=move.to;poisonFx(sq,'taken');endGame({type:'poison',winner:aiW?'w':'b'});S.chat={text:pickLine(B,'poison'),played:sanStr};render();return;}
         let say=psychicFogCheck(score);
+        if(B.gpt)say=gptSay(move,sanStr,null);
         if(say);else if(inCheck(G.w)&&Math.random()<.6)say=pickLine(B,'check');
         else if(move.cap&&VAL[up(move.cap)]>=300&&Math.random()<.6)say=pickLine(B,'cap');
         S.chat={text:B.ghost?null:say||(S.chat&&!S.chat.played?S.chat.text:null),played:sanStr,extra:move.cap?`took your ${pieceName(move.cap)}`:move.castle?'castled':null};
@@ -3045,7 +3076,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt">🎉 The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-01a';
+const GAME_VERSION='2026-12-01b';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.textContent=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
