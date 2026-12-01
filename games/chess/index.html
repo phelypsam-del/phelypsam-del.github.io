@@ -1608,7 +1608,12 @@ function firePremove(){
   if(!c.length){sfx('nope');analyze();render();return;}
   humanMove(c.find(m=>m.promo&&up(m.promo)==='Q')||c[0]);
 }
+function dropDrag(){ // throw away a drag that never finished (no pointerup ever arrived)
+  if(!D)return;D.ghost.remove();D=null;S.dragFrom=null;S.dragOver=-1;document.body.classList.remove('dragging');
+}
 function onPointerDown(e,sq){
+  if(D&&e.pointerId!==D.pid&&!e.isPrimary)return; // a second finger touching the board mid-drag
+  dropDrag();
   if(e.button===2&&canPremove()){clearPremove();return;}
   if(e.button>0)return;
   if(canPremove()){
@@ -1618,7 +1623,7 @@ function onPointerDown(e,sq){
     if(p&&isW(p)===humanW()){
       const wasSel=S.sel===sq;S.premove=null;S.sel=sq;S.targets=premoveTargets(sq);sfx('select');
       const g=document.createElement('span');g.className='pc ghost';g.innerHTML=boardPieceHTML(p);document.body.appendChild(g);
-      D={from:sq,wasSel,x0:e.clientX,y0:e.clientY,moved:false,ghost:g,pre:true};moveGhost(e.clientX,e.clientY);
+      D={from:sq,wasSel,x0:e.clientX,y0:e.clientY,moved:false,ghost:g,pre:true,pid:e.pointerId};moveGhost(e.clientX,e.clientY);
     }else{S.sel=null;S.targets=[];S.premove=null;}
     render();return;
   }
@@ -1632,20 +1637,20 @@ function onPointerDown(e,sq){
     const g=document.createElement('span');
     g.className='pc ghost';g.innerHTML=boardPieceHTML(p);
     document.body.appendChild(g);
-    D={from:sq,wasSel,x0:e.clientX,y0:e.clientY,moved:false,ghost:g};
+    D={from:sq,wasSel,x0:e.clientX,y0:e.clientY,moved:false,ghost:g,pid:e.pointerId};
     moveGhost(e.clientX,e.clientY);
   }else{S.sel=null;S.targets=[];}
   render();
 }
 function moveGhost(x,y){if(D){D.ghost.style.left=x+'px';D.ghost.style.top=y+'px';}}
 window.addEventListener('pointermove',e=>{
-  if(!D)return;
+  if(!D||e.pointerId!==D.pid)return;
   if(!D.moved&&Math.hypot(e.clientX-D.x0,e.clientY-D.y0)>4){D.moved=true;S.dragFrom=D.from;D.ghost.classList.add('on');document.body.classList.add('dragging');render();}
   moveGhost(e.clientX,e.clientY);
   if(D.moved){const h=sqFromPoint(e.clientX,e.clientY);if(h!==S.dragOver){S.dragOver=h;markOver();}}
 });
 function endDrag(e,cancel){
-  if(!D)return;
+  if(!D||(e&&e.pointerId!=null&&e.pointerId!==D.pid))return;
   const d=D;D=null;d.ghost.remove();document.body.classList.remove('dragging');S.dragFrom=null;S.dragOver=-1;
   if(S.over){render();return;}
   if(d.pre&&!humanTurn()){ // still the opponent's move: queue it
@@ -1663,6 +1668,8 @@ function endDrag(e,cancel){
 }
 window.addEventListener('pointerup',e=>endDrag(e,false));
 window.addEventListener('pointercancel',e=>endDrag(e,true));
+window.addEventListener('blur',()=>{if(D)endDrag(null,true);});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&D)endDrag(null,true);});
 function markOver(){
   document.querySelectorAll('#board .sq.over').forEach(x=>x.classList.remove('over'));
   if(!S.psyFog&&S.dragOver>=0&&S.targets.some(t=>t.to===S.dragOver)){
@@ -1692,6 +1699,8 @@ function fmtEval(e){
   return(e>=0?'+':'')+(e/100).toFixed(1);
 }
 function render(){
+  // safety net: a floating piece that isn't being dragged or animated right now is a leftover - remove it
+  document.querySelectorAll('.pc.ghost:not(.glide)').forEach(g=>{if(!D||g!==D.ghost)g.remove();});
   trtTheme(!!(S.bot&&S.bot.traitor&&S.human&&!S.tut&&!S.local&&!S.net));
   psyTheme(!!(S.psyFog&&S.bot&&S.bot.special&&S.human&&!S.tut&&!S.local&&!S.net));
   const el=$('board');el.innerHTML='';
@@ -3076,7 +3085,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt">🎉 The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-01b';
+const GAME_VERSION='2026-12-01c';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.textContent=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
