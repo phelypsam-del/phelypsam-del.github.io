@@ -1374,6 +1374,8 @@ function gptHallucinate(){
     }
     for(const t of myP)if(t!==f&&up(b[t])!=='K'&&Math.max(Math.abs((t>>3)-(f>>3)),Math.abs((t&7)-(f&7)))===1)opts.push({kind:'own',from:f,to:t,w:.12});
   }
+  // the king takes its own pawn (like in the video)
+  {const ks=aiW?G.kw:G.kb;for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){if(!dr&&!dc)continue;const r=(ks>>3)+dr,c=(ks&7)+dc;if(r<0||r>7||c<0||c>7)continue;const t=r*8+c;if(b[t]&&isW(b[t])===aiW&&up(b[t])==='P')opts.push({kind:'kingown',from:ks,to:t,w:S.hist.some(h=>h.gpt==='kingown')?1.5:6});}}
   for(const t of their)opts.push({kind:'spawn',from:t,to:t,piece:['R','R','R','Q','N','B'][Math.floor(Math.random()*6)],w:.9*(1+val(t)/400)});
   for(let c=0;c<8;c++){const s=aiW?56+c:c;if(!b[s])opts.push({kind:'spawn',from:s,to:s,piece:Math.random()<.7?'R':'N',w:.5});}
   // try the options in a weighted-random order; keep the first one that doesn't leave its own king hanging
@@ -1412,6 +1414,7 @@ function gptSay(m,san,kind){
   if(kind==='slide')why=`capturing your ${cap} with my ${me}. The ${me} has a clear path, so this is a strong move`;
   else if(kind==='pawn')why=`capturing your ${cap} with my pawn. This is a powerful pawn advance that gains material`;
   else if(kind==='spawn')why=m.cap?`bringing my ${me} into the game and capturing your ${cap}`:`activating my ${me}, which was waiting on that square`;
+  else if(kind==='kingown')why=gptAny(['capturing my own pawn with my king. This opens an escape square and improves my king safety','taking my own pawn with the king. This is a strong defensive move that activates my king','capturing the pawn on '+sqName(m.to)+'. My king needed more space'])
   else if(kind==='own')why=`which improves the coordination of my pieces and opens up lines for an attack`;
   else if(kind==='tele')why=`a strong knight maneuver that captures your ${cap} and puts pressure on your position`;
   else if(m.castle)why='castling to bring my king to safety and connect my rooks';
@@ -1427,6 +1430,7 @@ const GPT_NOTE={slide:p=>`Chat-GPT's ${p} just slid <b>straight through other pi
   pawn:()=>'Chat-GPT\'s pawn just <b>walked across the board</b> to capture. Pawns can\'t do that… usually.',
   spawn:p=>`A ${p} just <b>appeared out of nowhere</b>. Chat-GPT says it was always there.`,
   own:p=>`Chat-GPT just <b>captured its own ${p}</b>. Bold strategy.`,
+  kingown:()=>'Chat-GPT\'s <b>king just took its own pawn</b>. The king is not supposed to eat its own army.',
   tele:()=>'Chat-GPT\'s knight just <b>teleported</b>. That is not how knights move.'};
 function gptPlay(m,gid,tok){
   const B=S.bot,aiW=G.w;
@@ -1434,7 +1438,7 @@ function gptPlay(m,gid,tok){
     if(S.gid!==gid||S.aiTok!==tok||S.over)return;
     const finish=()=>{
       if(S.gid!==gid||S.aiTok!==tok||S.over)return;
-      const ownCap=m.gpt==='own'?m.cap:null;
+      const ownCap=(m.gpt==='own'||m.gpt==='kingown')?m.cap:null;
       doMove(m,m.sanStr,{ai:true,gpt:m.gpt});
       if(m.gpt==='spawn')sfx('promote');
       const say=gptSay(m,m.sanStr,m.gpt);
@@ -3085,7 +3089,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt">🎉 The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-01c';
+const GAME_VERSION='2026-12-01d';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.textContent=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
