@@ -1442,8 +1442,7 @@ function gptPlay(m,gid,tok){
       doMove(m,m.sanStr,{ai:true,gpt:m.gpt});
       if(m.gpt==='spawn')sfx('promote');
       const say=gptSay(m,m.sanStr,m.gpt);
-      S.chat={text:say,played:m.sanStr+'??',extra:ownCap?`took its own ${pieceName(ownCap)}`:m.cap?`took your ${pieceName(m.cap)}`:null};
-      S.card={q:null,title:'🤖 Wait… that\'s not legal',text:GPT_NOTE[m.gpt](pieceName(ownCap||m.p))};
+      S.chat={text:say,played:m.sanStr,extra:ownCap?`took its own ${pieceName(ownCap)}`:m.cap?`took your ${pieceName(m.cap)}`:null};
       S.busy=false;beginHumanTurn();
     };
     if(m.gpt==='spawn'){S.ponder=null;render();setTimeout(finish,150);}
@@ -3089,7 +3088,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt">🎉 The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-01d';
+const GAME_VERSION='2026-12-01e';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.textContent=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
