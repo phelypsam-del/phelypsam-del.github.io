@@ -971,7 +971,7 @@ const SPECIALS=[
  {id:'traitor',name:'Traitor',elo:1200,special:true,traitor:true,col:'#8e2f2a',tag:'Someone in your army is working for him',depth:2,noise:55,rand:0,book:.7,think:[1000,2200],
   lines:{scared:['This wasn\'t the plan…','My spy has failed me!','The crown slips from my grasp…'],confident:['Your army rots from within.','One of these pieces is mine… if only I knew which.','Every kingdom falls from the inside.'],hi:['One of your pieces is poisoned. Even I don\'t know which.','Shall we begin? Mind your poisoned friend.'],cap:['One less loyal soldier.','Into the dungeon with you.'],lost:['A pawn in my game. Nothing more.','Hm. I have others.'],check:['Check. Your guards are asleep.'],win:['The poison always finds its mark.','Your kingdom falls. As planned.'],lose:['Betrayed… by my own plan!'],draw:['A truce. For now.'],
    spread:['The poison spreads…','You can\'t wash it off that easily.','Ha! It just found a new host.'],poison:['Got it! Your poisoned piece is MINE. 🗡️','The traitor is unmasked — and so is your defeat.']}},
- {id:'chatgpt',name:'Chat-GPT',elo:'?',special:true,gpt:true,col:'#d9bfa8',tag:'Extremely confident. Has never read the rules.',depth:1,noise:70,rand:.05,book:1,think:[700,1500],
+ {id:'chatgpt',name:'Chat-GPT',elo:'?',special:true,gpt:true,col:'#d9bfa8',tag:'Extremely confident. Has never read the rules.',depth:1,noise:220,rand:.35,book:1,think:[700,1500],
   lines:{scared:['I believe the position is still balanced. Both sides have chances.','As an AI language model, I can say this position is complex and dynamic.'],confident:['I now have a strong advantage in this position. Well played so far, though!','My pieces are well coordinated and I have a clear plan.'],
    hi:['Sure! I\'d be happy to play a game of chess with you. Let\'s begin! Please make your first move, and I will respond with my move.','Of course! I\'d love to play chess. As an AI language model, I have a strong understanding of chess rules and strategy. Let\'s have a fun game!'],cap:['Great capture by me!','Excellent, I took a piece.'],lost:['That is fine. I will simply get it back.','A calculated sacrifice.'],check:['Check! 😊','Check. Your king is in danger.'],
    win:['Checkmate! Thank you for the game. It was a pleasure playing with you. If you\'d like to play again or discuss the game, feel free to ask!','And that is checkmate. Well played! Chess is a game of strategy and patience, and you showed both.'],lose:['Congratulations, you won! I apologize for any confusion during the game. As an AI language model, I am still learning. Thank you for playing!','You are correct, that is checkmate. Congratulations on your victory! Thank you for the game.'],draw:['The game is a draw. Thank you for the game! It was a very balanced and well-played match.'],
@@ -1358,31 +1358,42 @@ function botSearch(B){
 function gptHallucinate(){
   const n=S.hist.filter(h=>h.ai).length;
   if(n<3)return null;                                   // plays a normal opening first
-  if(Math.random()>Math.min(.8,.32+n*.035))return null; // then it gets worse and worse
+  if(Math.random()>Math.min(.6,.28+n*.025))return null; // then it gets worse and worse
   const aiW=G.w,b=G.b,mine=p=>p&&isW(p)===aiW,theirs=p=>p&&isW(p)!==aiW&&up(p)!=='K';
   const lm=legal(false),isLegal=(f,t)=>lm.some(m=>m.from===f&&m.to===t);
   const myP=[],their=[];for(let s=0;s<64;s++){if(mine(b[s])&&up(b[s])!=='K')myP.push(s);if(theirs(b[s]))their.push(s);}
   const val=s=>VAL[up(b[s])]||100,opts=[];
   for(const f of myP){const P=up(b[f]);
     for(const t of their){
-      const dr=(t>>3)-(f>>3),dc=(t&7)-(f&7),ad=Math.abs(dr),ac=Math.abs(dc),gain=1+val(t)/300;
+      const dr=(t>>3)-(f>>3),dc=(t&7)-(f&7),ad=Math.abs(dr),ac=Math.abs(dc),gain=val(t)<=330?1.6:.45;
       if(isLegal(f,t))continue;
-      if((P==='R'||P==='Q')&&(dr===0||dc===0))opts.push({kind:'slide',from:f,to:t,w:3*gain});
-      else if((P==='B'||P==='Q')&&ad===ac)opts.push({kind:'slide',from:f,to:t,w:3*gain});
-      else if(P==='P'&&ac<=2&&ad>=2&&(aiW?dr<0:dr>0))opts.push({kind:'pawn',from:f,to:t,w:4*gain});
-      else if(P==='N'&&ad+ac<=5)opts.push({kind:'tele',from:f,to:t,w:1.2*gain});
+      if((P==='R'||P==='Q')&&(dr===0||dc===0))opts.push({kind:'slide',from:f,to:t,w:1.2*gain});
+      else if((P==='B'||P==='Q')&&ad===ac)opts.push({kind:'slide',from:f,to:t,w:1.2*gain});
+      else if(P==='P'&&ac<=2&&ad>=2&&(aiW?dr<0:dr>0))opts.push({kind:'pawn',from:f,to:t,w:1.8*gain});
+      else if(P==='N'&&ad+ac<=5)opts.push({kind:'tele',from:f,to:t,w:.6*gain});
     }
-    for(const t of myP)if(t!==f&&up(b[t])!=='K'&&Math.max(Math.abs((t>>3)-(f>>3)),Math.abs((t&7)-(f&7)))===1)opts.push({kind:'own',from:f,to:t,w:.12});
+    for(const t of myP)if(t!==f&&up(b[t])!=='K'&&Math.max(Math.abs((t>>3)-(f>>3)),Math.abs((t&7)-(f&7)))===1)opts.push({kind:'own',from:f,to:t,w:.3});
   }
+  for(const f of myP){for(let k=0;k<3;k++){const t=Math.floor(Math.random()*64);if(!b[t]&&!isLegal(f,t)&&t!==f)opts.push({kind:'wander',from:f,to:t,w:.25});}}
   // the king takes its own pawn (like in the video)
   {const ks=aiW?G.kw:G.kb;for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){if(!dr&&!dc)continue;const r=(ks>>3)+dr,c=(ks&7)+dc;if(r<0||r>7||c<0||c>7)continue;const t=r*8+c;if(b[t]&&isW(b[t])===aiW&&up(b[t])==='P')opts.push({kind:'kingown',from:ks,to:t,w:S.hist.some(h=>h.gpt==='kingown')?1.5:6});}}
-  for(const t of their)opts.push({kind:'spawn',from:t,to:t,piece:['R','R','R','Q','N','B'][Math.floor(Math.random()*6)],w:.9*(1+val(t)/400)});
-  for(let c=0;c<8;c++){const s=aiW?56+c:c;if(!b[s])opts.push({kind:'spawn',from:s,to:s,piece:Math.random()<.7?'R':'N',w:.5});}
+  for(const t of their)opts.push({kind:'spawn',from:t,to:t,piece:['R','R','R','Q','N','B'][Math.floor(Math.random()*6)],w:val(t)<=330?.12:.04});
+  for(let c=0;c<8;c++){const s=aiW?56+c:c;if(!b[s])opts.push({kind:'spawn',from:s,to:s,piece:Math.random()<.7?'R':'N',w:.15});}
   // try the options in a weighted-random order; keep the first one that doesn't leave its own king hanging
+  // pick the TYPE of nonsense first (fixed odds, mostly harmless), then a move of that type
+  const KIND_ODDS={wander:.30,pawn:.17,own:.13,kingown:.10,slide:.12,tele:.08,spawn:.06};
+  const pickOpt=()=>{
+    const kinds=[...new Set(opts.map(o=>o.kind))];
+    let kt=0;for(const k of kinds)kt+=KIND_ODDS[k]||.05;
+    let r=Math.random()*kt,kind=kinds[kinds.length-1];
+    for(const k of kinds){r-=KIND_ODDS[k]||.05;if(r<=0){kind=k;break;}}
+    const pool=opts.filter(o=>o.kind===kind);
+    let tot=0;for(const o of pool)tot+=o.w;let q=Math.random()*tot,o=pool[pool.length-1];
+    for(const c of pool){q-=c.w;if(q<=0){o=c;break;}}
+    opts.splice(opts.indexOf(o),1);return o;
+  };
   while(opts.length){
-    let tot=0;for(const o of opts)tot+=o.w;let r=Math.random()*tot,i=0;
-    for(;i<opts.length-1;i++){r-=opts[i].w;if(r<=0)break;}
-    const o=opts.splice(i,1)[0];
+    const o=pickOpt();
     const p=o.kind==='spawn'?(aiW?o.piece:o.piece.toLowerCase()):b[o.from];
     const m={from:o.from,to:o.to,p,cap:b[o.to]||null,gpt:o.kind};
     if(up(p)==='P'&&((o.to>>3)===0||(o.to>>3)===7))m.promo=aiW?'Q':'q';
@@ -1415,6 +1426,7 @@ function gptSay(m,san,kind){
   else if(kind==='pawn')why=`capturing your ${cap} with my pawn. This is a powerful pawn advance that gains material`;
   else if(kind==='spawn')why=m.cap?`bringing my ${me} into the game and capturing your ${cap}`:`activating my ${me}, which was waiting on that square`;
   else if(kind==='kingown')why=gptAny(['capturing my own pawn with my king. This opens an escape square and improves my king safety','taking my own pawn with the king. This is a strong defensive move that activates my king','capturing the pawn on '+sqName(m.to)+'. My king needed more space'])
+  else if(kind==='wander')why=gptAny([`improving the position of my ${me}`,`bringing my ${me} to a more active square`,`repositioning my ${me} to prepare a strong attack`])
   else if(kind==='own')why=`which improves the coordination of my pieces and opens up lines for an attack`;
   else if(kind==='tele')why=`a strong knight maneuver that captures your ${cap} and puts pressure on your position`;
   else if(m.castle)why='castling to bring my king to safety and connect my rooks';
@@ -3088,7 +3100,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt">🎉 The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-01e';
+const GAME_VERSION='2026-12-02a';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.textContent=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
