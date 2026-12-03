@@ -1,5 +1,2 @@
-server/config.json
-server/data/
-server/workspace/
 node_modules/
 .DS_Store

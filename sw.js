@@ -1,6 +1,6 @@
-// Hammerfall Games: offline support for the games site and Chess Coach.
+// Hammerfall Games: offline support for the games site (Knightfall, Wet Paint).
 // Network first (so updates show up right away), falling back to the saved copy when offline.
-const CACHE='hammerfall-v43';
+const CACHE='hammerfall-v44';
 const PRECACHE=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./auth.js','./firebase-config.js',
   './chess/','./chess/index.html','./chess/puzzles.js','./chess/manifest.webmanifest','./chess/icon-192.png','./chess/icon-512.png','./chess/preview.jpg'];
 self.addEventListener('install',e=>{
@@ -22,6 +22,7 @@ self.addEventListener('fetch',e=>{
   if(req.method!=='GET'||url.origin!==location.origin)return;
   // only handle the games site itself; leave the rest of the domain (Forge, Ironclad) alone
   if(!url.pathname.startsWith(new URL('./',self.registration.scope).pathname))return;
+  if(url.pathname.startsWith('/ironclad/')||url.pathname.startsWith('/games/'))return; // separate project / old-address redirects
   e.respondWith(
     fetch(req,{cache:'no-cache'}).then(res=>{
       if(res.ok){const copy=res.clone();caches.open(CACHE).then(c=>c.put(req,copy));}
