@@ -1002,7 +1002,7 @@ const SPECIALS=[
   lines:{scared:['What is this?! What is going on?!','Oh no. Oh no no no no.','This is a disaster. An absolute disaster.','Okay chat, we might be in trouble.'],confident:['Ladies and gentlemen, it is OVER.','This is completely winning. Like, completely.','Look at my pieces. Just look at them.','The engine is giving me plus a million right now.'],
    hi:['Hello everyone! Let\'s get into it.','Alright, let\'s go. And yes, I\'m sacrificing the rook. I already know it.','Welcome, welcome. Get ready for the London.'],cap:['Juicy.','Thank you very much!','And it falls. Rest in peace.','Free piece! Free piece!'],lost:['Okay. Okay, that\'s fine. That\'s totally fine.','I meant that. I did not mean that.','Who needs that piece anyway?'],check:['Check! Where you going?','Check. Get out of here!'],
    win:['Checkmate! Get out of here!','And that is checkmate. The rook sac works every single time.','GG. Don\'t forget to sacrifice your rooks, everyone.'],lose:['How?! How did I lose that?!','Unbelievable. Well played. Absolutely well played.','I sacrificed the rook and I still lost. Chat, I\'m done.'],draw:['A draw. Fine. I\'ll take it.'],
-   sac:['He sacrifices the rooookk!!'],after:['Now watch. NOW watch.','The rook is gone, but the attack is HERE.','Engine says I\'m fine. Probably.']}},
+   sac:['he sacrifices the rooook!!!!!!!!!'],after:['Now watch. NOW watch.','The rook is gone, but the attack is HERE.','Engine says I\'m fine. Probably.']}},
  {id:'chatgpt',name:'Chat-GPT',elo:'?',special:true,gpt:true,col:'#d9bfa8',tag:'Extremely confident. Has never read the rules.',depth:1,noise:220,rand:.35,book:1,think:[700,1500],
   lines:{scared:['I believe the position is still balanced. Both sides have chances.','As an AI language model, I can say this position is complex and dynamic.'],confident:['I now have a strong advantage in this position. Well played so far, though!','My pieces are well coordinated and I have a clear plan.'],
    hi:['Sure! I\'d be happy to play a game of chess with you. Let\'s begin! Please make your first move, and I will respond with my move.','Of course! I\'d love to play chess. As an AI language model, I have a strong understanding of chess rules and strategy. Let\'s have a fun game!'],cap:['Great capture by me!','Excellent, I took a piece.'],lost:['That is fine. I will simply get it back.','A calculated sacrifice.'],check:['Check! 😊','Check. Your king is in danger.'],
@@ -3325,7 +3325,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt">🎉 The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-03f';
+const GAME_VERSION='2026-12-03g';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.textContent=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
