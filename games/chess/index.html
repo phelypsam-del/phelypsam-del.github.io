@@ -22,7 +22,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .evalbar{width:14px;border-radius:7px;background:#3a3631;overflow:hidden;display:flex;flex-direction:column;box-shadow:inset 0 0 0 1px #0004}
 .evalbar .top{transition:flex-basis .5s ease}
 .evalbar .bot{flex:1}
-#board{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);height:var(--bs);width:var(--bs);aspect-ratio:1;border-radius:6px;overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.55);position:relative;user-select:none;-webkit-user-select:none;touch-action:none}
+#board{position:relative;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);height:var(--bs);width:var(--bs);aspect-ratio:1;border-radius:6px;overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.55);position:relative;user-select:none;-webkit-user-select:none;touch-action:none}
 .sq{position:relative;min-width:0;min-height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .sq.l{background:var(--light)}.sq.d{background:var(--dark)}
 .sq .hl{position:absolute;inset:0;pointer-events:none}
@@ -90,7 +90,7 @@ h1 span{font-size:12px;color:var(--muted);font-weight:500}
 .btn:disabled{opacity:.4;cursor:default}
 .btn.pri{background:var(--accent);color:#1d1a15;border-color:transparent}
 .btn.pri:hover{background:#f0c462}
-.moves{background:#1f1d19;border-radius:8px;max-height:210px;overflow:auto;font-size:14px;padding:6px 0;font-variant-numeric:tabular-nums}
+.moves{position:relative;background:#1f1d19;border-radius:8px;max-height:210px;overflow:auto;font-size:14px;padding:6px 0;font-variant-numeric:tabular-nums}
 .mrow{display:grid;grid-template-columns:34px 1fr 1fr;padding:2px 10px}
 .mrow:nth-child(odd){background:#25221e}
 .mrow .n{color:var(--muted)}
@@ -526,6 +526,28 @@ body.trt-theme .sq .coord{color:rgba(255,245,225,.75);text-shadow:0 1px 2px #000
 .searching{display:flex;flex-direction:column;align-items:center;gap:8px;margin:10px 0}
 .spin{width:26px;height:26px;border-radius:50%;border:3px solid #3a3127;border-top-color:var(--accent);animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
+
+/* browsing past moves + game review */
+.mv[data-ply]{cursor:pointer;border-radius:4px;padding:0 3px}
+.mv[data-ply]:hover{background:#2c2924}
+.mv.cur{background:#4a4334;color:#fff}
+.navrow{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}
+.navrow button{background:#2a2722;border:1px solid #3a362f;color:#e9e2d4;border-radius:8px;padding:7px 0;font-size:15px;cursor:pointer}
+.navrow button:hover{background:#353129}
+.navrow button:disabled{opacity:.35;cursor:default}
+#board.viewing{box-shadow:0 0 0 3px #c49a6c,0 14px 40px rgba(0,0,0,.5)}
+.barrow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+.revbox{background:#1f1d19;border-radius:10px;padding:10px 12px;margin:8px 0}
+.revbox h3{margin:0 0 6px;font-size:15px;display:flex;align-items:center;justify-content:space-between}
+.revbox h3 button{background:#2a2722;border:1px solid #3a362f;color:#e9e2d4;border-radius:7px;padding:3px 9px;font-size:12px;cursor:pointer}
+.revprog{height:8px;background:#2a2722;border-radius:6px;overflow:hidden;margin:6px 0}
+.revprog i{display:block;height:100%;background:#3fd18f;width:0;transition:width .2s}
+.revtab{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.revtab td{padding:2px 4px}.revtab td:not(:first-child){text-align:center;width:28%}
+.revtab tr.acc td{font-size:18px;font-weight:700;padding-bottom:6px}
+.revtab .dotq{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.revgraph{width:100%;height:64px;display:block;margin-top:8px;border-radius:6px;cursor:pointer;background:#2b2925}
+.revhint{font-size:12px;color:var(--muted);margin-top:6px}
 </style>
 </head>
 <body>
@@ -554,9 +576,12 @@ body.trt-theme .sq .coord{color:rgba(255,245,225,.75);text-shadow:0 1px 2px #000
       <button class="btn" id="hintBtn" title="Get a hint (press again for more)">💡 Hint</button>
       <button class="btn" id="undoBtn" title="Take back your last move">Undo</button>
       <button class="btn" id="resignBtn" title="Resign this game">Resign</button>
+      <button class="btn" id="gameRevBtn" hidden title="Review every move of this game">📊 Review</button>
       <button class="btn pri" id="newBtn">☰ Menu</button>
     </div>
+    <div class="revbox" id="revBox" hidden></div>
     <div class="moves" id="moves"></div>
+    <div class="navrow" id="navRow" hidden><button data-nav="start" title="Start (↑)">⏮</button><button data-nav="prev" title="Previous move (←)">◀</button><button data-nav="next" title="Next move (→)">▶</button><button data-nav="end" title="Back to the game (↓)">⏭</button></div>
     <div class="meta"><span id="modeTxt"></span><span id="evalTxt"></span></div>
     <div class="credit">Pieces: “cburnett” by <a href="https://en.wikipedia.org/wiki/User:Cburnett" target="_blank" rel="noopener">Colin M.L. Burnett</a>, <a href="https://www.gnu.org/licenses/gpl-2.0.txt" target="_blank" rel="noopener">GPLv2+</a></div>
   </aside>
@@ -612,7 +637,8 @@ body.trt-theme .sq .coord{color:rgba(255,245,225,.75);text-shadow:0 1px 2px #000
     <div class="endcrowns" id="endCrowns"></div>
     <div class="sum" id="endSum"></div>
     <div class="rating" id="endRating"></div>
-    <div class="btns" style="grid-template-columns:repeat(4,1fr)">
+    <div class="btns" style="grid-template-columns:repeat(5,1fr)">
+      <button class="btn pri" id="gameRevBtnEnd">📊 Game Review</button>
       <button class="btn" id="reviewBtn">View board</button>
       <button class="btn" id="endUndoBtn">Undo</button>
       <button class="btn" id="rematchBtn">Rematch</button>
@@ -1022,7 +1048,7 @@ const modeById=id=>MODES.find(m=>m.id===id)||MODES[0];
 /* ================= GAME / UI ================= */
 const Q={
   book:{label:'Book',col:'#c49a6c'},best:{label:'Best',col:'#3fd18f'},excellent:{label:'Excellent',col:'#69c46f'},good:{label:'Good',col:'#a7c75a'},
-  inacc:{label:'Inaccuracy',col:'#e8b93c'},mistake:{label:'Mistake',col:'#ea8435'},blunder:{label:'Blunder',col:'#e5463f'}};
+  inacc:{label:'Inaccuracy',col:'#e8b93c'},mistake:{label:'Mistake',col:'#ea8435'},blunder:{label:'Blunder',col:'#e5463f'},illegal:{label:'Illegal',col:'#9b7bd8'}};
 let S={};
 const $=id=>document.getElementById(id);
 const humanW=()=>S.human==='w';
@@ -1278,12 +1304,15 @@ function chargeClock(){
 function doMove(m,sanStr,rec){
   chargeClock();
   const side=G.w?'w':'b',pb=S.poison;
+  if(!S.hist.length)S.startState=snapState();
+  S.view=null;
   S.hint=null;make(m);S.hist.push(Object.assign({m,san:sanStr,pb},rec||{}));
   sfx(m.castle?'castle':m.promo?'promote':(m.cap||m.ep)?'capture':'move');if(inCheck(G.w))setTimeout(()=>sfx('check'),70);
   if(pb!=null)poisonAfter(m,side,pb);S.keys.push(posKey());S.last=m;S.sel=null;S.targets=[];
   if(S.mode.t){if(S.clockOn)S.clock[side]+=S.mode.inc*1000;if(S.hist.length>=2)S.clockOn=true;}
   const o=findOpening(gameSans());
   if(o&&o!==S.opening){S.opening=o;S.openFlash=true;}
+  const hh=S.hist[S.hist.length-1];hh.snap=snapState();hh.chk=inCheck(G.w)?(G.w?G.kw:G.kb):-1;
 }
 function humanMove(m){
   if(S.over)return;
@@ -1629,6 +1658,8 @@ function dropDrag(){ // throw away a drag that never finished (no pointerup ever
 function onPointerDown(e,sq){
   if(D&&e.pointerId!==D.pid&&!e.isPrimary)return; // a second finger touching the board mid-drag
   dropDrag();
+  if(S.review){if(S.view!=null)setView(null);return;}
+  if(S.view!=null){setView(null);return;}
   if(e.button===2&&canPremove()){clearPremove();return;}
   if(e.button>0)return;
   if(canPremove()){
@@ -1713,28 +1744,155 @@ function fmtEval(e){
   if(Math.abs(e)>MATE-500){const n=Math.ceil((MATE-Math.abs(e))/2);return(e>0?'White':'Black')+' mates in '+n;}
   return(e>=0?'+':'')+(e/100).toFixed(1);
 }
+/* ================= browsing past moves (arrow keys) + game review ================= */
+const snapState=()=>({b:G.b.slice(),w:G.w,cr:G.cr,ep:G.ep,hm:G.hm,kw:G.kw,kb:G.kb});
+const stateAt=k=>k<=0?S.startState:S.hist[k-1].snap;
+const canBrowse=()=>!!(S.hist&&S.hist.length&&S.startState&&S.hist.every(h=>h.snap));
+const curPly=()=>S.view==null?S.hist.length:S.view;
+function setView(k){
+  if(!canBrowse())return;
+  const n=S.hist.length;
+  const nv=(k==null||k>=n)?null:Math.max(0,k);
+  if(nv===S.view)return;
+  S.view=nv;S.sel=null;S.targets=[];
+  sfx('move');render();
+}
+const stepView=d=>setView(curPly()+d);
+function moveLabel(k){if(k<=0)return'the start';const h=S.hist[k-1];return`${Math.ceil(k/2)}${k%2?'.':'…'} ${h.san}`;}
+window.addEventListener('keydown',e=>{
+  if(e.target&&e.target.closest&&e.target.closest('input,textarea,select,[contenteditable]'))return;
+  if(document.querySelector('.overlay.on'))return;
+  if(!canBrowse())return;
+  const k=e.key;
+  if(k==='ArrowLeft')stepView(-1);
+  else if(k==='ArrowRight')stepView(1);
+  else if(k==='ArrowUp'||k==='Home')setView(0);
+  else if(k==='ArrowDown'||k==='End')setView(null);
+  else return;
+  e.preventDefault();
+});
+$('navRow').onclick=e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.nav;
+  if(a==='start')setView(0);else if(a==='prev')stepView(-1);else if(a==='next')stepView(1);else setView(null);};
+$('moves').addEventListener('click',e=>{const c=e.target.closest('[data-ply]');if(!c)return;setView(+c.dataset.ply+1);});
+
+// ---- game review: every move of both sides gets graded ----
+function reviewPly(R,i){
+  const st=stateAt(i),save=G;
+  G={b:st.b.slice(),w:st.w,cr:st.cr,ep:st.ep,hm:st.hm,kw:st.kw,kb:st.kb,st:[]};
+  try{
+    const ms=order(legal(false));let best=-INF,bm=null;const map={};
+    for(const m of ms){make(m);const s=-negamax(2,-INF,INF,1);unmake(m);map[mkey(m)]=s;if(s>best){best=s;bm=m;}}
+    if(!ms.length)best=inCheck(G.w)?-MATE:0;
+    R.ev[i]=G.w?best:-best;
+    if(i<S.hist.length){
+      const h=S.hist[i],k=mkey(h.m),sp=map[k];
+      let q,loss=0;
+      if(sp===undefined)q='illegal';
+      else if(inBook(S.hist.slice(0,i+1).map(x=>plain(x.san))))q='book';
+      else{loss=Math.max(0,best-sp);q=classify(loss,k===mkey(bm));}
+      R.data[i]={q,loss,side:st.w?'w':'b',best:(bm&&k!==mkey(bm))?{from:bm.from,to:bm.to}:null,bestSan:bm?san(bm,ms):''};
+    }
+  }finally{G=save;}
+}
+function startReview(){
+  if(!canBrowse())return;
+  $('endOv').classList.remove('on');
+  if(S.review&&S.review.n===S.hist.length){S.view=null;render();return;}
+  const n=S.hist.length,R={n,data:new Array(n),ev:new Array(n+1),done:false,prog:0,gid:S.gid};
+  S.review=R;S.view=null;S.sel=null;S.targets=[];render();
+  let i=0;
+  const step=()=>{
+    if(S.review!==R)return;
+    const t0=performance.now();
+    while(i<=n&&performance.now()-t0<35){reviewPly(R,i);i++;}
+    R.prog=i/(n+1);
+    if(i<=n){renderReview();setTimeout(step,0);}
+    else{
+      const acc={},cnt={w:{},b:{}};
+      for(const side of['w','b']){
+        const arr=R.data.filter(d=>d.side===side&&d.q!=='illegal');
+        acc[side]=arr.length?Math.round(100*arr.reduce((a,d)=>a+Math.max(0,1-Math.min(d.loss,400)/400),0)/arr.length):null;
+        for(const d of R.data)if(d.side===side)cnt[side][d.q]=(cnt[side][d.q]||0)+1;
+      }
+      R.acc=acc;R.cnt=cnt;R.done=true;sfx('select');render();
+    }
+  };
+  setTimeout(step,40);
+}
+function exitReview(){S.review=null;S.view=null;render();}
+const sideLabel=side=>S.local?sideName(side):(S.net||S.ghost)?(side===S.human?'You':(S.bot&&S.bot.name)||'Opponent'):side===S.human?'You':S.bot.name;
+function reviewGraph(R){
+  const n=R.n,W=Math.max(n,1),y=v=>{const c=Math.abs(v)>MATE-500?(v>0?1:-1):Math.tanh(v/500);return(50-48*c).toFixed(1);};
+  let pts='';for(let k=0;k<=n;k++)pts+=`L${k},${y(R.ev[k]||0)}`;
+  const cur=curPly();
+  const dots=R.data.map((d,i)=>(d.q==='blunder'||d.q==='mistake'||d.q==='illegal')?`<circle cx="${i+1}" cy="${y(R.ev[i+1]||0)}" r="${Math.max(.9,W/90)}" fill="${Q[d.q].col}" vector-effect="non-scaling-stroke"/>`:'').join('');
+  return `<svg class="revgraph" id="revGraph" viewBox="0 0 ${W} 100" preserveAspectRatio="none">
+    <path d="M0,100 L0,${y(R.ev[0]||0)} ${pts} L${n},100 Z" fill="#f3efe6"/>
+    <line x1="0" y1="50" x2="${W}" y2="50" stroke="#8a8170" stroke-width="1" vector-effect="non-scaling-stroke" stroke-dasharray="3 3"/>
+    ${dots}
+    <line x1="${cur}" y1="0" x2="${cur}" y2="100" stroke="#c49a6c" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function renderReview(){
+  const box=$('revBox'),R=S.review;
+  box.hidden=!R;if(!R)return;
+  if(!R.done){box.innerHTML=`<h3>📊 Reviewing the game…<button id="revExit">Close</button></h3><div class="revprog"><i style="width:${Math.round(R.prog*100)}%"></i></div><div class="revhint">Checking every move — this takes a few seconds.</div>`;
+    $('revExit').onclick=exitReview;return;}
+  const rows=['book','best','excellent','good','inacc','mistake','blunder','illegal'].filter(q=>q!=='illegal'||R.cnt.w.illegal||R.cnt.b.illegal);
+  box.innerHTML=`<h3>📊 Game Review<button id="revExit">Close review</button></h3>
+    <table class="revtab"><tr><td></td><td><b>${esc(sideLabel('w'))}</b><br><small>White</small></td><td><b>${esc(sideLabel('b'))}</b><br><small>Black</small></td></tr>
+    <tr class="acc"><td>Accuracy</td><td>${R.acc.w==null?'—':R.acc.w+'%'}</td><td>${R.acc.b==null?'—':R.acc.b+'%'}</td></tr>
+    ${rows.map(q=>`<tr><td><i class="dotq" style="background:${Q[q].col}"></i>${Q[q].label}</td><td>${R.cnt.w[q]||0}</td><td>${R.cnt.b[q]||0}</td></tr>`).join('')}</table>
+    ${reviewGraph(R)}
+    <div class="revhint">Use ← → (or the buttons under the moves) to step through. The green arrow shows the best move.</div>`;
+  $('revExit').onclick=exitReview;
+  $('revGraph').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();setView(Math.round((e.clientX-r.left)/r.width*R.n));};
+}
+function reviewCardHTML(){
+  const R=S.review,k=curPly();
+  if(k===0)return`<div class="card" style="--q:#6c6457"><div class="t">Starting position</div><div class="x">Press → to step through the game move by move.</div></div>`;
+  const d=R.data[k-1],h=S.hist[k-1],qq=Q[d.q],who=sideLabel(d.side);
+  let x;
+  if(d.q==='illegal')x=`${esc(who)} played <b>${h.san}</b> — that move wasn't even legal!`;
+  else if(d.q==='book')x=`<b>${h.san}</b> is a known opening move.`;
+  else if(d.q==='best')x=`<b>${h.san}</b> was the best move here.`;
+  else x=`${esc(who)} played <b>${h.san}</b>. The best move was <b>${d.bestSan}</b>${d.loss>=100?` (about ${(d.loss/100).toFixed(1)} pawns better)`:''}.`;
+  return`<div class="card" style="--q:${qq.col}"><div class="t"><span class="badge">${qq.label}</span>${moveLabel(k)}</div><div class="x">${x}</div></div>`;
+}
+$('gameRevBtnEnd').onclick=startReview;
+$('gameRevBtn').onclick=()=>{if(S.review)exitReview();else startReview();};
+function boardArrow(from,to,col){
+  const xy=sq=>{let c=sq&7,r=sq>>3;if(S.flip){c=7-c;r=7-r;}return[c+.5,r+.5];};
+  const[x1,y1]=xy(from),[x2,y2]=xy(to),dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L;
+  const ex=x2-ux*.32,ey=y2-uy*.32,hx=x2-ux*.05,hy=y2-uy*.05,px=-uy*.28,py=ux*.28,bx=x2-ux*.45,by=y2-uy*.45;
+  return`<svg class="barrow" viewBox="0 0 8 8"><line x1="${x1+ux*.25}" y1="${y1+uy*.25}" x2="${ex}" y2="${ey}" stroke="${col}" stroke-width=".2" stroke-linecap="round" opacity=".85"/><polygon points="${hx},${hy} ${bx+px},${by+py} ${bx-px},${by-py}" fill="${col}" opacity=".85"/></svg>`;
+}
 function render(){
   // safety net: a floating piece that isn't being dragged or animated right now is a leftover - remove it
   document.querySelectorAll('.pc.ghost:not(.glide)').forEach(g=>{if(!D||g!==D.ghost)g.remove();});
   trtTheme(!!(S.bot&&S.bot.traitor&&S.human&&!S.tut&&!S.local&&!S.net));
   psyTheme(!!(S.psyFog&&S.bot&&S.bot.special&&S.human&&!S.tut&&!S.local&&!S.net));
-  const el=$('board');el.innerHTML='';
+  if(S.review&&S.review.n!==S.hist.length)S.review=null;           // game changed (takeback) - review is stale
+  if(S.view!=null&&(!canBrowse()||S.view>=S.hist.length))S.view=null;
+  const viewing=S.view!=null,VB=viewing?stateAt(S.view).b:G.b;
+  const el=$('board');el.innerHTML='';el.classList.toggle('viewing',viewing&&!S.review);
   const chk=inCheck(G.w)?(G.w?G.kw:G.kb):-1;
-  const tg={};for(const t of S.targets)tg[t.to]=t;
+  const bchk=viewing?(S.view>0?S.hist[S.view-1].chk:-1):chk;
+  const LM=viewing?(S.view>0?S.hist[S.view-1].m:null):S.last;
+  const tg={};if(!viewing)for(const t of S.targets)tg[t.to]=t;
   for(let i=0;i<64;i++){
-    const sq=S.flip?63-i:i,r=sq>>3,c=sq&7,p=G.b[sq];
+    const sq=S.flip?63-i:i,r=sq>>3,c=sq&7,p=VB[sq];
     const d=document.createElement('div');
     let cls='sq '+((r+c)%2?'d':'l');
-    if(S.last&&(S.last.from===sq||S.last.to===sq))cls+=' last';
-    if(S.sel===sq)cls+=' sel';
-    if(sq===chk)cls+=' check';
+    if(LM&&(LM.from===sq||LM.to===sq))cls+=' last';
+    if(!viewing&&S.sel===sq)cls+=' sel';
+    if(sq===bchk)cls+=' check';
     if(S.pwave&&p&&isW(p)===humanW()&&S.bot&&S.bot.traitor&&performance.now()<S.pwave+2600){cls+=' pwave';d.style.setProperty('--pwd',-(performance.now()-S.pwave)/1000+'s');}
     if(S.poison===sq&&S.bot&&S.bot.traitor&&S.over)cls+=' poison'+(S.pfx&&S.pfx.sq===sq&&performance.now()<S.pfx.until?' pnew':'');
-    if(p&&isW(p)===humanW()&&humanTurn()&&!S.over&&S.human&&!(S.psyFog>0))cls+=' mine';
+    if(!viewing&&p&&isW(p)===humanW()&&humanTurn()&&!S.over&&S.human&&!(S.psyFog>0))cls+=' mine';
     const t=tg[sq];if(t&&!S.psyFog)cls+=' tgt';
-    if(S.hint&&sq===S.hint.from)cls+=' hint';
-    if(S.hint&&S.hint.stage>1&&sq===S.hint.to)cls+=' hint-to'+(p?' has':'');
-    if(S.premove&&(sq===S.premove.from||sq===S.premove.to))cls+=' pre';
+    if(!viewing&&S.hint&&sq===S.hint.from)cls+=' hint';
+    if(!viewing&&S.hint&&S.hint.stage>1&&sq===S.hint.to)cls+=' hint-to'+(p?' has':'');
+    if(!viewing&&S.premove&&(sq===S.premove.from||sq===S.premove.to))cls+=' pre';
     d.className=cls;
     if(TRT.on)d.style.animationDelay=trtDelay(r,c);
     let h='<div class="hl"></div>';
@@ -1745,14 +1903,17 @@ function render(){
     if(t&&!S.psyFog)h+=t.cap||p?'<div class="ring"></div>':'<div class="dot"></div>'; // hidden during the Psychic's haze
     d.innerHTML=h;d.onpointerdown=e=>onPointerDown(e,sq);d.oncontextmenu=e=>{if(S.premove||canPremove()){e.preventDefault();clearPremove();}};el.appendChild(d);
   }
+  const RV=S.review&&S.review.done?S.review:null;
+  if(RV){const d=RV.data[curPly()-1];if(d&&d.best&&d.q!=='best'&&d.q!=='book')el.insertAdjacentHTML('beforeend',boardArrow(d.best.from,d.best.to,'#4fbf5a'));}
   // eval bar
-  const e=Math.max(-2000,Math.min(2000,S.evalW||0));
-  const wp=Math.abs(S.evalW)>MATE-500?(S.evalW>0?100:0):50+50*Math.tanh(e/500);
+  const evW=RV?(RV.ev[curPly()]||0):(S.evalW||0);
+  const e=Math.max(-2000,Math.min(2000,evW));
+  const wp=Math.abs(evW)>MATE-500?(evW>0?100:0):50+50*Math.tanh(e/500);
   const top=$('evTop'),bot=$('evBot');
   const wc='#f3efe6',bc='#2b2925';
   if(S.flip){top.style.background=wc;bot.style.background=bc;top.style.flexBasis=wp+'%';}
   else{top.style.background=bc;bot.style.background=wc;top.style.flexBasis=(100-wp)+'%';}
-  $('evalTxt').textContent=S.tut?'':'Eval '+fmtEval(S.evalW||0);
+  $('evalTxt').textContent=S.tut?'':'Eval '+fmtEval(evW);
   // player rows
   updateMoods();
   const B=S.bot||BOTS[3],rating=store.get('rating',800);
@@ -1784,6 +1945,7 @@ function render(){
     else txt=S.note||(S.local?sideName(G.w?'w':'b')+' to move':'Your move');
   }else txt=`${B.name} to move`;
   if(!S.over&&humanTurn()&&chk>=0&&S.note)txt=S.note;
+  if(viewing&&!S.review)txt=`👀 Viewing ${moveLabel(S.view)} — press ↓ or tap the board to return`;
   if(txt===null)$('statusTxt').innerHTML=`${B.name} is thinking<span class="ell">...</span>`;else $('statusTxt').textContent=txt;
   $('tchip').hidden=true;
   // opponent chat
@@ -1796,21 +1958,29 @@ function render(){
   }
   // coach card
   const c=S.card;
-  if(c){const qq=c.q?Q[c.q]:null;
+  if(RV)$('card').innerHTML=reviewCardHTML();
+  else if(c){const qq=c.q?Q[c.q]:null;
     $('card').innerHTML=`<div class="card" style="--q:${qq?qq.col:'#6c6457'}"><div class="t">${qq?`<span class="badge">${qq.label}</span>`:''}${c.title}</div><div class="x">${c.text}</div></div>`;}
   // moves
   const mv=$('moves');let mh='';
   for(let i=0;i<S.hist.length;i+=2){
-    mh+=`<div class="hpair"><span class="n">${i/2+1}.</span><span class="mv">${cell(S.hist[i])}</span><span class="mv">${S.hist[i+1]?cell(S.hist[i+1]):''}</span></div>`;
+    const cp=curPly()-1,mc=j=>`<span class="mv${j===cp&&(viewing||RV)?' cur':''}" data-ply="${j}">${cell(S.hist[j],RV&&RV.data[j])}</span>`;
+    mh+=`<div class="hpair"><span class="n">${i/2+1}.</span>${mc(i)}${S.hist[i+1]?mc(i+1):'<span class="mv"></span>'}</div>`;
   }
-  mv.innerHTML=mh||'<div style="padding:6px 12px;color:var(--muted)">No moves yet</div>';mv.scrollTop=mv.scrollHeight;
+  mv.innerHTML=mh||'<div style="padding:6px 12px;color:var(--muted)">No moves yet</div>';
+  const ce=mv.querySelector('.cur');if(ce)mv.scrollTop=ce.offsetTop-mv.clientHeight/2;else mv.scrollTop=mv.scrollHeight;
+  const nr=$('navRow');nr.hidden=!canBrowse();
+  if(!nr.hidden){const k=curPly(),n=S.hist.length,bs=nr.children;bs[0].disabled=bs[1].disabled=k===0;bs[2].disabled=bs[3].disabled=k>=n;}
+  $('gameRevBtn').hidden=!(S.over&&canBrowse()&&!S.tut);$('gameRevBtn').textContent=S.review?'✖ Review':'📊 Review';
+  $('gameRevBtnEnd').hidden=!(canBrowse()&&!S.tut);
+  renderReview();
   $('resignBtn').disabled=!S.human||!!S.over||!!S.tut;
   $('undoBtn').disabled=!canUndo();
   $('hintBtn').disabled=!S.human||!!S.over||!!S.busy||!humanTurn()||!!(S.net||S.ghost);
   renderClocks();
   musicSync();
 }
-function cell(h){return(h.q?`<i class="qd" style="background:${Q[h.q].col}" title="${Q[h.q].label}"></i>`:'')+h.san;}
+function cell(h,rd){const q=rd?rd.q:h.q;return(q?`<i class="qd" style="background:${Q[q].col}" title="${Q[q].label}"></i>`:'')+h.san;}
 function endText(){
   const o=S.over,n=S.bot.name;
   if(S.local){
@@ -3100,7 +3270,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt">🎉 The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-02a';
+const GAME_VERSION='2026-12-03a';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.textContent=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
