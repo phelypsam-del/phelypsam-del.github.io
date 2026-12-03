@@ -1561,7 +1561,7 @@ function aiTurn(){
         let say=psychicFogCheck(score);
         if(B.gpt)say=gptSay(move,sanStr,null);
         if(gSac){S.gSacPly=S.hist.length-1;say=pickLine(B,'sac');}
-        else if(B.gotham&&move.cap)say="noah wouldn't have done this move";
+        else if(B.gotham&&move.cap&&Math.random()<.35)say="noah wouldn't have done this move";
         else if(B.gotham&&gothamSacked()&&S.hist.length-S.gSacPly<=4&&!say&&Math.random()<.6)say=pickLine(B,'after');
         if(say);else if(inCheck(G.w)&&Math.random()<.6)say=pickLine(B,'check');
         else if(move.cap&&VAL[up(move.cap)]>=300&&Math.random()<.6)say=pickLine(B,'cap');
@@ -3326,7 +3326,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt">🎉 The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-03h';
+const GAME_VERSION='2026-12-03i';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.textContent=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
