@@ -1354,7 +1354,8 @@ function humanMove(m){
     beginHumanTurn();return;
   }
   if(S.net){netSend({t:'move',u:uciOf(m),ms:S.mode.t?S.clock[mover]:null});if(!checkEnd()){S.busy=true;render();}return;}
-  if(capVal>=300&&Math.random()<.6)S.chat={text:pickLine(S.bot,'lost'),played:S.chat&&S.chat.played};
+  if(S.bot.gotham&&m.cap&&up(m.cap)==='R'&&(S.gSaidPly==null||S.hist.length-1-S.gSaidPly>1))S.chat={text:gothamSayRook(),played:S.chat&&S.chat.played};
+  else if(capVal>=300&&Math.random()<.6)S.chat={text:pickLine(S.bot,'lost'),played:S.chat&&S.chat.played};
   if(S.pendingWave){const w=S.pendingWave;S.pendingWave=null;setTimeout(()=>poisonWave(w),60);}
   if(!checkEnd()){S.busy=true;render();const g=S.gid,t=S.aiTok;setTimeout(()=>{if(S.gid===g&&S.aiTok===t&&!S.over)aiTurn();},S.bot.traitor&&S.pwave&&performance.now()-S.pwave<3000?1800:300);}
 }
@@ -1406,13 +1407,23 @@ function gothamFindSac(){
   }
   return best?{move:best,score:bestS}:null;
 }
+function gothamRookHangs(){ // side to move can win one of the other side's rooks
+  for(const r of legal(false)){
+    if(!r.cap||up(r.cap)!=='R')continue;
+    if(VAL[up(G.b[r.from])]<500)return true;
+    make(r);const back=legal(false).some(x=>x.to===r.to);unmake(r);
+    if(!back)return true;
+  }
+  return false;
+}
+const gothamSayRook=()=>{S.gSaidPly=S.hist.length-1;if(S.gSacPly==null)S.gSacPly=S.hist.length-1;return pickLine(S.bot,'sac');};
 function gothamRookPrep(base){            // no sac yet? get the rooks out so one is coming
   const aiW=G.w;let best=null,bestS=-INF;
   for(const m of legal(false)){
     const rk=up(G.b[m.from])==='R';if(!rk&&!m.castle)continue;
     const adv=rk?((aiW?(m.from>>3)-(m.to>>3):(m.to>>3)-(m.from>>3))*14+(m.cap?20:0)):40; // rows toward them
     make(m);const s=-negamax(1,-INF,INF,1);unmake(m);
-    if(s+adv>bestS&&(s>=base-45||s>=300)){bestS=s+adv;best={move:m,score:s};}
+    if(s+adv>bestS&&(s>=base-45-Math.max(0,S.hist.length-20)*4||s>=300)){bestS=s+adv;best={move:m,score:s};}
   }
   return best;
 }
@@ -1560,7 +1571,7 @@ function aiTurn(){
         if(S.poisonTaken){S.busy=false;const sq=move.to;poisonFx(sq,'taken');endGame({type:'poison',winner:aiW?'w':'b'});S.chat={text:pickLine(B,'poison'),played:sanStr};render();return;}
         let say=psychicFogCheck(score);
         if(B.gpt)say=gptSay(move,sanStr,null);
-        if(gSac){S.gSacPly=S.hist.length-1;say=pickLine(B,'sac');}
+        if(gSac||(B.gotham&&gothamRookHangs()&&(S.gSaidPly==null||S.hist.length-1-S.gSaidPly>2)))say=gothamSayRook();
         else if(B.gotham&&move.cap&&Math.random()<.35)say="noah wouldn't have done this move";
         else if(B.gotham&&gothamSacked()&&S.hist.length-S.gSacPly<=4&&!say&&Math.random()<.6)say=pickLine(B,'after');
         if(say);else if(inCheck(G.w)&&Math.random()<.6)say=pickLine(B,'check');
@@ -3326,7 +3337,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt">🎉 The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-03i';
+const GAME_VERSION='2026-12-03j';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.textContent=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
