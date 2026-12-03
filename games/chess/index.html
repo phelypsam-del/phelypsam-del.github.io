@@ -998,7 +998,7 @@ const SPECIALS=[
  {id:'traitor',name:'Traitor',elo:1200,special:true,traitor:true,col:'#8e2f2a',tag:'Someone in your army is working for him',depth:2,noise:55,rand:0,book:.7,think:[1000,2200],
   lines:{scared:['This wasn\'t the plan…','My spy has failed me!','The crown slips from my grasp…'],confident:['Your army rots from within.','One of these pieces is mine… if only I knew which.','Every kingdom falls from the inside.'],hi:['One of your pieces is poisoned. Even I don\'t know which.','Shall we begin? Mind your poisoned friend.'],cap:['One less loyal soldier.','Into the dungeon with you.'],lost:['A pawn in my game. Nothing more.','Hm. I have others.'],check:['Check. Your guards are asleep.'],win:['The poison always finds its mark.','Your kingdom falls. As planned.'],lose:['Betrayed… by my own plan!'],draw:['A truce. For now.'],
    spread:['The poison spreads…','You can\'t wash it off that easily.','Ha! It just found a new host.'],poison:['Got it! Your poisoned piece is MINE. 🗡️','The traitor is unmasked — and so is your defeat.']}},
- {id:'gotham',name:'GothamChess',elo:2421,special:true,gotham:true,col:'#6cc04a',tag:'IM · The Coach. Will sacrifice the rook. Every. Single. Game.',depth:3,noise:18,rand:0,book:1,think:[900,2000],
+ {id:'gotham',name:'GothamChess',elo:2421,special:true,gotham:true,col:'#6cc04a',tag:'IM · The Coach. Will sacrifice the rook. Every. Single. Game.',depth:4,noise:0,rand:0,book:1,think:[900,2000],
   lines:{scared:['What is this?! What is going on?!','Oh no. Oh no no no no.','This is a disaster. An absolute disaster.','Okay chat, we might be in trouble.'],confident:['Ladies and gentlemen, it is OVER.','This is completely winning. Like, completely.','Look at my pieces. Just look at them.','The engine is giving me plus a million right now.'],
    hi:['Hello everyone! Let\'s get into it.','Alright, let\'s go. And yes, I\'m sacrificing the rook. I already know it.','Welcome, welcome. Get ready for the London.'],cap:['Juicy.','Thank you very much!','And it falls. Rest in peace.','Free piece! Free piece!'],lost:['Okay. Okay, that\'s fine. That\'s totally fine.','I meant that. I did not mean that.','Who needs that piece anyway?'],check:['Check! Where you going?','Check. Get out of here!'],
    win:['Checkmate! Get out of here!','And that is checkmate. The rook sac works every single time.','GG. Don\'t forget to sacrifice your rooks, everyone.'],lose:['How?! How did I lose that?!','Unbelievable. Well played. Absolutely well played.','I sacrificed the rook and I still lost. Chat, I\'m done.'],draw:['A draw. Fine. I\'ll take it.'],
@@ -1393,14 +1393,14 @@ function botSearch(B){
 /* ---- GothamChess: always goes for the rook sac, then plays like a machine ---- */
 const gothamSacked=()=>S.gSacPly!=null&&S.hist.length>S.gSacPly;
 function gothamFindSac(){
-  if(S.hist.length<8)return null;
+  if(S.hist.length<6)return null;
   const aiW=G.w,lm=legal(false);let best=null,bestS=-INF;
   for(const m of lm){
     if(up(G.b[m.from])!=='R'||m.promo||m.castle)continue;
     if(m.cap&&VAL[up(m.cap)]>=500)continue;               // rook for rook isn't a sacrifice
     make(m);
     const takes=legal(false).some(r=>r.to===m.to);        // can they grab the rook?
-    const s=takes?-negamax(1,-INF,INF,1)+(inCheck(G.w)?60:0)+(m.cap?40:0):-INF;
+    const s=takes?-negamax(2,-INF,INF,1)+(inCheck(G.w)?60:0)+(m.cap?40:0):-INF;
     unmake(m);
     if(takes&&s>bestS){bestS=s;best=m;}
   }
@@ -1412,7 +1412,7 @@ function gothamRookPrep(base){            // no sac yet? get the rooks out so on
     const rk=up(G.b[m.from])==='R';if(!rk&&!m.castle)continue;
     const adv=rk?((aiW?(m.from>>3)-(m.to>>3):(m.to>>3)-(m.from>>3))*14+(m.cap?20:0)):40; // rows toward them
     make(m);const s=-negamax(1,-INF,INF,1);unmake(m);
-    if(s+adv>bestS&&s>=base-130){bestS=s+adv;best={move:m,score:s};}
+    if(s+adv>bestS&&(s>=base-45||s>=300)){bestS=s+adv;best={move:m,score:s};}
   }
   return best;
 }
@@ -1529,7 +1529,7 @@ function aiTurn(){
   setTimeout(()=>{
     if(S.gid!==gid||S.aiTok!==tok||S.over)return;
     const t0=performance.now(),B=S.bot;
-    let{move,score,book}=botSearch(B.gotham&&gothamSacked()?{...B,depth:4,noise:0,rand:0}:B);
+    let{move,score,book}=botSearch(B);
     let gSac=false;
     if(B.gotham&&!gothamSacked()){const r=gothamFindSac();if(r){move=r.move;score=r.score;book=false;gSac=true;}else if(!book&&S.hist.length>=6){const p=gothamRookPrep(score);if(p){move=p.move;score=p.score;}}}
     if(B.gpt){const h=gptHallucinate();if(h){gptPlay(h,gid,tok);return;}}
@@ -3325,7 +3325,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt">🎉 The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-03e';
+const GAME_VERSION='2026-12-03f';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.textContent=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
