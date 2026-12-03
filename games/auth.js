@@ -8,7 +8,7 @@ const listeners = new Set();
 let auth = null, db = null, fb = {};
 
 function setUser(u) {
-  const g = u && (u.providerData || []).find(p => p.providerId === 'google.com');
+  const g = u && ((u.providerData || []).find(p => p.providerId === 'google.com') || (u.providerData || []).find(p => p.providerId === 'apple.com'));
   state.user = u ? { uid: u.uid, name: u.displayName || (g && g.displayName) || 'Player', photo: u.photoURL || (g && g.photoURL) || '',
     email: u.email || (g && g.email) || '', anon: !!u.isAnonymous } : null;
 }
@@ -33,11 +33,15 @@ async function init() {
   }
 }
 
-export async function signIn() {
+// method: 'google' (default) or 'apple'
+export async function signIn(method = 'google') {
   if (!state.configured) return 'not-configured';
   if (!auth) return state.error || 'unavailable';
-  const provider = new fb.GoogleAuthProvider();
-  provider.setCustomParameters({ prompt: 'select_account' });
+  const apple = method === 'apple', PID = apple ? 'apple.com' : 'google.com';
+  let provider;
+  if (apple) { provider = new fb.OAuthProvider('apple.com'); provider.addScope('email'); provider.addScope('name'); }
+  else { provider = new fb.GoogleAuthProvider(); provider.setCustomParameters({ prompt: 'select_account' }); }
+  const credFromErr = e => apple ? fb.OAuthProvider.credentialFromError(e) : fb.GoogleAuthProvider.credentialFromError(e);
   try {
     const cur = auth.currentUser;
     if (cur && cur.isAnonymous) {
@@ -45,12 +49,12 @@ export async function signIn() {
       // already has a player, switch to it instead
       try {
         const r = await fb.linkWithPopup(cur, provider);
-        const g = (r.user.providerData || []).find(p => p.providerId === 'google.com');
+        const g = (r.user.providerData || []).find(p => p.providerId === PID);
         if (g) await fb.updateProfile(r.user, { displayName: g.displayName || null, photoURL: g.photoURL || null }).catch(() => {});
         setUser(auth.currentUser); emit(); return 'ok';
       } catch (e) {
         if (e.code === 'auth/credential-already-in-use' || e.code === 'auth/email-already-in-use') {
-          const cred = fb.GoogleAuthProvider.credentialFromError(e);
+          const cred = credFromErr(e);
           if (cred) { await fb.signInWithCredential(auth, cred); return 'ok'; }
         }
         throw e;
@@ -64,6 +68,8 @@ export async function signIn() {
     }
     if (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request') return 'cancelled';
     if (e.code === 'auth/unauthorized-domain') return 'unauthorized-domain';
+    if (e.code === 'auth/operation-not-allowed') return apple ? 'apple-off' : 'error';
+    if (e.code === 'auth/account-exists-with-different-credential') return 'other-provider';
     console.error(e); return 'error';
   }
 }
@@ -178,7 +184,14 @@ export const onlineWatch = (code, cb) => fb.onSnapshot(fb.doc(db, 'games', code)
 
 // ---------- shared account button (homepage + games) ----------
 const G_LOGO = '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+const A_LOGO = '<svg width="16" height="18" viewBox="0 0 384 512" aria-hidden="true"><path fill="currentColor" d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></svg>';
 const CSS = `
+.hf-abtn{display:inline-flex;align-items:center;gap:10px;background:#000;color:#fff;border:1px solid #000;border-radius:20px;padding:7px 14px 7px 12px;font:500 14px -apple-system,Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.hf-abtn:hover{background:#1a1a1a}
+.hf-menu .hf-wide{width:100%;justify-content:center;margin-top:8px;border-radius:20px;padding:9px 14px}
+.hf-menu .hf-gbtn.hf-wide{background:#fff;color:#1f1f1f;border:1px solid #dadce0}.hf-menu .hf-gbtn.hf-wide:hover{background:#f7f8f8}
+.hf-menu .hf-abtn.hf-wide{background:#000;color:#fff;border:1px solid #444}
+.hf-pick .hf-em{word-break:normal}
 .hf-acct{position:relative;font:600 14px Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
 .hf-gbtn{display:inline-flex;align-items:center;gap:10px;background:#fff;color:#1f1f1f;border:1px solid #dadce0;border-radius:20px;padding:7px 14px 7px 10px;font:500 14px Roboto,Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
 .hf-gbtn:hover{background:#f7f8f8}.hf-gbtn:disabled{opacity:.6;cursor:default}
@@ -202,6 +215,8 @@ const MSG = {
   offline: "You're offline. Sign in again when you're back online. Games still work and save on this device.",
   unavailable: "Sign-in couldn't load right now. Games still work and save on this device.",
   'unauthorized-domain': "This website isn't on the sign-in allow list yet (Firebase → Authentication → Settings → Authorized domains).",
+  'apple-off': "Sign in with Apple isn't switched on for this site yet. Use Google for now.",
+  'other-provider': "That email already uses a different sign-in. Try the other button (Google or Apple).",
   error: "Sign-in didn't work. Please try again."
 };
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -215,10 +230,15 @@ export function mountAccount(el, extra) {
   let open = false;
   const draw = () => {
     if (!state.user || state.user.anon) {
-      el.innerHTML = `<button class="hf-gbtn" type="button" ${state.ready ? '' : 'disabled'}>${G_LOGO}<span>Sign in with Google</span></button>`;
-      el.querySelector('button').onclick = async () => {
-        const r = await signIn(); if (MSG[r]) note(MSG[r]);
-      };
+      const dis = state.ready ? '' : 'disabled';
+      el.innerHTML = `<button class="hf-gbtn hf-in" type="button" aria-haspopup="true" ${dis}>Sign in</button>
+        <div class="hf-menu hf-pick" ${open ? '' : 'hidden'}><div class="hf-em">Keep your rating and progress on every device</div>
+        <button type="button" class="hf-gbtn hf-wide" data-m="google">${G_LOGO}<span>Continue with Google</span></button>
+        <button type="button" class="hf-abtn hf-wide" data-m="apple">${A_LOGO}<span>Continue with Apple</span></button></div>`;
+      el.querySelector('.hf-in').onclick = e => { e.stopPropagation(); open = !open; draw(); };
+      el.querySelectorAll('[data-m]').forEach(b => b.onclick = async () => {
+        open = false; draw(); const r = await signIn(b.dataset.m); if (MSG[r]) note(MSG[r]);
+      });
       return;
     }
     const u = state.user, first = esc(u.name.split(' ')[0]);
