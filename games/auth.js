@@ -104,6 +104,16 @@ export async function publishLeaderboard({ rating, games, crowns, chuck, guestNa
     name: state.user.anon ? guestLabel(guestName) : shortName(state.user.name), photo: state.user.photo || '', rating, games: games || 0, crowns: crowns || 0, chuck: !!chuck,
     updatedAt: fb.serverTimestamp() }, { merge: true });
 }
+// Public match history: history/{uid} holds that player's most recent games (anyone can read it).
+export async function publishHistory(games) {
+  if (!state.user || state.user.anon || !db) return;
+  await fb.setDoc(fb.doc(db, 'history', state.user.uid), { games: (games || []).slice(0, 30), updatedAt: fb.serverTimestamp() });
+}
+export async function fetchHistory(uid) {
+  if (!db) throw new Error(state.error || 'not-ready');
+  const snap = await fb.getDoc(fb.doc(db, 'history', uid));
+  return snap.exists() ? (snap.data().games || []) : [];
+}
 export async function fetchLeaderboard(n = 50) {
   if (!db) throw new Error(state.error || 'not-ready');
   const q = fb.query(fb.collection(db, 'leaderboard'), fb.orderBy('rating', 'desc'), fb.limit(n));

@@ -365,6 +365,7 @@ body.trt-theme .sq .coord{color:rgba(255,245,225,.75);text-shadow:0 1px 2px #000
 .tabs button.on{background:#3a3126;color:var(--text)}
 .lead{color:#cfc4b2;margin:0 0 12px;font-size:14px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
 .crtot{display:inline-flex;align-items:center;gap:5px;font-weight:700;color:#f3d892;background:#2a2318;border:1px solid #4a3d2c;border-radius:20px;padding:3px 10px}
+.lbmore{display:block;margin:12px auto 0}
 .lb{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 .lbrow{display:grid;grid-template-columns:34px 40px 1fr auto 64px 70px;align-items:center;gap:10px;background:#221d18;border:1px solid #362e25;border-radius:12px;padding:8px 12px}
 .lbrow>.av{width:40px;height:40px}.lbrow>.av img{width:100%;height:100%;border-radius:50%;display:block;object-fit:cover}
@@ -2331,11 +2332,11 @@ function drawWorld(){
     return;
   }
   const A=window.ChessCoach.authInfo?window.ChessCoach.authInfo():null,myId=A&&A.user&&!A.user.anon?A.user.uid:null;
-  const rows=WROWS=worldRows(WORLD.real),shown=rows.slice(0,50); // the top 50, real and regulars together
+  const rows=WROWS=worldRows(WORLD.real),LBN=WORLD.n||25,shown=rows.slice(0,LBN); // up to the top 100, real and regulars together
   const myPos=myId?rows.findIndex(x=>x.uid===myId):-1;
   const badge=(x,i)=>(x.chuck?`<span class="bdg bc" title="The legendary chuckisurmom">${CROWN(true)}</span>`:'')+(i===0?'<span class="bdg gl" title="Global Leader: #1 in the world">GL</span>':'');
   el.innerHTML=(myId?'':'<p class="lead txt"><b>Sign in with Google</b> and play rated online games to get your name on the board.</p>')+
-    (myPos>=50?`<p class="lead small txt">You're <b>#${myPos+1}</b>. Reach the top 50 to appear on the board.</p>`:'')+`<p class="lead small txt">Top 50 players. Updates live. ${rows[0].chuck?'To take the <b>GL</b> badge you\'ll have to beat <b>chuckisurmom</b> and pass his 1550 rating. Find him in quick match, if you\'re lucky.':''}</p>`+
+    (myPos>=100?`<p class="lead small txt">You're <b>#${myPos+1}</b>. Reach the top 100 to appear on the board.</p>`:myPos>=LBN?`<p class="lead small txt">You're <b>#${myPos+1}</b>. Tap <b>Show more</b> to find yourself.</p>`:'')+`<p class="lead small txt">Top ${Math.min(LBN,rows.length)} players. Updates live. ${rows[0].chuck?'To take the <b>GL</b> badge you\'ll have to beat <b>chuckisurmom</b> and pass his 1550 rating. Find him in quick match, if you\'re lucky.':''}</p>`+
     `<ol class="lb">${shown.map(x=>{const i=rows.indexOf(x),d=x.delta||0;
       const av=x.photo?`<span class="av"><img src="${esc(x.photo)}" alt="" referrerpolicy="no-referrer"></span>`:avatar({id:'w'+(x.id||x.uid||i),name:x.name||'?',col:x.col||'#6b5a3e'});
       return`<li class="lbrow click${x.uid&&x.uid===myId?' me':''}${i===0?' gl1':''}" data-wi="${i}"><span class="pos">${i+1}</span>${av}
@@ -2343,6 +2344,7 @@ function drawWorld(){
         <span class="rec"><small>${x.games||0} games</small>${x.crowns?`<small>${CROWN(true)} ${x.crowns}</small>`:''}</span>
         <span class="rt">${x.rating}${d?`<small class="${d>0?'up':'dn'}">${d>0?'▲':'▼'}${Math.abs(d)}</small>`:''}</span>
         <span class="act"></span></li>`;}).join('')}</ol>`+
+    (LBN<Math.min(100,rows.length)?`<button class="btn sm ghost lbmore" data-a="lbMore">Show more (#${LBN+1}–${Math.min(LBN+25,100,rows.length)})</button>`:'')+
     (WORLD.err?`<p class="lead small txt">${esc(WORLD.err)} Showing the last saved results.</p>`:'');
 }
 async function loadWorld(force){
@@ -2358,7 +2360,7 @@ async function loadWorld(force){
     let rows=null,last=null;
     for(let t=0;t<3&&!rows;t++){
       if(!navigator.onLine){last='offline';break;}
-      try{rows=await CCx.fetchLeaderboard(50);}catch(e){last=e;await sleep(1200*(t+1));}
+      try{rows=await CCx.fetchLeaderboard(100);}catch(e){last=e;await sleep(1200*(t+1));}
     }
     if(rows){WORLD.real=rows;WORLD.loaded=true;WORLD.at=Date.now();WORLD.err=null;store.set('worldReal',{rows,t:Date.now()});}
     else WORLD.err=last==='offline'?'You\'re offline. Connect to the internet to see the worldwide leaderboard.':'Couldn\'t load the worldwide leaderboard. Check your connection and try again.';
@@ -2384,6 +2386,7 @@ $('home').addEventListener('click',e=>{
   else if(a==='train')startSession(null);
   else if(a==='basics-next'){const d=tutDone();const i=LESSONS.findIndex((L,k)=>!d.includes(k));startLesson(i<0?0:i,0);}
   else if(a==='online')openOnline();
+  else if(a==='lbMore'){WORLD.n=Math.min(100,(WORLD.n||25)+25);drawWorld();}
   else if(a==='clear'){if(t.dataset.sure){store.set('history',[]);renderHome();}else{t.dataset.sure='1';t.textContent='Tap again to clear all history';}}
 });
 window.ChessCoach.refreshHome=()=>{if(homeOpen())renderHome();};
@@ -2848,6 +2851,11 @@ function sparkSVG(pts){
   return`<svg class="spark" viewBox="0 0 ${W} ${H+4}" preserveAspectRatio="none"><path d="${d} L${W} ${H+4} L0 ${H+4}Z" fill="rgba(240,195,90,.12)"/><path d="${d}" fill="none" stroke="#f0c35a" stroke-width="2.2" vector-effect="non-scaling-stroke"/></svg>`;
 }
 const RESC={W:['Win','w'],L:['Loss','l'],D:['Draw','d']};
+function myMatches(n){ // your own games in profile form (also what gets published)
+  return gameHistory().filter(g=>g.net||!g.local).slice(0,n).map(g=>({res:g.score===1||(g.net&&g.winner&&g.winner===g.side)?'W':g.score===0||(g.net&&g.winner&&g.winner!==g.side)?'L':'D',how:{mate:'checkmate',resign:'resignation',time:'time',abandon:'abandoned'}[g.type]||g.type||'',
+    opp:g.net?{name:g.net}:{name:botById(g.bot).name+' (computer)'},oppR:g.net?null:(typeof botById(g.bot).elo==='number'?botById(g.bot).elo:null),mode:g.mode,op:g.opening||'',moves:g.moves||0,t:g.t,chg:g.rated&&g.r1&&g.r0!=null?g.r1-g.r0:null}));
+}
+window.ChessCoach.myMatches=myMatches;
 function matchRow(m){
   const M=modeById(m.mode),pr=m.opp.id?`data-prof-id="${m.opp.id}"`:m.opp.me?'data-prof-id="me"':'';
   return`<li class="pm"><span class="rs ${RESC[m.res][1]}">${RESC[m.res][0]}</span>
@@ -2872,7 +2880,16 @@ function openProfile(key){
     h=`<div class="phead">${key.photo?`<span class="av big"><img src="${esc(key.photo)}" alt="" referrerpolicy="no-referrer"></span>`:avatar({id:'u'+key.uid,name:key.name||'?',col:'#6b5a3e'})}
       <div class="pid"><h2>${esc(key.name||'Player')}${profBadges({beatChuck:key.chuck},isTop)}</h2>${rankBadge(key.rating||800)}</div><div class="prt"><b>${key.rating||800}</b><small>rating</small></div></div>
       <div class="ptiles"><div><b>${key.games||0}</b><small>Games</small></div><div><b>${key.crowns||0}</b><small>Crowns</small></div><div><b>#${rows.indexOf(rows.find(x=>x.uid===key.uid))+1}</b><small>World rank</small></div></div>
-      <div class="empty">This player keeps their match history private.</div>`;
+      <h3>Recent matches</h3><div id="pubHist"><div class="empty searching"><div class="spin"></div><span>Loading match history…</span></div></div>`;
+    const uid=key.uid;
+    setTimeout(async()=>{
+      let html;
+      try{const CCx=window.ChessCoach;if(!CCx.fetchHistory)throw 0;
+        const gs=(await CCx.fetchHistory(uid)).filter(m=>m&&RESC[m.res]&&m.opp).map(m=>({...m,opp:{name:String(m.opp.name||'?').slice(0,40)}}));
+        html=gs.length?`<ol class="pms">${gs.map(matchRow).join('')}</ol>`:'<div class="empty">No games shared yet. Their games show up here after they play.</div>';
+      }catch(e){html='<div class="empty">Couldn\'t load this player\'s match history right now.</div>';}
+      const el=$('pubHist');if(el&&$('profOv').classList.contains('on'))el.innerHTML=html;
+    },0);
   }else{
     const M=fakeMeta(typeof key==='string'?{id:key}:key);
     const isTop=top&&((M.chuck&&top.id==='chuck')||(M.ref.id&&top.id===M.ref.id));
@@ -3270,11 +3287,12 @@ if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.ser
 </script>
 <script type="module">
 // Google sign-in: your rating and game record follow your Google account across devices.
-import {signIn,mountAccount,onAuth,loadPlayer,savePlayer,recordChessGame,publishLeaderboard,fetchLeaderboard,state,myUid,onlineCreate,onlineJoin,onlineFindPublic,onlineSend,onlinePing,onlineClose,onlineWatch} from '../auth.js';
+import {signIn,mountAccount,onAuth,loadPlayer,savePlayer,recordChessGame,publishLeaderboard,fetchLeaderboard,publishHistory,fetchHistory,state,myUid,onlineCreate,onlineJoin,onlineFindPublic,onlineSend,onlinePing,onlineClose,onlineWatch} from '../auth.js';
 const CC=window.ChessCoach;let chess=null;
 CC.authInfo=()=>({configured:state.configured,user:state.user});
 CC.dbReady=()=>state.ready&&!state.error;
-CC.fetchLeaderboard=fetchLeaderboard;
+CC.fetchLeaderboard=fetchLeaderboard;CC.fetchHistory=fetchHistory;
+const pubHist=()=>{if(state.user&&!state.user.anon&&CC.myMatches)publishHistory(CC.myMatches(30)).catch(e=>console.warn('history',e));};
 CC.signIn=signIn;CC.online={create:onlineCreate,join:onlineJoin,findPublic:onlineFindPublic,send:onlineSend,ping:onlinePing,close:onlineClose,watch:onlineWatch,uid:myUid};
 const publish=()=>publishLeaderboard({guestName:CC.netName?CC.netName():'',rating:CC.getRating(),games:chess?(chess.games||0)+(chess.online||0):(CC.onlineCount?CC.onlineCount():0),crowns:CC.totalCrowns?CC.totalCrowns():0,chuck:CC.beatChuck?CC.beatChuck():false}).catch(e=>console.warn('leaderboard',e));
 CC.publishLB=()=>{if(state.user&&!state.user.anon)publish();};
@@ -3289,7 +3307,7 @@ onAuth(async st=>{
     const d=await loadPlayer();chess=d&&d.chess||null;
     if(chess&&typeof chess.rating==='number')CC.setRating(chess.rating);
     else{chess={rating:CC.getRating(),games:0,wins:0,losses:0,draws:0};await savePlayer({chess});}
-    acct.redraw();publish();CC.refreshHome&&CC.refreshHome();
+    acct.redraw();publish();pubHist();CC.refreshHome&&CC.refreshHome();
   }catch(e){console.warn('Could not load saved chess data',e);}
 });
 document.addEventListener('cc:rated',async e=>{
@@ -3299,14 +3317,14 @@ document.addEventListener('cc:rated',async e=>{
   if(chess){chess.rating=rating;if(onl){chess.online=(chess.online||0)+1;const k=score===1?'onlineWins':score===0?'onlineLosses':'onlineDraws';chess[k]=(chess[k]||0)+1;}
     else chess.games=(chess.games||0)+1;}
   try{await recordChessGame({rating,score,online:String(e.detail.bot||'').startsWith('online')});}catch(err){console.warn('Could not save game',err);}
-  publish();
+  publish();setTimeout(pubHist,1500); // after the game is added to the history list
   acct.redraw();
 });
 </script>
 <div class="upd" id="updBar" role="status"><span id="updTxt">🎉 The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-03c';
+const GAME_VERSION='2026-12-03d';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.textContent=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();

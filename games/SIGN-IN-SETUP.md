@@ -31,6 +31,13 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['name', 'photo', 'rating', 'games', 'crowns', 'chuck', 'updatedAt'])
         && request.resource.data.rating is int && request.resource.data.rating >= 100 && request.resource.data.rating <= 3500;
     }
+    // Public match history: anyone can read it, players can only write their own (max 30 games)
+    match /history/{uid} {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['games', 'updatedAt'])
+        && request.resource.data.games is list && request.resource.data.games.size() <= 30;
+    }
   }
 }
 ```
