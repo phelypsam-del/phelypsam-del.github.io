@@ -2384,7 +2384,7 @@ function drawWorld(){
   const rows=WROWS=worldRows(WORLD.real),LBN=WORLD.n||25,shown=rows.slice(0,LBN); // up to the top 100, real and regulars together
   const myPos=myId?rows.findIndex(x=>x.uid===myId):-1;
   const badge=(x,i)=>(x.chuck?`<span class="bdg bc" title="The legendary chuckisurmom">${CROWN(true)}</span>`:'')+(i===0?'<span class="bdg gl" title="Global Leader: #1 in the world">GL</span>':'');
-  el.innerHTML=(myId?'':'<p class="lead txt"><b>Sign in</b> with Google or Apple and play rated online games to get your name on the board.</p>')+
+  el.innerHTML=(myId?'':'<p class="lead txt"><b>Sign in with Google</b> and play rated online games to get your name on the board.</p>')+
     (myPos>=100?`<p class="lead small txt">You're <b>#${myPos+1}</b>. Reach the top 100 to appear on the board.</p>`:myPos>=LBN?`<p class="lead small txt">You're <b>#${myPos+1}</b>. Tap <b>Show more</b> to find yourself.</p>`:'')+`<p class="lead small txt">Top ${Math.min(LBN,rows.length)} players. Updates live. ${rows[0].chuck?'To take the <b>GL</b> badge you\'ll have to beat <b>chuckisurmom</b> and pass his 1550 rating. Find him in quick match, if you\'re lucky.':''}</p>`+
     `<ol class="lb">${shown.map(x=>{const i=rows.indexOf(x),d=x.delta||0;
       const av=x.photo?`<span class="av"><img src="${esc(x.photo)}" alt="" referrerpolicy="no-referrer"></span>`:avatar({id:'w'+(x.id||x.uid||i),name:x.name||'?',col:x.col||'#6b5a3e'});
@@ -3112,7 +3112,7 @@ const inviteLink=code=>`${location.origin}${location.pathname}?join=${code}`;
 function onlineMsg(e){
   const m=String(e&&e.message||e||'');
   if(m==='not-configured'||m==='unavailable')return'Online play couldn\'t load. Check your internet connection.';
-  if(m==='need-signin')return'Sign in with Google or Apple (button at the top) to play online.';
+  if(m==='need-signin')return'Sign in with Google (button at the top) to play online.';
   if(/offline|network|unavailable/i.test(m)||!navigator.onLine)return'You\'re offline. Online play needs internet. You can still play the computer or Pass &amp; play.';
   if(/permission/i.test(m))return'The game server refused that request. Please try again.';
   return m;
@@ -3280,9 +3280,8 @@ function renderOnline(){
   const A=window.ChessCoach.authInfo?window.ChessCoach.authInfo():null,signedIn=!!(A&&A.user&&!A.user.anon);
   if(st==='idle'&&!signedIn){
     h=`<p class="lead txt">Play someone on <b>any device, anywhere in the world</b>, and climb the worldwide leaderboard.</p>
-    <div class="nc signgate"><h3>🔒 Sign in to play online</h3><p>Online matches are rated, so you need to sign in with Google or Apple to play. It also keeps your rating and record safe on every device.</p>
-      <button class="btn pri full" data-o="signin" data-m="google">Sign in with Google</button>
-      <button class="btn full applebtn" data-o="signin" data-m="apple">Sign in with Apple</button></div>
+    <div class="nc signgate"><h3>🔒 Sign in to play online</h3><p>Online matches are rated, so you need a Google account to play. It also keeps your rating and record safe on every device.</p>
+      <button class="btn pri full" data-o="signin" data-m="google">Sign in with Google</button></div>
     ${ONLINE.prefill?`<p class="lead small txt">You've been invited to game <b>${esc(ONLINE.prefill)}</b>. Sign in and it'll be ready to join.</p>`:''}
     ${ONLINE.err?`<div class="neterr">⚠ ${esc(ONLINE.err)}</div>`:''}`;
   }else if(st==='idle'){
@@ -3338,7 +3337,7 @@ if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.ser
 </script>
 <script type="module">
 // Google sign-in: your rating and game record follow your Google account across devices.
-import {signIn,mountAccount,onAuth,loadPlayer,savePlayer,recordChessGame,publishLeaderboard,fetchLeaderboard,publishHistory,fetchHistory,state,myUid,onlineCreate,onlineJoin,onlineFindPublic,onlineSend,onlinePing,onlineClose,onlineWatch} from '../auth.js?v=apple1';
+import {signIn,mountAccount,onAuth,loadPlayer,savePlayer,recordChessGame,publishLeaderboard,fetchLeaderboard,publishHistory,fetchHistory,state,myUid,onlineCreate,onlineJoin,onlineFindPublic,onlineSend,onlinePing,onlineClose,onlineWatch} from '../auth.js?v=apple2';
 const CC=window.ChessCoach;let chess=null;
 CC.authInfo=()=>({configured:state.configured,user:state.user});
 CC.dbReady=()=>state.ready&&!state.error;
@@ -3375,7 +3374,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt">🎉 The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-03n';
+const GAME_VERSION='2026-12-03o';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.textContent=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();

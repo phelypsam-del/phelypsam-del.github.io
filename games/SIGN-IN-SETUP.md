@@ -84,7 +84,7 @@ Only the two players in a game can add moves, each move is signed with the sende
 
 ## Sign in with Apple (optional)
 
-The site already has a **Continue with Apple** button. It needs an Apple Developer account (paid, $99/year) to switch on:
+The Apple button is built but hidden. To turn it on, set `APPLE_SIGNIN = true` near the top of `games/auth.js` after the steps below. It needs an Apple Developer account (paid, $99/year) to switch on:
 
 1. **Apple Developer → Certificates, Identifiers & Profiles**
    - **Identifiers → App IDs**: make (or open) an App ID and tick **Sign in with Apple**.
@@ -94,5 +94,4 @@ The site already has a **Continue with Apple** button. It needs an Apple Develop
    - **Keys**: make a key with **Sign in with Apple** ticked, download the `.p8` file, and note the **Key ID**.
 2. **Firebase console → Authentication → Sign-in method → Add new provider → Apple → Enable**, then fill in the **Services ID**, your **Apple Team ID**, the **Key ID** and the contents of the `.p8` file. Save.
 
-Until this is done, the Apple button shows "Sign in with Apple isn't switched on for this site yet."
 Players who sign in with Apple can choose to hide their email; their leaderboard name comes from the name they share with Apple.

@@ -3,6 +3,8 @@
 import { firebaseConfig } from './firebase-config.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
+// Sign in with Apple needs a paid Apple Developer membership. Set to true once it's set up in Firebase.
+export const APPLE_SIGNIN = false;
 export const state = { ready: false, configured: !!firebaseConfig, user: null, error: null };
 const listeners = new Set();
 let auth = null, db = null, fb = {};
@@ -231,6 +233,11 @@ export function mountAccount(el, extra) {
   const draw = () => {
     if (!state.user || state.user.anon) {
       const dis = state.ready ? '' : 'disabled';
+      if (!APPLE_SIGNIN) {
+        el.innerHTML = `<button class="hf-gbtn" type="button" ${dis}>${G_LOGO}<span>Sign in with Google</span></button>`;
+        el.querySelector('button').onclick = async () => { const r = await signIn('google'); if (MSG[r]) note(MSG[r]); };
+        return;
+      }
       el.innerHTML = `<button class="hf-gbtn hf-in" type="button" aria-haspopup="true" ${dis}>Sign in</button>
         <div class="hf-menu hf-pick" ${open ? '' : 'hidden'}><div class="hf-em">Keep your rating and progress on every device</div>
         <button type="button" class="hf-gbtn hf-wide" data-m="google">${G_LOGO}<span>Continue with Google</span></button>
