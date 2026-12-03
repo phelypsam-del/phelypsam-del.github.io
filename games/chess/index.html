@@ -365,7 +365,7 @@ body.trt-theme .sq .coord{color:rgba(255,245,225,.75);text-shadow:0 1px 2px #000
 .tabs button.on{background:#3a3126;color:var(--text)}
 .lead{color:#cfc4b2;margin:0 0 12px;font-size:14px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
 .crtot{display:inline-flex;align-items:center;gap:5px;font-weight:700;color:#f3d892;background:#2a2318;border:1px solid #4a3d2c;border-radius:20px;padding:3px 10px}
-.lbmore{display:block;margin:12px auto 0}
+.lbbtns{display:flex;justify-content:center;gap:10px;margin-top:12px}.lbbtns .btn{margin-top:0}
 .lb{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 .lbrow{display:grid;grid-template-columns:34px 40px 1fr auto 64px 70px;align-items:center;gap:10px;background:#221d18;border:1px solid #362e25;border-radius:12px;padding:8px 12px}
 .lbrow>.av{width:40px;height:40px}.lbrow>.av img{width:100%;height:100%;border-radius:50%;display:block;object-fit:cover}
@@ -2344,7 +2344,7 @@ function drawWorld(){
         <span class="rec"><small>${x.games||0} games</small>${x.crowns?`<small>${CROWN(true)} ${x.crowns}</small>`:''}</span>
         <span class="rt">${x.rating}${d?`<small class="${d>0?'up':'dn'}">${d>0?'▲':'▼'}${Math.abs(d)}</small>`:''}</span>
         <span class="act"></span></li>`;}).join('')}</ol>`+
-    (LBN<Math.min(100,rows.length)?`<button class="btn sm ghost lbmore" data-a="lbMore">Show more (#${LBN+1}–${Math.min(LBN+25,100,rows.length)})</button>`:'')+
+    `<div class="lbbtns">${LBN<Math.min(100,rows.length)?`<button class="btn sm ghost" data-a="lbMore">Show more (#${LBN+1}–${Math.min(LBN+25,100,rows.length)})</button>`:''}${LBN>25?`<button class="btn sm ghost" data-a="lbLess">Show less</button>`:''}</div>`+
     (WORLD.err?`<p class="lead small txt">${esc(WORLD.err)} Showing the last saved results.</p>`:'');
 }
 async function loadWorld(force){
@@ -2387,6 +2387,7 @@ $('home').addEventListener('click',e=>{
   else if(a==='basics-next'){const d=tutDone();const i=LESSONS.findIndex((L,k)=>!d.includes(k));startLesson(i<0?0:i,0);}
   else if(a==='online')openOnline();
   else if(a==='lbMore'){WORLD.n=Math.min(100,(WORLD.n||25)+25);drawWorld();}
+  else if(a==='lbLess'){WORLD.n=25;drawWorld();const l=$('worldList');if(l)l.scrollIntoView({block:'start'});}
   else if(a==='clear'){if(t.dataset.sure){store.set('history',[]);renderHome();}else{t.dataset.sure='1';t.textContent='Tap again to clear all history';}}
 });
 window.ChessCoach.refreshHome=()=>{if(homeOpen())renderHome();};
@@ -3324,7 +3325,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt">🎉 The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-03d';
+const GAME_VERSION='2026-12-03e';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.textContent=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
