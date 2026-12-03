@@ -169,7 +169,7 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;
 ib.onclick=async()=>{if(!deferred)return;deferred.prompt();try{await deferred.userChoice;}catch(e){}deferred=null;ib.hidden=true;};
 </script>
 <script type="module">
-import {mountAccount,onAuth,loadPlayer} from './auth.js';
+import {mountAccount,onAuth,loadPlayer} from './auth.js?v=apple1';
 let chess=null;
 const acct=mountAccount(document.getElementById('account'),()=>chess?[['Chess rating',String(chess.rating??'—')],['Chess games online',String(chess.online||0)],['Chess games vs computer',String(chess.games||0)]]:[['Chess rating','800']]);
 onAuth(async st=>{
