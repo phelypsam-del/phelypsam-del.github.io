@@ -1825,7 +1825,7 @@ function reviewGraph(R){
   const n=R.n,W=Math.max(n,1),y=v=>{const c=Math.abs(v)>MATE-500?(v>0?1:-1):Math.tanh(v/500);return(50-48*c).toFixed(1);};
   let pts='';for(let k=0;k<=n;k++)pts+=`L${k},${y(R.ev[k]||0)}`;
   const cur=curPly();
-  const dots=R.data.map((d,i)=>(d.q==='blunder'||d.q==='mistake'||d.q==='illegal')?`<circle cx="${i+1}" cy="${y(R.ev[i+1]||0)}" r="${Math.max(.9,W/90)}" fill="${Q[d.q].col}" vector-effect="non-scaling-stroke"/>`:'').join('');
+  const dots=R.data.map((d,i)=>(d.q==='blunder'||d.q==='mistake'||d.q==='illegal')?`<line x1="${i+1}" y1="${y(R.ev[i+1]||0)}" x2="${i+1}" y2="${y(R.ev[i+1]||0)}" stroke="${Q[d.q].col}" stroke-width="7" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`:'').join('');
   return `<svg class="revgraph" id="revGraph" viewBox="0 0 ${W} 100" preserveAspectRatio="none">
     <path d="M0,100 L0,${y(R.ev[0]||0)} ${pts} L${n},100 Z" fill="#f3efe6"/>
     <line x1="0" y1="50" x2="${W}" y2="50" stroke="#8a8170" stroke-width="1" vector-effect="non-scaling-stroke" stroke-dasharray="3 3"/>
@@ -1839,7 +1839,7 @@ function renderReview(){
     $('revExit').onclick=exitReview;return;}
   const rows=['book','best','excellent','good','inacc','mistake','blunder','illegal'].filter(q=>q!=='illegal'||R.cnt.w.illegal||R.cnt.b.illegal);
   box.innerHTML=`<h3>📊 Game Review<button id="revExit">Close review</button></h3>
-    <table class="revtab"><tr><td></td><td><b>${esc(sideLabel('w'))}</b><br><small>White</small></td><td><b>${esc(sideLabel('b'))}</b><br><small>Black</small></td></tr>
+    <table class="revtab"><tr><td></td><td><b>${esc(sideLabel('w'))}</b>${sideLabel('w')!=='White'?'<br><small>White</small>':''}</td><td><b>${esc(sideLabel('b'))}</b>${sideLabel('b')!=='Black'?'<br><small>Black</small>':''}</td></tr>
     <tr class="acc"><td>Accuracy</td><td>${R.acc.w==null?'—':R.acc.w+'%'}</td><td>${R.acc.b==null?'—':R.acc.b+'%'}</td></tr>
     ${rows.map(q=>`<tr><td><i class="dotq" style="background:${Q[q].col}"></i>${Q[q].label}</td><td>${R.cnt.w[q]||0}</td><td>${R.cnt.b[q]||0}</td></tr>`).join('')}</table>
     ${reviewGraph(R)}
@@ -1965,13 +1965,13 @@ function render(){
   const mv=$('moves');let mh='';
   for(let i=0;i<S.hist.length;i+=2){
     const cp=curPly()-1,mc=j=>`<span class="mv${j===cp&&(viewing||RV)?' cur':''}" data-ply="${j}">${cell(S.hist[j],RV&&RV.data[j])}</span>`;
-    mh+=`<div class="hpair"><span class="n">${i/2+1}.</span>${mc(i)}${S.hist[i+1]?mc(i+1):'<span class="mv"></span>'}</div>`;
+    mh+=`<div class="mrow"><span class="n">${i/2+1}.</span>${mc(i)}${S.hist[i+1]?mc(i+1):'<span class="mv"></span>'}</div>`;
   }
   mv.innerHTML=mh||'<div style="padding:6px 12px;color:var(--muted)">No moves yet</div>';
   const ce=mv.querySelector('.cur');if(ce)mv.scrollTop=ce.offsetTop-mv.clientHeight/2;else mv.scrollTop=mv.scrollHeight;
   const nr=$('navRow');nr.hidden=!canBrowse();
   if(!nr.hidden){const k=curPly(),n=S.hist.length,bs=nr.children;bs[0].disabled=bs[1].disabled=k===0;bs[2].disabled=bs[3].disabled=k>=n;}
-  $('gameRevBtn').hidden=!(S.over&&canBrowse()&&!S.tut);$('gameRevBtn').textContent=S.review?'✖ Review':'📊 Review';
+  $('gameRevBtn').hidden=!(S.over&&canBrowse()&&!S.tut);$('hintBtn').hidden=!$('gameRevBtn').hidden; // after the game, Review takes Hint's spot$('gameRevBtn').textContent=S.review?'✖ Review':'📊 Review';
   $('gameRevBtnEnd').hidden=!(canBrowse()&&!S.tut);
   renderReview();
   $('resignBtn').disabled=!S.human||!!S.over||!!S.tut;
@@ -3270,7 +3270,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt">🎉 The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-03a';
+const GAME_VERSION='2026-12-03b';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.textContent=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
