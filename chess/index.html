@@ -2864,7 +2864,7 @@ const REMOTE={id:'remote',name:'Friend',elo:null,col:'#5b8fd0',tag:'Online playe
 const NET={pc:null,dc:null,role:null,peer:'Friend',open:false,myRematch:false,theirRematch:false,step:'idle',err:null};
 const myNetName=()=>(PROFILE&&PROFILE.name?PROFILE.name.split(' ')[0]:store.get('netName',''))||'Player';
 function netReset(){try{NET.dc&&NET.dc.close();}catch(e){}try{NET.pc&&NET.pc.close();}catch(e){}Object.assign(NET,{pc:null,dc:null,role:null,open:false,myRematch:false,theirRematch:false,step:'idle',err:null});}
-const netSend=o=>{if(typeof ONLINE!=='undefined'&&ONLINE.code&&ONLINE.started&&OL()){OL().send(ONLINE.code,{...o,from:OL().uid(),id:Math.random().toString(36).slice(2)}).catch(()=>{});return;}};
+const netSend=o=>{if(typeof ONLINE!=='undefined'&&ONLINE.p2p){try{P2P.conn&&P2P.conn.open&&P2P.conn.send(o);}catch(e){}return;}if(typeof ONLINE!=='undefined'&&ONLINE.code&&ONLINE.started&&OL()){OL().send(ONLINE.code,{...o,from:OL().uid(),id:Math.random().toString(36).slice(2)}).catch(()=>{});return;}};
 // host decides colours and clock
 let netOpts={color:'w',mode:'casual'};
 function netStartFromHost(){
@@ -2878,13 +2878,13 @@ function netStartFromHost(){
 function startNetGame(color,mode){
   REMOTE.name=NET.peer||'Friend';
   startGame(color,'remote',mode);
-  S.net=true;S.friendly=!!ONLINE.friendly;S.chat={text:`Connected to ${esc(REMOTE.name)}. Good luck!`};
+  S.net=true;S.friendly=!!ONLINE.friendly;if(ONLINE.p2p){S.online=true;$('onlineOv').classList.remove('on');}S.chat={text:`Connected to ${esc(REMOTE.name)}. Good luck!`};
   if(!humanTurn())S.busy=true;
   S.card={q:null,title:'Online game',text:`You're playing <b>${esc(REMOTE.name)}</b> online. You have ${color==='w'?'White, so you move first':'Black'}.`};
   render();
 }
 function netRecv(msg){
-  if(msg.t==='hi'){NET.peer=msg.name||NET.peer;if(msg.g&&S.net){S.friendly=true;ONLINE.friendly=true;} // a guest on either side: not rated
+  if(msg.t==='hi'){NET.peer=msg.name||NET.peer;if(msg.g){ONLINE.friendly=true;if(S.net)S.friendly=true;} // a guest on either side: not rated
    if(typeof msg.r==='number'){NET.peerRating=msg.r;REMOTE.elo=msg.r;}REMOTE.name=NET.peer;renderNet();if(S.net)render();}
   else if(msg.t==='start'){startNetGame(msg.color,msg.mode);}
   else if(msg.t==='move'){
@@ -3184,6 +3184,8 @@ function onlineMsg(e){
   return m;
 }
 function onlineStop(sendBye){
+  if(ONLINE.p2p){if(sendBye&&ONLINE.started)netSend({t:'bye'});setTimeout(p2pClose,300);
+    Object.assign(ONLINE,{code:null,role:null,stage:'idle',started:false,p2p:false});return;}
   const O=OL();
   if(sendBye&&ONLINE.code&&O){if(ONLINE.started)O.send(ONLINE.code,{t:'bye',from:O.uid(),id:Math.random().toString(36).slice(2)}).catch(()=>{});else O.close(ONLINE.code).catch(()=>{});}
   if(ONLINE.unsub)try{ONLINE.unsub();}catch(e){}
@@ -3301,7 +3303,60 @@ function ghostRematch(){
   setTimeout(()=>{if(S.gid!==g||S.ghostLeft)return;$('endOv').classList.remove('on');ghostStart(side,mode);},900+Math.random()*2200);
 }
 const onlineGuest=()=>{const A=window.ChessCoach.authInfo?window.ChessCoach.authInfo():null;return!(A&&A.user&&!A.user.anon);};
+/* ---- friend games: the two devices connect directly (WebRTC), found through the free PeerJS service. No Firebase rules or account needed. ---- */
+const P2P={peer:null,conn:null},P2P_PRE='knightfall-hf-',P2P_CH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function p2pLib(){return window.Peer?Promise.resolve():new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';sc.onload=()=>res();sc.onerror=()=>rej(new Error('unavailable'));document.head.appendChild(sc);});}
+function p2pClose(){try{P2P.conn&&P2P.conn.close();}catch(e){}try{P2P.peer&&P2P.peer.destroy();}catch(e){}P2P.peer=P2P.conn=null;}
+function p2pWire(conn){
+  P2P.conn=conn;
+  conn.on('data',d=>{if(!(d&&typeof d==='object'&&typeof d.t==='string'&&ONLINE.p2p))return;
+    netRecv(d);
+    if(d.t==='hi'&&ONLINE.role==='host'&&!ONLINE.begun){ONLINE.begun=true; // the friend is listening: start the game
+      const color=ONLINE.myColor;netSend({t:'hi',name:myNetName(),r:store.get('rating',800),g:ONLINE.friendly?1:0});
+      netOpts.mode=ONLINE.mode;netSend({t:'start',color:color==='w'?'b':'w',mode:ONLINE.mode});
+      startNetGame(color,ONLINE.mode);sfx('start');render();}});
+  conn.on('close',()=>{if(ONLINE.p2p&&ONLINE.started&&S.net&&!S.over)netLost(true);});
+}
+function p2pOpenPeer(id){return new Promise((res,rej)=>{const pr=new Peer(id,{debug:0});let ok=false;
+  pr.on('open',()=>{ok=true;res(pr);});
+  pr.on('error',e=>{if(!ok){try{pr.destroy();}catch(x){}rej(e);}else if(e&&e.type==='peer-unavailable'&&ONLINE.stage==='joining'){ONLINE.err='There\'s no game with that code. Check it on the other device.';onlineStop(false);renderOnline();}
+    else if(ONLINE.p2p&&ONLINE.started&&S.net&&!S.over&&e&&/network|disconnect|server-error/.test(e.type||''))netLost(false);});});}
+async function p2pHost(){
+  ONLINE.err=null;ONLINE.stage='creating';renderOnline();
+  try{
+    await p2pLib();p2pClose();
+    let pr=null,code='';
+    for(let i=0;i<4&&!pr;i++){code=Array.from(crypto.getRandomValues(new Uint8Array(6)),x=>P2P_CH[x%P2P_CH.length]).join('');
+      try{pr=await p2pOpenPeer(P2P_PRE+code);}catch(e){if(!(e&&e.type==='unavailable-id'))throw e;}}
+    if(!pr)throw new Error('unavailable');
+    P2P.peer=pr;
+    const color=ONLINE.color==='r'?(Math.random()<.5?'w':'b'):ONLINE.color;
+    Object.assign(ONLINE,{code,role:'host',myColor:color,stage:'invite',p2p:true,started:false,begun:false,friendly:onlineGuest()});
+    pr.on('connection',conn=>{
+      if(ONLINE.started||!ONLINE.p2p){try{conn.close();}catch(e){}return;}
+      conn.on('open',()=>{
+        if(ONLINE.started)return;ONLINE.started=true;p2pWire(conn);
+        Object.assign(NET,{peer:'Friend',role:'host',open:true,myRematch:false,theirRematch:false,lastHostColor:color});
+      });
+    });
+    renderOnline();
+  }catch(e){p2pClose();ONLINE.p2p=false;ONLINE.err='Couldn\'t set up the game. Check your internet connection and try again.';ONLINE.stage='idle';renderOnline();}
+}
+async function p2pJoin(code){
+  ONLINE.err=null;ONLINE.stage='joining';renderOnline();
+  try{
+    await p2pLib();p2pClose();
+    const pr=await p2pOpenPeer(undefined);P2P.peer=pr;
+    Object.assign(ONLINE,{code,role:'guest',p2p:true,started:false,friendly:onlineGuest()});
+    const conn=pr.connect(P2P_PRE+code,{reliable:true});p2pWire(conn);
+    const t=setTimeout(()=>{if(ONLINE.stage==='joining'&&!ONLINE.started){ONLINE.err='Couldn\'t reach that game. Make sure the other device is still showing the code, then try again.';onlineStop(false);renderOnline();}},15000);
+    conn.on('open',()=>{clearTimeout(t);ONLINE.started=true;ONLINE.stage='playing';
+      Object.assign(NET,{peer:'Friend',role:'guest',open:true,myRematch:false,theirRematch:false});
+      netSend({t:'hi',name:myNetName(),r:store.get('rating',800),g:ONLINE.friendly?1:0});});
+  }catch(e){p2pClose();ONLINE.p2p=false;ONLINE.err='Couldn\'t connect. Check your internet connection and try again.';ONLINE.stage='idle';renderOnline();}
+}
 async function onlineHost(pub){
+  if(!pub)return p2pHost(); // friend invites connect the devices directly
   if(pub&&onlineGuest()){ONLINE.err='Quick match is rated, so it needs a Google sign-in. Invite a friend instead!';renderOnline();return;}
   ONLINE.err=null;ONLINE.stage=pub?'searching':'creating';renderOnline();
   try{
@@ -3321,6 +3376,7 @@ async function onlineHost(pub){
 async function onlineJoinCode(code){
   code=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
   if(code.length!==6){ONLINE.err='Game codes have 6 letters and numbers.';renderOnline();return;}
+  return p2pJoin(code);
   ONLINE.err=null;ONLINE.stage='joining';renderOnline();
   try{const O=await onlineReady();const guest=onlineGuest();const g=await O.join(code,myNetName(),guest);ONLINE.friendly=guest;onlineBeginGuest(code,g);}
   catch(e){ONLINE.err=onlineMsg(e);ONLINE.stage='idle';renderOnline();}
@@ -3448,7 +3504,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt">🎉 The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-04a';
+const GAME_VERSION='2026-12-04b';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.textContent=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();

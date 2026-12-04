@@ -97,8 +97,8 @@ The Apple button is built but hidden. To turn it on, set `APPLE_SIGNIN = true` n
 Players who sign in with Apple can choose to hide their email; their leaderboard name comes from the name they share with Apple.
 
 
-## Guest friend games (no account)
+## Friend games (no account, no Firebase)
 
-Knightfall's "Invite a friend" and "Have a code?" work without a Google account. Behind the scenes the guest gets a quick anonymous Firebase sign-in.
-This needs **Firebase console → Authentication → Sign-in method → Anonymous → Enable**. If it's off, the game shows "Guest play isn't switched on for this site yet."
-Guest games aren't rated, and guests never appear on the leaderboard. Quick match still needs Google.
+Knightfall's "Invite a friend" and "Have a code?" connect the two devices directly (WebRTC), using the free PeerJS service only to find each other.
+They don't use Firebase at all, so they work even if the Firestore rules are missing. Games where either player isn't signed in with Google aren't rated.
+Quick match and ratings still use Firebase and need the `games` rule above.
