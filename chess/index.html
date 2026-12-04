@@ -1956,21 +1956,52 @@ function undo(){sfx('undo');if(S.tut){if(S.tut.kind==='puz'){puzzleSetup();puzCa
   resetResign();
   beginHumanTurn();
 }
+/* ---- hints come from Stockfish (falls back to the built-in coach when Stockfish can't be used) ---- */
+function toFEN(){
+  let f='';
+  for(let r=0;r<8;r++){let e=0;for(let c=0;c<8;c++){const p=G.b[r*8+c];if(!p)e++;else{if(e){f+=e;e=0;}f+=p;}}if(e)f+=e;if(r<7)f+='/';}
+  const cr=(G.cr&1?'K':'')+(G.cr&2?'Q':'')+(G.cr&4?'k':'')+(G.cr&8?'q':'');
+  return`${f} ${G.w?'w':'b'} ${cr||'-'} ${G.ep>=0?sqName(G.ep):'-'} ${G.hm} ${Math.floor((S.hist?S.hist.length:0)/2)+1}`;
+}
+const sfHintOK=()=>!SF.failed&&!WALLS&&!(S.bot&&S.bot.gpt)&&G.kw!=null&&G.kb!=null&&G.b[G.kw]==='K'&&G.b[G.kb]==='k';
+function sfBestFor(ms){
+  return SF.chain=(SF.chain||Promise.resolve()).then(async()=>{
+    const w=await sfEngine();if(!w)return null;
+    const fen=toFEN();
+    return new Promise(res=>{
+      const t=setTimeout(()=>{SF.cb=null;res(null);},ms+4000);
+      SF.cb=line=>{if(line.startsWith('bestmove')){clearTimeout(t);SF.cb=null;const u=line.split(' ')[1];
+        res(legal(false).find(x=>uciOf(x)===u)||null);}};
+      w.postMessage('position fen '+fen);
+      w.postMessage('go movetime '+ms);
+    });
+  }).catch(()=>null);
+}
+function showHint(bm,bySF){
+  S.sel=null;S.targets=[];
+  if(!S.hint||S.hint.from!==bm.from||S.hint.to!==bm.to){
+    S.hint={from:bm.from,to:bm.to,stage:1,sf:bySF,m:bm};S.hints=(S.hints||0)+1;
+    S.card={q:null,title:bySF?'💡 Hint · Stockfish':'💡 Hint',text:`Look at your <b>${pieceName(bm.p)}</b>${bm.cap?' — it can capture something':''}. Press Hint again to see where it goes.`};
+  }else{
+    S.hint.stage=2;
+    S.card={q:null,title:S.hint.sf?'💡 Hint · Stockfish':'💡 Hint',text:`${S.hint.sf?'Stockfish':'The coach'} plays <b>${san(bm,S.legal)}</b>.`};
+  }
+  render();
+}
 $('hintBtn').onclick=()=>{
   sfx('hint');
   if(S.tut){if(humanTurn()&&!S.busy)(S.tut.kind==='puz'?puzHint:tutHint)();return;}
-  if(!S.human||S.over||S.busy||!humanTurn())return;
-  if(!S.coach)analyze();
-  const bm=S.coach&&S.coach.bm;if(!bm)return;
-  S.sel=null;S.targets=[];
-  if(!S.hint||S.hint.from!==bm.from){
-    S.hint={from:bm.from,to:bm.to,stage:1};S.hints=(S.hints||0)+1;
-    S.card={q:null,title:'💡 Hint',text:`Look at your <b>${pieceName(bm.p)}</b>${bm.cap?' — it can capture something':''}. Press Hint again to see where it goes.`};
-  }else{
-    S.hint.stage=2;
-    S.card={q:null,title:'💡 Hint',text:`The coach's move is <b>${san(bm,S.legal)}</b>.`};
-  }
-  render();
+  if(!S.human||S.over||S.busy||!humanTurn()||S.hintBusy)return;
+  if(S.hint&&S.hint.m&&S.hint.ply===S.hist.length){showHint(S.hint.m,S.hint.sf);return;}   // second press: show where it goes
+  const fallback=()=>{if(!S.coach)analyze();const bm=S.coach&&S.coach.bm;if(bm){showHint(bm,false);S.hint.ply=S.hist.length;}};
+  if(!sfHintOK()){fallback();return;}
+  const gid=S.gid,ply=S.hist.length;S.hintBusy=true;
+  S.card={q:null,title:'💡 Hint',text:'Asking Stockfish…'};render();
+  sfBestFor(900).then(m=>{
+    S.hintBusy=false;
+    if(S.gid!==gid||S.hist.length!==ply||S.over||!humanTurn())return;   // the position changed while it thought
+    if(m){showHint(m,true);S.hint.ply=ply;}else fallback();
+  });
 };
 $('undoBtn').onclick=undo;$('endUndoBtn').onclick=undo;
 /* ---- resign (two-step confirm) ---- */
