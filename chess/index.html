@@ -86,6 +86,15 @@ body.dragging,body.dragging *{cursor:grabbing!important}
 #alexEdit.tt .ae-tt{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:min(86vh,calc(92vw*16/9));aspect-ratio:9/16;border-radius:14px;overflow:hidden;box-shadow:0 0 0 3px #f2c24f,0 0 80px #000;background:#000}
 #alexEdit.tt .ae-tt iframe{width:100%;height:100%;border:0;display:block}
 #alexEdit.tt .ae-tt #alexYT{width:100%;height:100%}
+#alexYTwrap{position:fixed;inset:0;overflow:hidden;opacity:0;pointer-events:none;z-index:-1;background:#000}
+#alexYTwrap.show{opacity:1;z-index:10000}
+#alexYTwrap iframe{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max(100vw,56.25vh);height:max(100vh,177.78vw);border:0}
+#alexEdit.yt{background:#000}
+#alexCtl{position:fixed;inset:0;z-index:10001;pointer-events:none}
+#alexCtl>*{pointer-events:auto}
+#alexCtl .ae-skip{position:absolute;right:16px;bottom:22px;background:#0008;color:#fff;border:1px solid #fff6;border-radius:999px;padding:8px 16px;font:600 14px system-ui;cursor:pointer}
+#alexCtl .ae-snd{position:absolute;left:50%;bottom:70px;transform:translateX(-50%);background:#000b;color:#fff;border:1px solid #fff6;border-radius:999px;padding:12px 22px;font:700 16px system-ui;cursor:pointer}
+#alexCtl .ae-credit{position:absolute;left:16px;bottom:28px;color:#fff;opacity:.7;font:600 12px system-ui;text-decoration:none;text-shadow:0 1px 3px #000}
 #alexEdit.tt .ae-shield{position:absolute;inset:0}
 #alexEdit.tt .ae-snd{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);background:#000a;color:#fff;border:1px solid #fff6;border-radius:999px;padding:10px 18px;font:700 15px system-ui;cursor:pointer;z-index:2}
 #alexEdit.tt .ae-tag{top:14px}
@@ -1339,7 +1348,8 @@ function startGame(side,botId,modeId){
   $('setup').classList.remove('on');$('endOv').classList.remove('on');$('promoOv').classList.remove('on');$('home').classList.remove('on');
   resetResign();
   if(B.traitor)traitorStart();
-  if(B.alex&&!local)alexStart();
+  if(typeof alexCleanup==='function')alexCleanup();
+  if(B.alex&&!local){alexStart();alexPreload();}
   if(humanTurn())beginHumanTurn();else{S.busy=true;render();const g=S.gid,t=S.aiTok;setTimeout(()=>{if(S.gid===g&&S.aiTok===t&&!S.over)aiTurn();},500);}
   setTimeout(()=>{if(!S.tut)sfx('start');musicSync();},0);
 }
@@ -1805,40 +1815,55 @@ function loadYT(){
   });
   return ytApi;
 }
+// the video player is made (hidden) when the game starts and buffers the first seconds, so the speech starts instantly
+function alexCleanup(){
+  const y=window.ALEX_YTP;window.ALEX_YTP=null;
+  if(y){try{y.player&&y.player.destroy();}catch(e){}y.wrap.remove();}
+}
+function alexPreload(){
+  alexCleanup();
+  if(!navigator.onLine)return;
+  const wrap=document.createElement('div');wrap.id='alexYTwrap';wrap.innerHTML='<div id="alexYTp"></div>';document.body.appendChild(wrap);
+  const y={wrap,player:null,ready:false,primed:false,onState:null};window.ALEX_YTP=y;
+  loadYT().then(YT=>{
+    if(window.ALEX_YTP!==y)return;
+    y.player=new YT.Player('alexYTp',{videoId:ALEX_YT.id,width:'100%',height:'100%',
+      playerVars:{autoplay:0,controls:0,rel:0,playsinline:1,iv_load_policy:3,disablekb:1,fs:0,modestbranding:1,cc_load_policy:0},
+      events:{
+        onReady:e=>{y.ready=true;try{e.target.mute();e.target.playVideo();}catch(err){}},   // play muted for a moment to buffer it…
+        onStateChange:e=>{
+          if(!y.primed&&e.data===1){y.primed=true;try{e.target.pauseVideo();e.target.seekTo(0,true);}catch(err){}return;}  // …then park it at the start
+          if(y.onState)y.onState(e.data);},
+        onError:()=>{y.failed=true;if(y.onState)y.onState('error');}}});
+  }).catch(()=>{y.failed=true;});
+}
 function alexSpeech(){
   if(document.getElementById('alexEdit'))return;
-  if(!navigator.onLine){alexSpeechBuiltin();return;}
+  const y=window.ALEX_YTP;
+  if(!y||!y.ready||y.failed||!y.player){alexSpeechBuiltin();return;}   // video not loaded: built-in edit instead, no waiting
   chargeClock();const clockWas=S.clockOn;S.clockOn=false;   // the clock stops while he talks
-  const gid=S.gid;
-  const ov=document.createElement('div');ov.id='alexEdit';ov.className='tt';
-  ov.innerHTML=`<div class="ae-bg" style="background-image:url(${ALEX.big})"></div><div class="ae-vig"></div>
-    <div class="ae-tag">⚔️ ALEXANDER CALLS FOR A SPEECH ⚔️</div>
-    <div class="ae-tt"><div id="alexYT"></div><div class="ae-shield"></div><button class="ae-snd" hidden>🔊 Tap for sound</button></div>
-    <a class="ae-credit" href="${ALEX_YT.url}" target="_blank" rel="noopener">Edit: “Alexander the Great speech edit” on YouTube ↗</a>
-    <button class="ae-skip">Skip ▸</button>`;
-  document.body.appendChild(ov);
-  let done=false,player=null,started=false;
-  const snd=ov.querySelector('.ae-snd');
-  const close=(swap)=>{if(done)return;done=true;clearTimeout(t1);clearTimeout(t2);ov.classList.add('out');
-    try{player&&player.destroy();}catch(e){}
+  const gid=S.gid,p=y.player;
+  const ov=document.createElement('div');ov.id='alexEdit';ov.className='yt';document.body.appendChild(ov);
+  const ctl=document.createElement('div');ctl.id='alexCtl';
+  ctl.innerHTML=`<button class="ae-snd" hidden>🔊 Tap for sound</button><a class="ae-credit" href="${ALEX_YT.url}" target="_blank" rel="noopener">Edit: “Alexander the Great speech edit” on YouTube ↗</a><button class="ae-skip">Skip ▸</button>`;
+  document.body.appendChild(ctl);
+  const snd=ctl.querySelector('.ae-snd');
+  y.wrap.classList.add('show');
+  let done=false,started=false;
+  const close=(swap)=>{if(done)return;done=true;clearTimeout(t1);clearTimeout(t2);y.onState=null;
+    try{p.pauseVideo();p.seekTo(0,true);p.mute();}catch(e){}
+    y.wrap.classList.remove('show');ov.classList.add('out');ctl.remove();
     setTimeout(()=>ov.remove(),350);
     if(S.gid===gid){S.clockOn=clockWas;S.tickLast=performance.now();render();}
     if(swap===true)setTimeout(()=>{if(S.gid===gid&&!S.over)alexSpeechBuiltin();},380);};
-  ov.querySelector('.ae-skip').onclick=()=>close();
-  snd.onclick=()=>{try{player.unMute();player.setVolume(100);player.playVideo();}catch(e){}snd.hidden=true;};
-  const t1=setTimeout(()=>{if(!started)close(true);},9000);   // YouTube didn't load (blocked / offline): play the built-in edit
+  y.onState=st=>{if(st===1)started=true;if(st===0)close();if(st==='error')close(true);};
+  ctl.querySelector('.ae-skip').onclick=()=>close();
+  snd.onclick=()=>{try{p.unMute();p.setVolume(100);p.playVideo();}catch(e){}snd.hidden=true;};
+  try{p.seekTo(0,true);p.unMute();p.setVolume(100);p.playVideo();}catch(e){}
+  // if the browser refuses sound without a tap, keep it playing muted and offer the button
+  setTimeout(()=>{if(done)return;try{if(p.getPlayerState()!==1){p.mute();p.playVideo();snd.hidden=false;}else if(p.isMuted())snd.hidden=false;}catch(e){}},700);
+  const t1=setTimeout(()=>{if(!started)close(true);},5000);
   const t2=setTimeout(()=>close(),90000);
-  loadYT().then(YT=>{
-    if(done)return;
-    player=new YT.Player('alexYT',{videoId:ALEX_YT.id,width:'100%',height:'100%',
-      playerVars:{autoplay:1,controls:0,rel:0,playsinline:1,iv_load_policy:3,disablekb:1,fs:0,modestbranding:1,cc_load_policy:0},
-      events:{
-        onReady:e=>{try{e.target.unMute();e.target.setVolume(100);e.target.playVideo();}catch(err){}
-          // browsers may refuse to autoplay with sound: then play muted and offer a tap for sound
-          setTimeout(()=>{if(done)return;try{if(e.target.getPlayerState()!==1){e.target.mute();e.target.playVideo();snd.hidden=false;}else if(e.target.isMuted())snd.hidden=false;}catch(err){}},1200);},
-        onStateChange:e=>{if(e.data===1)started=true;if(e.data===0)close();},
-        onError:()=>close(true)}});
-  }).catch(()=>close(true));
 }
 function alexSpeechBuiltin(){
   if(document.getElementById('alexEdit'))return;
