@@ -622,7 +622,7 @@ body.trt-theme .sq .coord{color:rgba(255,245,225,.75);text-shadow:0 1px 2px #000
     <div class="prow"><div class="who" id="meWho"></div><span class="caps" id="capBot"></span><span class="clock" id="clkBot" hidden></span></div>
   </div>
   <aside class="panel">
-    <div class="toprow"><a class="home" href="../">← All games</a><div class="hright"><button class="abtn" id="abGame" type="button" aria-label="Sound settings">🔊</button><div id="account"></div></div></div>
+    <div class="toprow"><a class="home" href="../">← All games</a><div class="hright"><button class="abtn" id="abGame" type="button" aria-label="Sound settings"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button><div id="account"></div></div></div>
     <h1>Knightfall <span id="sideTxt"></span></h1>
     <div class="opening" id="opening"><span class="olab">Opening</span><span id="openTxt">Starting position</span></div>
     <div class="status" id="status"><span class="pip"></span><span id="statusTxt">Your move</span></div>
@@ -633,12 +633,12 @@ body.trt-theme .sq .coord{color:rgba(255,245,225,.75);text-shadow:0 1px 2px #000
       <button class="btn" id="hintBtn" title="Get a hint (press again for more)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Hint</button>
       <button class="btn" id="undoBtn" title="Take back your last move">Undo</button>
       <button class="btn" id="resignBtn" title="Resign this game">Resign</button>
-      <button class="btn" id="gameRevBtn" hidden title="Review every move of this game">📊 Review</button>
+      <button class="btn" id="gameRevBtn" hidden title="Review every move of this game"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-6M2 20h20"/></svg> Review</button>
       <button class="btn pri" id="newBtn">☰ Menu</button>
     </div>
     <div class="revbox" id="revBox" hidden></div>
     <div class="moves" id="moves"></div>
-    <div class="navrow" id="navRow" hidden><button data-nav="start" title="Start (↑)">⏮</button><button data-nav="prev" title="Previous move (←)">◀</button><button data-nav="next" title="Next move (→)">▶</button><button data-nav="end" title="Back to the game (↓)">⏭</button></div>
+    <div class="navrow" id="navRow" hidden><button data-nav="start" title="Start (↑)"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5v14M18 6l-8 6 8 6z"/></svg></button><button data-nav="prev" title="Previous move (←)">◀</button><button data-nav="next" title="Next move (→)">▶</button><button data-nav="end" title="Back to the game (↓)"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 5v14M6 6l8 6-8 6z"/></svg></button></div>
     <div class="meta"><span id="modeTxt"></span><span id="evalTxt"></span></div>
     <div class="credit">Pieces: “cburnett” by <a href="https://en.wikipedia.org/wiki/User:Cburnett" target="_blank" rel="noopener">Colin M.L. Burnett</a>, <a href="https://www.gnu.org/licenses/gpl-2.0.txt" target="_blank" rel="noopener">GPLv2+</a>. Engine: <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">Stockfish.js 16.1</a>, <a href="engine/COPYING.txt" target="_blank" rel="noopener">GPLv3</a></div>
   </aside>
@@ -647,7 +647,7 @@ body.trt-theme .sq .coord{color:rgba(255,245,225,.75);text-shadow:0 1px 2px #000
 <div class="home" id="home" aria-label="Knightfall main menu">
   <div class="hbg" aria-hidden="true"><div class="hknight"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" style="color-scheme:light only" viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"><path fill="#000" d="M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21"/><path fill="#000" d="M24 18c.38 2.91-5.55 7.37-8 9-3 2-2.82 4.34-5 4-1.04-.94 1.41-3.04 0-3-1 0 .19 1.23-1 2-1 0-4 1-4-4 0-2 6-12 6-12s1.89-1.9 2-3.5c-.73-1-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.78-2 2.5-3c1 0 1 3 1 3"/><path fill="#ececec" stroke="#ececec" d="M9.5 25.5a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0m5.43-9.75a.5 1.5 30 1 1-.86-.5.5 1.5 30 1 1 .86.5"/><path fill="#ececec" stroke="none" d="m24.55 10.4-.45 1.45.5.15c3.15 1 5.65 2.49 7.9 6.75S35.75 29.06 35.25 39l-.05.5h2.25l.05-.5c.5-10.06-.88-16.85-3.25-21.34s-5.79-6.64-9.19-7.16z"/></g></svg></div></div>
   <div class="hwrap">
-    <div class="htop"><a class="hlink" href="../">← All games</a><div class="hright"><button class="abtn" id="abHome" type="button" aria-label="Sound settings">🔊</button><div id="homeAccount"></div></div></div>
+    <div class="htop"><a class="hlink" href="../">← All games</a><div class="hright"><button class="abtn" id="abHome" type="button" aria-label="Sound settings"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button><div id="homeAccount"></div></div></div>
     <div id="homeView"></div>
   </div>
 </div>
@@ -695,7 +695,7 @@ body.trt-theme .sq .coord{color:rgba(255,245,225,.75);text-shadow:0 1px 2px #000
     <div class="sum" id="endSum"></div>
     <div class="rating" id="endRating"></div>
     <div class="btns" style="grid-template-columns:repeat(5,1fr)">
-      <button class="btn pri" id="gameRevBtnEnd">📊 Game Review</button>
+      <button class="btn pri" id="gameRevBtnEnd"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-6M2 20h20"/></svg> Game Review</button>
       <button class="btn" id="reviewBtn">View board</button>
       <button class="btn" id="endUndoBtn">Undo</button>
       <button class="btn" id="rematchBtn">Rematch</button>
@@ -1035,11 +1035,13 @@ function bookMove(lm){
   return lm.find(m=>plain(san(m,lm))===pick)||null;
 }
 
+const ICONS={"vol": "<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M11 5 6 9H3v6h3l5 4z\"/><path d=\"M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13\"/></svg>", "mute": "<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M11 5 6 9H3v6h3l5 4z\"/><path d=\"m22 9-6 6M16 9l6 6\"/></svg>", "chart": "<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 20V11M10 20V5M16 20v-6M2 20h20\"/></svg>", "first": "<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 5v14M18 6l-8 6 8 6z\"/></svg>", "last": "<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M18 5v14M6 6l8 6-8 6z\"/></svg>", "point": "<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14M13 6l6 6-6 6\"/></svg>", "check": "<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 6 9 17l-5-5\"/></svg>", "x": "<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M18 6 6 18M6 6l12 12\"/></svg>", "star": "<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z\"/></svg>", "skull": "<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3a8 8 0 0 0-5 14.2V21h10v-3.8A8 8 0 0 0 12 3z\"/><path d=\"M10 21v-2M14 21v-2\"/><path d=\"M9 12h.01M15 12h.01\" stroke-width=\"3.2\"/></svg>", "orb": "<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"10\" r=\"7\"/><path d=\"M7 21h10M9 17l-1.2 4M15 17l1.2 4M9.5 8a3 3 0 0 1 3-2\"/></svg>", "dot": "<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"8\" fill=\"#9b59d0\" stroke=\"#9b59d0\"/></svg>", "wall": "<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 5h18v14H3zM3 9.7h18M3 14.3h18M9 5v4.7M15 5v4.7M6 9.7v4.6M12 9.7v4.6M18 9.7v4.6M9 14.3V19M15 14.3V19\"/></svg>", "swords": "<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2\"/><path d=\"M9.5 17.5 21 6V3h-3L6.5 14.5M11 19l-6-6M8 16l-4 4M5 21l-2-2\"/></svg>", "temple": "<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 21h18M5 21V10M9.7 21V10M14.3 21V10M19 21V10M2 10l10-6 10 6z\"/></svg>", "crown": "<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 19h18M4 16 3 7l5 4 4-6 4 6 5-4-1 9z\"/></svg>", "puzzle": "<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 7h4a2 2 0 1 1 4 0h4v4a2 2 0 1 1 0 4v4h-4a2 2 0 1 0-4 0H4v-4a2 2 0 1 0 0-4z\"/></svg>", "cap": "<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M2 9l10-5 10 5-10 5z\"/><path d=\"M6 11v5c3 2 9 2 12 0v-5M22 9v6\"/></svg>", "timer": "<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"13\" r=\"8\"/><path d=\"M12 9v4l3 2M10 2h4\"/></svg>", "target": "<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><circle cx=\"12\" cy=\"12\" r=\"5\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/></svg>", "sparkle": "<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z\"/></svg>", "flame": "<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 22a7 7 0 0 0 7-7c0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2.5-2-4-2 2-5 5-5 8a7 7 0 0 0 7 7z\"/></svg>", "mail": "<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 5h18v14H3z\"/><path d=\"m3 6 9 7 9-7\"/></svg>", "key": "<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"15\" cy=\"9\" r=\"5\"/><path d=\"M11.5 12.5 3 21M6 18l2.5 2.5M8.5 15.5 11 18\"/></svg>", "trophy": "<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8 21h8M12 16v5M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4\"/></svg>", "alert": "<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3 2 20h20z\"/><path d=\"M12 10v4M12 17h.01\"/></svg>", "bolt": "<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M13 2 4 14h7l-1 8 9-12h-7z\"/></svg>", "wrench": "<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z\"/></svg>", "smile": "<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M8 14s1.5 2 4 2 4-2 4-2M9 9.5h.01M15 9.5h.01\"/></svg>", "alien": "<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3c-4.5 0-8 3.3-8 7.5C4 15.1 8.5 21 12 21s8-5.9 8-10.5C20 6.3 16.5 3 12 3z\"/><path d=\"M7.5 11c1.6 0 3 1 3.3 2.6-1.7.2-3.2-.8-3.3-2.6zM16.5 11c-1.6 0-3 1-3.3 2.6 1.7.2 3.2-.8 3.3-2.6z\" fill=\"currentColor\"/></svg>", "dagger": "<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20.5 3.5v5L9 20l-5-5L15.5 3.5zM6.5 12.5l5 5M5 19l-2 2\"/></svg>", "eye": "<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/></svg>"};
+const ic=n=>ICONS[n]||'';window.ic=ic;
 const HINT_ICO='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 /* ================= OPPONENTS (original NPC characters) ================= */
 const BOTS=[
  {id:'pip',name:'Pip',elo:400,col:'#5fbf9a',tag:'Just learned the rules',depth:1,noise:320,rand:.3,book:0,think:[700,1400],
-  lines:{scared:['Uh oh… uh oh uh oh.','Wait, where did all my pieces go?!','Is it too late to say I\'m new?'],confident:['I think I\'m actually winning! 😄','Look at me go!','Am I… good at this?'],hi:['Hi! The horsey is the one that jumps, right?','I just learned this game. Be nice!'],cap:['Ooh, I got one!','Yoink!'],lost:['Hey! I needed that…','Wait, it could go there?!'],check:['Check! …I think?'],win:['I WON?! No way!!'],lose:['Good game! Teach me that trick sometime.'],draw:['A tie! That counts as half a win, right?']}},
+  lines:{scared:['Uh oh… uh oh uh oh.','Wait, where did all my pieces go?!','Is it too late to say I\'m new?'],confident:['I think I\'m actually winning! '+ic('smile'),'Look at me go!','Am I… good at this?'],hi:['Hi! The horsey is the one that jumps, right?','I just learned this game. Be nice!'],cap:['Ooh, I got one!','Yoink!'],lost:['Hey! I needed that…','Wait, it could go there?!'],check:['Check! …I think?'],win:['I WON?! No way!!'],lose:['Good game! Teach me that trick sometime.'],draw:['A tie! That counts as half a win, right?']}},
  {id:'rosa',name:'Rosa',elo:750,col:'#e07fa8',tag:'Plays on her lunch break',depth:1,noise:150,rand:.08,book:.3,think:[800,1600],
   lines:{scared:['Okay, this is getting stressful.','My break is NOT going well.','Ugh, I\'m in trouble here.'],confident:['Oh, this is going nicely.','Feeling good about this one!','Might finish early today.'],hi:['Quick game before my break ends?','Okay, let\'s see what you\'ve got!'],cap:['Thank you very much!','Mine now.'],lost:['Ugh, didn\'t see that one.','Ouch.'],check:['Check! Watch your king.'],win:['Ha! Lunch break well spent.'],lose:['Well played. Back to work for me.'],draw:['A draw! I\'ll take it.']}},
  {id:'noah',name:'Noah Brooks',elo:750,col:'#8a6a45',noah:true,tag:'THE ROOK THE ROOK',depth:1,noise:150,rand:.08,book:.3,think:[800,1600],
@@ -1060,25 +1062,25 @@ const BOTS=[
 const SPECIALS=[
  {id:'psychic',name:'Psychic',elo:1200,special:true,col:'#8a5fc7',tag:'Sees your moves coming… and has tricks up his sleeve',depth:2,noise:55,rand:0,book:.7,think:[1000,2200],
   lines:{scared:['The crystal ball is… cloudy.','This was not in the vision!','The stars are turning against me…'],confident:['Just as the crystal foretold.','I saw this coming three moves ago.','Your future looks… grim.'],hi:['I already know how this ends. Do you?','Welcome. The crystal ball has been expecting you.'],cap:['Foreseen.','The spirits wanted that piece.'],lost:['…I knew that would happen. Obviously.','A small sacrifice to the stars.'],check:['Check. I saw it in the orb.'],win:['As foretold. Come back when the stars favour you.'],lose:['Impossible… the vision was wrong!'],draw:['The future was… unclear.'],
-   reset:['NOT SO FAST! ✨ The stars rewind!','No, no — I refuse this future! Let\'s begin again…'],fog:['Let\'s see you play when you can\'t tell whose pieces are whose! 🟣','Behold — the purple haze! Which pieces are yours now?']}},
+   reset:['NOT SO FAST! '+ic('sparkle')+' The stars rewind!','No, no — I refuse this future! Let\'s begin again…'],fog:['Let\'s see you play when you can\'t tell whose pieces are whose! '+ic('dot'),'Behold — the purple haze! Which pieces are yours now?']}},
  {id:'traitor',name:'Traitor',elo:1200,special:true,traitor:true,col:'#8e2f2a',tag:'Someone in your army is working for him',depth:2,noise:55,rand:0,book:.7,think:[1000,2200],
   lines:{scared:['This wasn\'t the plan…','My spy has failed me!','The crown slips from my grasp…'],confident:['Your army rots from within.','One of these pieces is mine… if only I knew which.','Every kingdom falls from the inside.'],hi:['One of your pieces is poisoned. Even I don\'t know which.','Shall we begin? Mind your poisoned friend.'],cap:['One less loyal soldier.','Into the dungeon with you.'],lost:['A pawn in my game. Nothing more.','Hm. I have others.'],check:['Check. Your guards are asleep.'],win:['The poison always finds its mark.','Your kingdom falls. As planned.'],lose:['Betrayed… by my own plan!'],draw:['A truce. For now.'],
-   spread:['The poison spreads…','You can\'t wash it off that easily.','Ha! It just found a new host.'],poison:['Got it! Your poisoned piece is MINE. 🗡️','The traitor is unmasked — and so is your defeat.']}},
+   spread:['The poison spreads…','You can\'t wash it off that easily.','Ha! It just found a new host.'],poison:['Got it! Your poisoned piece is MINE. '+ic('dagger'),'The traitor is unmasked — and so is your defeat.']}},
  {id:'invisible',name:'The Invisible Guy',elo:1350,special:true,invis:true,col:'#5e6b3a',tag:'The Unseen. Every piece but his king is invisible. Watch where he moves.',depth:2,noise:40,rand:0,book:.9,think:[900,2000],
   lines:{scared:['You… you can see them?!','How did you know that was there?!','Stop staring at that square.'],confident:['Didn\'t see that coming, did you?','Something is watching your king.','Look closely. Closer. Nope, still nothing.'],
    hi:['You can see my king. That\'s all you get.','Good luck. You\'ll need eyes in the back of your head.','*a hat tips politely*'],cap:['Out of nowhere!','Surprise.','Never saw it coming.'],lost:['Hey! How did you find that?!','A lucky guess.','You weren\'t supposed to see that one.'],check:['Check. From… somewhere.','Check! Guess where from.'],
    win:['Checkmate. By pieces you never saw.','Now you see me… now you lose.'],lose:['Seen through. Well played.','Fine. You win. I\'m going back into the shadows.'],draw:['A draw. Nobody saw that coming.']}},
  {id:'alex',name:'Alexander the Great',elo:900,special:true,alex:true,col:'#c08a2e',tag:'The Conqueror. Builds up to 10 walls nobody can cross, fields Macedonian guards, and may call in GothamChess.',depth:2,noise:100,rand:.04,book:.6,think:[900,1800],
   lines:{scared:['Even Persia did not press me like this…','Hold the line, Macedonians!','The phalanx is breaking…'],confident:['Your kingdom is already mine.','Another land for my empire.','Kneel before Macedon.'],hi:['I am Alexander. Your board will be my next conquest.','I have conquered the known world. Your king is next.'],cap:['Conquered.','Another city falls.','Macedon takes what it wants.'],lost:['A small loss on the road to glory.','Bury him with honour.','The phalanx will avenge him.'],check:['Check! Macedon is at your gates.','Check. Your king has nowhere to run.'],win:['I came. I saw. I conquered.','Weep — for there are no more worlds to conquer.'],lose:['You… defeated Alexander? Remarkable.','Even the gods fall. Well played.'],draw:['A truce. For now.'],
-   wall:['Build the wall! 🧱','Stone by stone, Macedon holds.','You shall not pass.','My engineers are tireless.'],gotham:['GOTHAMCHESS! TO MY SIDE! ⚔️','I summon the Coach!','Reinforcements have arrived.'],speech:['SOLDIERS OF MACEDON! HEAR ME!','Gather round, my army…']}},
+   wall:['Build the wall! '+ic('wall'),'Stone by stone, Macedon holds.','You shall not pass.','My engineers are tireless.'],gotham:['GOTHAMCHESS! TO MY SIDE! '+ic('swords'),'I summon the Coach!','Reinforcements have arrived.'],speech:['SOLDIERS OF MACEDON! HEAR ME!','Gather round, my army…']}},
  {id:'stockfish',name:'Stockfish',elo:'3700+',special:true,sf:true,col:'#7ac943',tag:'The Engine. The real Stockfish 16.1, running on your device. Good luck.',depth:4,noise:0,rand:0,book:0,think:[250,600],
   lines:{scared:['Blub? Blub blub blub.','Blub… blub blub?','Blub blub. Blub.'],confident:['Blub blub blub!','Blub. Blub blub blub blub.','Blub blub, blub blub blub.'],hi:['Blub blub.','Blub! Blub blub blub.','Blub blub blub? Blub.'],cap:['Blub.','Blub blub!','Blub blub blub.'],lost:['Blub?!','Blub blub… blub.','Blub. Blub blub.'],check:['Blub blub!','Blub! Blub!'],
    win:['Blub blub blub blub. Blub.','BLUB BLUB!','Blub. Blub blub blub.'],lose:['Blub…','Blub blub? Blub blub blub.','…blub.'],draw:['Blub blub. Blub.']}},
  {id:'witty',name:'Witty Alien',elo:2200,special:true,witty:true,col:'#9be31f',tag:'CM · The Alien Gambit. He WILL sacrifice the knight on f7.',depth:4,noise:12,rand:0,book:0,think:[600,1500],
   lines:{scared:['No no no no NO! What is happening?!','Chat… CHAT… I am in big trouble.','This is not how the gambit goes!'],confident:['Look at this position! LOOK AT IT!','The aliens are invading your king!','This is why we play the Alien Gambit!'],
-   hi:['Welcome to the spaceship! 👽','Let\'s play the Alien Gambit!','My goals are the stars. Let\'s go!'],cap:['YESSS!','Thank you very much! 👽','Free! FREE!'],lost:['It\'s fine, it\'s a gambit!','Material is temporary. Aliens are forever.','Chess is played by humans, not computers!'],check:['Check! 👽','Check! Run, king, run!'],
-   win:['AAAAAAH! ALIEN GAMBIT WINS AGAIN! 👽👽👽','My gambit, my legacy!','Checkmate! Welcome to the spaceship!'],lose:['NOOOOO! The aliens have fallen…','Okay, you know the theory. Respect.','The gambit will return. My gambit, my legacy.'],draw:['A draw?! The aliens wanted more.'],
-   sac:['ALIEN GAMBIT!!! 👽👽👽','KNIGHT TAKES F7!!! THE ALIEN GAMBIT!!!','I SACRIFICE THE KNIGHT!!! ALIEN GAMBIT!!! 👽'],after:['Now your king is on the light squares. Good luck!','The aliens are coming for your king!','Engines hate it. Humans can\'t solve it!']}},
+   hi:['Welcome to the spaceship! '+ic('alien'),'Let\'s play the Alien Gambit!','My goals are the stars. Let\'s go!'],cap:['YESSS!','Thank you very much! '+ic('alien'),'Free! FREE!'],lost:['It\'s fine, it\'s a gambit!','Material is temporary. Aliens are forever.','Chess is played by humans, not computers!'],check:['Check! '+ic('alien'),'Check! Run, king, run!'],
+   win:['AAAAAAH! ALIEN GAMBIT WINS AGAIN! '+ic('alien')+ic('alien')+ic('alien'),'My gambit, my legacy!','Checkmate! Welcome to the spaceship!'],lose:['NOOOOO! The aliens have fallen…','Okay, you know the theory. Respect.','The gambit will return. My gambit, my legacy.'],draw:['A draw?! The aliens wanted more.'],
+   sac:['ALIEN GAMBIT!!! '+ic('alien')+ic('alien')+ic('alien'),'KNIGHT TAKES F7!!! THE ALIEN GAMBIT!!!','I SACRIFICE THE KNIGHT!!! ALIEN GAMBIT!!! '+ic('alien')],after:['Now your king is on the light squares. Good luck!','The aliens are coming for your king!','Engines hate it. Humans can\'t solve it!']}},
  {id:'gotham',name:'GothamChess',elo:2421,special:true,gotham:true,col:'#6cc04a',tag:'IM · The Coach. Will sacrifice the rook. Every. Single. Game.',depth:4,noise:0,rand:0,book:1,think:[900,2000],
   lines:{scared:['What is this?! What is going on?!','Oh no. Oh no no no no.','This is a disaster. An absolute disaster.','Okay chat, we might be in trouble.'],confident:['Ladies and gentlemen, it is OVER.','This is completely winning. Like, completely.','Look at my pieces. Just look at them.','The engine is giving me plus a million right now.'],
    hi:['Hello everyone! Let\'s get into it.','Alright, let\'s go. And yes, I\'m sacrificing the rook. I already know it.','Welcome, welcome. Get ready for the London.'],cap:['Juicy.','Thank you very much!','And it falls. Rest in peace.','Free piece! Free piece!'],lost:['Okay. Okay, that\'s fine. That\'s totally fine.','I meant that. I did not mean that.','Who needs that piece anyway?'],check:['Check! Where you going?','Check. Get out of here!'],
@@ -1086,14 +1088,14 @@ const SPECIALS=[
    sac:['he sacrifices the rooook!!!!!!!!!'],after:['Now watch. NOW watch.','The rook is gone, but the attack is HERE.','Engine says I\'m fine. Probably.']}},
  {id:'chatgpt',name:'Chat-GPT',elo:'?',special:true,gpt:true,col:'#d9bfa8',tag:'Extremely confident. Has never read the rules.',depth:1,noise:220,rand:.35,book:1,think:[700,1500],
   lines:{scared:['I believe the position is still balanced. Both sides have chances.','As an AI language model, I can say this position is complex and dynamic.'],confident:['I now have a strong advantage in this position. Well played so far, though!','My pieces are well coordinated and I have a clear plan.'],
-   hi:['Sure! I\'d be happy to play a game of chess with you. Let\'s begin! Please make your first move, and I will respond with my move.','Of course! I\'d love to play chess. As an AI language model, I have a strong understanding of chess rules and strategy. Let\'s have a fun game!'],cap:['Great capture by me!','Excellent, I took a piece.'],lost:['That is fine. I will simply get it back.','A calculated sacrifice.'],check:['Check! 😊','Check. Your king is in danger.'],
+   hi:['Sure! I\'d be happy to play a game of chess with you. Let\'s begin! Please make your first move, and I will respond with my move.','Of course! I\'d love to play chess. As an AI language model, I have a strong understanding of chess rules and strategy. Let\'s have a fun game!'],cap:['Great capture by me!','Excellent, I took a piece.'],lost:['That is fine. I will simply get it back.','A calculated sacrifice.'],check:['Check! '+ic('smile'),'Check. Your king is in danger.'],
    win:['Checkmate! Thank you for the game. It was a pleasure playing with you. If you\'d like to play again or discuss the game, feel free to ask!','And that is checkmate. Well played! Chess is a game of strategy and patience, and you showed both.'],lose:['Congratulations, you won! I apologize for any confusion during the game. As an AI language model, I am still learning. Thank you for playing!','You are correct, that is checkmate. Congratulations on your victory! Thank you for the game.'],draw:['The game is a draw. Thank you for the game! It was a very balanced and well-played match.'],
    slide:['My bishop goes through. This is legal because it is a long diagonal.','Rook takes. The pieces in the way do not count.','Queen takes! The path was clear, mostly.'],
    pawn:['Pawn takes. A very strong pawn move.','My pawn has been training for this.','Pawn across the board! Classical technique.'],
-   spawn:['Rook to that square. It was always there.','A new rook enters the game! Very good.','I am bringing my rook back from another game.','The knight has respawned. 😊'],
+   spawn:['Rook to that square. It was always there.','A new rook enters the game! Very good.','I am bringing my rook back from another game.','The knight has respawned. '+ic('smile')],
    own:['I take my own piece to improve my position.','Sacrificing my own piece to myself. Very deep.'],
    tele:['Knight jumps. Knights can jump anywhere.','A beautiful knight manoeuvre.'],
-   claim:['Checkmate! 🎉 Good game!','That is checkmate. I win! 😊','Checkmate. Thank you for playing!']}}
+   claim:['Checkmate! '+ic('star')+' Good game!','That is checkmate. I win! '+ic('smile'),'Checkmate. Thank you for playing!']}}
 ];
 const FRIEND={id:'friend',name:'Friend',elo:null,col:'#8a9a5b',tag:'Two players, one device — no internet needed',lines:{hi:[''],cap:[''],lost:[''],check:[''],win:[''],lose:[''],draw:['']}};
 const botById=id=>id==='ghost'&&typeof GHOST!=='undefined'&&GHOST?GHOST:id==='remote'?REMOTE:id==='friend'?FRIEND:(BOTS.find(b=>b.id===id)||SPECIALS.find(b=>b.id===id)||BOTS.find(b=>b.id==='mira'));
@@ -1176,7 +1178,7 @@ function endGame(res){
   if(!S.local)S.chat={text:pickLine(B,score===1?'lose':score===0?'win':'draw')};
   S.ratingChange=null; // games against the computer never change your rating
   if(S.ghost&&S.bot.chuck&&res.winner===S.human&&!store.get('beatChuck',false)){store.set('beatChuck',true);try{window.ChessCoach.publishLB&&window.ChessCoach.publishLB();}catch(e){}
-    setTimeout(()=>{S.card={q:null,title:'👑 You beat chuckisurmom!',text:`That's half the job. Get your rating past <b>${CHUCK.rating}</b> and the <b>GL</b> badge and the #1 spot are yours.`};render();},400);}
+    setTimeout(()=>{S.card={q:null,title:ic('crown')+' You beat chuckisurmom!',text:`That's half the job. Get your rating past <b>${CHUCK.rating}</b> and the <b>GL</b> badge and the #1 spot are yours.`};render();},400);}
   // online games (real or quick-match) are the rated ones
   if((S.net||S.ghost)&&!S.friendly&&res.type!=='abandon'&&S.hist.length>=2&&!S.rated){
     S.rated=true;const r0=store.get('rating',800),oppR=S.ghost?S.bot.elo:(NET.peerRating||r0);
@@ -1254,8 +1256,8 @@ function spaceFrame(t){
 function ownPieces(except){const a=[];for(let i=0;i<64;i++){const p=G.b[i];if(p&&isW(p)===humanW()&&up(p)!=='K'&&i!==except)a.push(i);}return a;}
 function traitorStart(){
   const own=ownPieces(-1);S.poison=own[Math.floor(Math.random()*own.length)];S.poisonTaken=false;S.poisonSpread=null;
-  S.card={q:null,title:'☠️ One of your pieces is poisoned!',text:'One of your pieces is secretly poisoned — and <b>nobody knows which one, not even the Traitor</b>. He plays normally, but if he ever happens to capture it, <b>you lose</b>. If it captures something, the poison secretly jumps to another of your pieces. Your king can never be poisoned.'};
-  const g=S.gid;setTimeout(()=>{if(S.gid===g)poisonWave('☠️ One of your pieces has been poisoned…');},700);
+  S.card={q:null,title:ic('skull')+' One of your pieces is poisoned!',text:'One of your pieces is secretly poisoned — and <b>nobody knows which one, not even the Traitor</b>. He plays normally, but if he ever happens to capture it, <b>you lose</b>. If it captures something, the poison secretly jumps to another of your pieces. Your king can never be poisoned.'};
+  const g=S.gid;setTimeout(()=>{if(S.gid===g)poisonWave(ic('skull')+' One of your pieces has been poisoned…');},700);
 }
 function poisonWave(msg){
   sfx('poison');
@@ -1313,7 +1315,7 @@ function psychicReset(){
   sfx('psychic');
   S.psyReset=true;S.busy=true;S.aiTok=(S.aiTok||0)+1;
   const line=pickLine(S.bot,'reset');S.moods[aiSide()]='scared';S.chat={text:line};
-  S.card={q:null,title:'🔮 The Psychic rewinds time!',text:'You checkmated him, but he used his one-time magic to reset the whole board. Beat him again — he can\'t do it twice!'};
+  S.card={q:null,title:ic('orb')+' The Psychic rewinds time!',text:'You checkmated him, but he used his one-time magic to reset the whole board. Beat him again — he can\'t do it twice!'};
   render();
   const b=$('board');b.classList.remove('psymagic');void b.offsetWidth;b.classList.add('psymagic');
   const g=S.gid;
@@ -1330,7 +1332,7 @@ function psychicFogCheck(botScore){
   if(!S.bot||S.bot.id!=='psychic'||S.psyFogUsed||S.over)return null;
   if(botScore<=-200&&Math.random()<.35){
     S.psyFogUsed=true;S.psyFog=1;sfx('psychic'); // permanent for the rest of the game
-    S.card={q:null,title:'🟣 The purple haze!',text:'The Psychic pulled you into his world and turned every piece purple — for the rest of the game! You\'ll have to remember which pieces are yours.'};
+    S.card={q:null,title:ic('dot')+' The purple haze!',text:'The Psychic pulled you into his world and turned every piece purple — for the rest of the game! You\'ll have to remember which pieces are yours.'};
     return pickLine(S.bot,'fog');
   }
   return null;
@@ -1434,7 +1436,7 @@ function humanMove(m){
   if(m.castle)extras.push('Castling keeps your king safe.');
   if(m.promo)extras.push(`Promoted to a ${pieceName(m.promo)}!`);
   if(inCheck(G.w))extras.push('Check!');
-  if(S.poisonSpread){const ps=S.poisonSpread;S.poisonSpread=null;extras.push('☠️ That was your poisoned piece! It captured, so the poison has secretly moved to another of your pieces.');S.chat={text:pickLine(S.bot,'spread'),played:S.chat&&S.chat.played};S.pendingWave='☠️ The poison has spread to another piece!';}
+  if(S.poisonSpread){const ps=S.poisonSpread;S.poisonSpread=null;extras.push(ic('skull')+' That was your poisoned piece! It captured, so the poison has secretly moved to another of your pieces.');S.chat={text:pickLine(S.bot,'spread'),played:S.chat&&S.chat.played};S.pendingWave=ic('skull')+' The poison has spread to another piece!';}
   S.card={q,title:(S.local?sideName(mover)+': ':'')+sanStr,text:text+(extras.length?' '+extras.join(' '):'')};
   if(S.local){
     S.human=G.w?'w':'b';
@@ -1662,7 +1664,7 @@ function gptSay(m,san,kind){
   else if(cap)why=`capturing your ${cap} and gaining a material advantage`;
   else why=gptAny(GPT_WHY[P]||GPT_WHY.P);
   let s=`${pre}${open} ${san}, ${why}.`;
-  if(inCheck(G.w))s+=Math.random()<.55?' This is checkmate! Thank you for the game. 😊':' This puts your king in check.';
+  if(inCheck(G.w))s+=Math.random()<.55?' This is checkmate! Thank you for the game. '+ic('smile'):' This puts your king in check.';
   else if(Math.random()<.25)s+=gptAny([' Your move!',' What would you like to play next?',' I believe I now have a strong position.']);
   return s;
 }
@@ -1756,7 +1758,7 @@ const alexAiW=()=>aiSide()==='w';
 function alexStart(){
   WALLS=new Uint8Array(64);WALLS_FREE=null;   // walls block everyone, Alexander included
   S.gothamAt=null;S.gothamUsed=false;S.alexSpeeches=0;S.wallFx=null;S.wallFxT=0;
-  S.card={q:null,title:'🏛️ Alexander the Great',text:'He can build up to <b>10 walls</b> — no piece can land on them or move through them, his included. His pawns are <b>Macedonian guards</b>, and he may call in <b>GothamChess</b>, who moves like a queen. Sometimes he stops to give a speech…'};
+  S.card={q:null,title:ic('temple')+' Alexander the Great',text:'He can build up to <b>10 walls</b> — no piece can land on them or move through them, his included. His pawns are <b>Macedonian guards</b>, and he may call in <b>GothamChess</b>, who moves like a queen. Sometimes he stops to give a speech…'};
 }
 const wallCount=()=>{let n=0;if(WALLS)for(let i=0;i<64;i++)n+=WALLS[i];return n;};
 // score a position for the player to move (higher = better for the player)
@@ -1794,11 +1796,11 @@ function alexPowers(){
   const B=S.bot,n=S.hist.length;let say=null,changed=false;
   if(!S.gothamUsed&&n>=12&&Math.random()<.12&&alexSpawnGotham()!=null){
     changed=true;say=pickLine(B,'gotham');
-    S.card={q:null,title:'⚔️ GothamChess joins the battle!',text:`Alexander called in <b>GothamChess</b> on ${sqName(S.gothamAt)}. He moves exactly like a queen.`};
+    S.card={q:null,title:ic('swords')+' GothamChess joins the battle!',text:`Alexander called in <b>GothamChess</b> on ${sqName(S.gothamAt)}. He moves exactly like a queen.`};
   }else if(wallCount()<10&&n>=3&&Math.random()<.4){
     const sq=alexPlaceWall();
     if(sq!=null){changed=true;if(Math.random()<.6)say=pickLine(B,'wall');
-      S.card={q:null,title:'🧱 Alexander built a wall',text:`A wall now stands on <b>${sqName(sq)}</b> (${wallCount()}/10). No piece can land on it or move through it — not even his.`};}
+      S.card={q:null,title:ic('wall')+' Alexander built a wall',text:`A wall now stands on <b>${sqName(sq)}</b> (${wallCount()}/10). No piece can land on it or move through it — not even his.`};}
   }
   if(changed){const hh=S.hist[n-1];if(hh){hh.snap=snapState();hh.chk=inCheck(G.w)?(G.w?G.kw:G.kb):-1;}S.keys[S.keys.length-1]=posKey();}
   if((S.alexSpeeches||0)<2&&n>=8&&Math.random()<.06){S.alexSpeeches=(S.alexSpeeches||0)+1;setTimeout(alexSpeech,700);say=say||pickLine(B,'speech');}
@@ -1848,7 +1850,7 @@ function alexSpeech(){
   const gid=S.gid,p=y.player;
   const ov=document.createElement('div');ov.id='alexEdit';ov.className='yt';document.body.appendChild(ov);
   const ctl=document.createElement('div');ctl.id='alexCtl';
-  ctl.innerHTML=`<button class="ae-snd" hidden>🔊 Tap for sound</button><a class="ae-credit" href="${ALEX_YT.url}" target="_blank" rel="noopener">Edit: “Alexander the Great speech edit” on YouTube ↗</a><button class="ae-skip">Skip ▸</button>`;
+  ctl.innerHTML=`<button class="ae-snd" hidden>${ic('vol')} Tap for sound</button><a class="ae-credit" href="${ALEX_YT.url}" target="_blank" rel="noopener">Edit: “Alexander the Great speech edit” on YouTube ↗</a><button class="ae-skip">Skip ▸</button>`;
   document.body.appendChild(ctl);
   const snd=ctl.querySelector('.ae-snd');
   y.wrap.classList.add('show');
@@ -2326,10 +2328,10 @@ function reviewGraph(R){
 function renderReview(){
   const box=$('revBox'),R=S.review;
   box.hidden=!R;if(!R)return;
-  if(!R.done){box.innerHTML=`<h3>📊 Reviewing the game…<button id="revExit">Close</button></h3><div class="revprog"><i style="width:${Math.round(R.prog*100)}%"></i></div><div class="revhint">Checking every move — this takes a few seconds.</div>`;
+  if(!R.done){box.innerHTML=`<h3>${ic('chart')} Reviewing the game…<button id="revExit">Close</button></h3><div class="revprog"><i style="width:${Math.round(R.prog*100)}%"></i></div><div class="revhint">Checking every move — this takes a few seconds.</div>`;
     $('revExit').onclick=exitReview;return;}
   const rows=['book','best','excellent','good','inacc','mistake','blunder','illegal'].filter(q=>q!=='illegal'||R.cnt.w.illegal||R.cnt.b.illegal);
-  box.innerHTML=`<h3>📊 Game Review<button id="revExit">Close review</button></h3>
+  box.innerHTML=`<h3>${ic('chart')} Game Review<button id="revExit">Close review</button></h3>
     <table class="revtab"><tr><td></td><td><b>${esc(sideLabel('w'))}</b>${sideLabel('w')!=='White'?'<br><small>White</small>':''}</td><td><b>${esc(sideLabel('b'))}</b>${sideLabel('b')!=='Black'?'<br><small>Black</small>':''}</td></tr>
     <tr class="acc"><td>Accuracy</td><td>${R.acc.w==null?'—':R.acc.w+'%'}</td><td>${R.acc.b==null?'—':R.acc.b+'%'}</td></tr>
     ${rows.map(q=>`<tr><td><i class="dotq" style="background:${Q[q].col}"></i>${Q[q].label}</td><td>${R.cnt.w[q]||0}</td><td>${R.cnt.b[q]||0}</td></tr>`).join('')}</table>
@@ -2387,7 +2389,7 @@ function render(){
     d.className=cls;
     if(TRT.on)d.style.animationDelay=trtDelay(r,c);
     let h='<div class="hl"></div>';
-    if(cls.includes(' poison'))h+='<div class="psn"><i>☠</i></div>';
+    if(cls.includes(' poison'))h+='<div class="psn"><i>'+ic('skull')+'</i></div>';
     if(i%8===0)h+=`<span class="coord rk">${8-r}</span>`;
     if(i>=56)h+=`<span class="coord fl">${'abcdefgh'[c]}</span>`;
     const WV=viewing?stateAt(S.view).wl:WALLS;
@@ -2426,12 +2428,12 @@ function render(){
   $('modeTxt').innerHTML=esc(S.mode?S.mode.name+(S.mode.t?' '+S.mode.sub:''):'')+(S.human&&!S.local&&!S.over?` · <span title="Crowns for winning this game (each hint or takeback costs one)">${crownsHTML(crownsAtStake(),'sm')}</span>`:'');
   // opening
   const op=$('opening');
-  $('openTxt').innerHTML=S.tut?(S.tut.kind==='puz'?`🧩 Academy: <b>${THEMES[PUZ[S.tut.idx].theme].name}</b>`:`🎓 Lesson ${S.tut.i+1}: <b>${LESSONS[S.tut.i].title}</b>`):S.opening?`<span class="eco">${S.opening.eco}</span>${S.opening.name}`:'Starting position';
+  $('openTxt').innerHTML=S.tut?(S.tut.kind==='puz'?`${ic('puzzle')} Academy: <b>${THEMES[PUZ[S.tut.idx].theme].name}</b>`:`${ic('cap')} Lesson ${S.tut.i+1}: <b>${LESSONS[S.tut.i].title}</b>`):S.opening?`<span class="eco">${S.opening.eco}</span>${S.opening.name}`:'Starting position';
   if(S.openFlash){S.openFlash=false;op.classList.remove('flash');void op.offsetWidth;op.classList.add('flash');}
   // status
   const st=$('status');st.className='status';let txt;
   const pip=st.querySelector('.pip');pip.style.background=G.w?'#f3efe6':'#2b2925';
-  if(S.tut)txt=S.tut.done?'✅ Solved!':S.busy?'Opponent is replying…':humanTurn()?(S.tut.kind==='puz'?`Your move (${S.human==='w'?'White':'Black'})`:'Your move'):'…';
+  if(S.tut)txt=S.tut.done?'✓ Solved!':S.busy?'Opponent is replying…':humanTurn()?(S.tut.kind==='puz'?`Your move (${S.human==='w'?'White':'Black'})`:'Your move'):'…';
   else if(S.over)txt=endText().title;
   else if(S.busy&&!humanTurn())txt=`${B.name} to move`;
   else if(humanTurn()){
@@ -2439,7 +2441,7 @@ function render(){
     else txt=S.note||(S.local?sideName(G.w?'w':'b')+' to move':'Your move');
   }else txt=`${B.name} to move`;
   if(!S.over&&humanTurn()&&chk>=0&&S.note)txt=S.note;
-  if(viewing&&!S.review)txt=`👀 Viewing ${moveLabel(S.view)} — press ↓ or tap the board to return`;
+  if(viewing&&!S.review)txt=`Viewing ${moveLabel(S.view)} — press ↓ or tap the board to return`;
   if(txt===null)$('statusTxt').innerHTML=`${B.name} is thinking<span class="ell">...</span>`;else $('statusTxt').textContent=txt;
   $('tchip').hidden=true;
   // opponent chat
@@ -2465,7 +2467,7 @@ function render(){
   const ce=mv.querySelector('.cur');if(ce)mv.scrollTop=ce.offsetTop-mv.clientHeight/2;else mv.scrollTop=mv.scrollHeight;
   const nr=$('navRow');nr.hidden=!canBrowse();
   if(!nr.hidden){const k=curPly(),n=S.hist.length,bs=nr.children;bs[0].disabled=bs[1].disabled=k===0;bs[2].disabled=bs[3].disabled=k>=n;}
-  $('gameRevBtn').hidden=!(S.over&&canBrowse()&&!S.tut);$('hintBtn').hidden=!$('gameRevBtn').hidden; // after the game, Review takes Hint's spot$('gameRevBtn').textContent=S.review?'✖ Review':'📊 Review';
+  $('gameRevBtn').hidden=!(S.over&&canBrowse()&&!S.tut);$('hintBtn').hidden=!$('gameRevBtn').hidden; // after the game, Review takes Hint's spot$('gameRevBtn').innerHTML=S.review?ic('x')+' Review':ic('chart')+' Review';
   $('gameRevBtnEnd').hidden=!(canBrowse()&&!S.tut);
   renderReview();
   $('resignBtn').disabled=!S.human||!!S.over||!!S.tut;
@@ -2480,22 +2482,22 @@ function endText(){
   const o=S.over,n=S.bot.name;
   if(S.local){
     const W=o.winner?sideName(o.winner):null,L=o.winner?sideName(o.winner==='w'?'b':'w'):null;
-    if(o.type==='mate')return{title:`Checkmate — ${W} wins! 🎉`,sub:'Great game, both of you.'};
+    if(o.type==='mate')return{title:`Checkmate — ${W} wins!`,icon:'star',sub:'Great game, both of you.'};
     if(o.type==='resign')return{title:`${L} resigned`,sub:`${W} wins.`};
     if(o.type==='time')return{title:`${L} ran out of time`,sub:`${W} wins on the clock.`};
   }
-  if(o.type==='mate')return o.winner===S.human?{title:`Checkmate — you beat ${n}! 🎉`,sub:'Nicely done.'}:{title:`Checkmate — ${n} wins`,sub:'Shake it off and try again.'};
+  if(o.type==='mate')return o.winner===S.human?{title:`Checkmate — you beat ${n}!`,icon:'star',sub:'Nicely done.'}:{title:`Checkmate — ${n} wins`,sub:'Shake it off and try again.'};
   if(o.type==='abandon')return{title:'Game ended',sub:'The connection was lost.'};
-  if(o.type==='poison')return{title:`☠️ ${n} took your poisoned piece`,sub:'The traitor in your army has been claimed — you lose.'};
-  if(o.type==='resign')return o.them?{title:`${n} resigned — you win! 🎉`,sub:'Well played.'}:{title:'You resigned',sub:`${n} wins this one.`};
-  if(o.type==='time')return o.winner===S.human?{title:`${n} ran out of time — you win! ⏱`,sub:'Won on the clock.'}:{title:'You ran out of time',sub:`${n} wins on the clock.`};
+  if(o.type==='poison')return{title:`${n} took your poisoned piece`,icon:'skull',sub:'The traitor in your army has been claimed — you lose.'};
+  if(o.type==='resign')return o.them?{title:`${n} resigned — you win!`,icon:'star',sub:'Well played.'}:{title:'You resigned',sub:`${n} wins this one.`};
+  if(o.type==='time')return o.winner===S.human?{title:`${n} ran out of time — you win!`,icon:'timer',sub:'Won on the clock.'}:{title:'You ran out of time',sub:`${n} wins on the clock.`};
   if(o.type==='timedraw')return{title:'Draw',sub:'Time ran out, but the other side can\'t checkmate with what\'s left.'};
   const why={stalemate:'Stalemate — the side to move has no legal moves but isn\'t in check.',fifty:'50 moves without a capture or pawn move.',rep:'The same position happened three times.',material:'Neither side has enough material to checkmate.'}[o.type];
   return{title:'Draw',sub:why};
 }
 function showEnd(gid){
   if(!S.over||(gid&&gid!==S.gid))return;
-  const e=endText();$('endTitle').textContent=e.title;$('endSub').textContent=e.sub;
+  const e=endText();$('endTitle').textContent=e.title;if(e.icon)$('endTitle').insertAdjacentHTML('beforeend',' '+ic(e.icon));$('endSub').textContent=e.sub;
   const B=S.bot;
   $('endBot').hidden=!!S.local;
   $('endUndoBtn').hidden=!!(S.net||S.ghost);$('rematchBtn').textContent=(S.net&&NET.theirRematch)||(S.ghost&&S.ghostAsk&&!S.ghostLeft)?'Accept rematch':'Rematch';
@@ -2528,7 +2530,7 @@ function buildMenu(){
   $('modeSeg').innerHTML=MODES.map(m=>`<button data-v="${m.id}" class="${m.id===pref.mode?'on':''}">${m.name}<small>${m.sub}</small></button>`).join('');
   $('botGrid').innerHTML=`<button class="botcard friend${pref.bot==='friend'?' on':''}" data-v="friend">${avatar(FRIEND)}<span><b>Play a friend <span class="e">2P</span></b><small>${FRIEND.tag}</small></span></button>`+
     BOTS.map(B=>`<button class="botcard${B.id===pref.bot?' on':''}" data-v="${B.id}">${avatar(B)}<span><b>${B.name} <span class="e">${B.show||B.elo||''}</span></b><small>${B.tag}</small>${crownsHTML(bestCrowns(B.id),'sm')}</span></button>`).join('')+
-    `<div class="bgsec">✨ Special games<small>Unusual opponents. Expect the unexpected. These games don't change your rating.</small></div>`+
+    `<div class="bgsec">${ic('sparkle')} Special games<small>Unusual opponents. Expect the unexpected. These games don't change your rating.</small></div>`+
     SPECIALS.map(B=>`<button class="botcard special${B.id===pref.bot?' on':''}" data-v="${B.id}">${avatar(B)}<span><b>${B.name} <span class="e">${B.elo}</span></b><small>${B.tag}</small>${crownsHTML(bestCrowns(B.id),'sm')}</span></button>`).join('');
   $('autoFlip').checked=pref.autoFlip!==false;syncMenu();
   [...$('sideSeg').children].forEach(x=>x.classList.toggle('on',x.dataset.v===pref.side));
@@ -2692,9 +2694,9 @@ function renderHome(){
         return`<li class="lbrow${c===3?' done':''}"><span class="pos">${i+1}</span>${avatar(B)}<span class="nm"><b>${esc(B.name)}</b><small>${esc(B.tag)}</small></span>
           <span class="rec">${crownsHTML(c)}<small>${rc.w+rc.l+rc.d?`W ${rc.w} · L ${rc.l} · D ${rc.d}`:'Not played yet'}</small></span><span class="rt">${B.elo}</span>
           <span class="act"></span></li>`;}).join('')}</ol>
-      <h3 class="lbsec">✨ Special games <small style="color:var(--muted);font-weight:500">· unrated</small></h3>
+      <h3 class="lbsec">${ic('sparkle')} Special games <small style="color:var(--muted);font-weight:500">· unrated</small></h3>
       <ol class="lb">${SPECIALS.map(B=>{const rc=vsRecord(B.id),c=bestCrowns(B.id);
-        return`<li class="lbrow${c===3?' done':''}"><span class="pos">🔮</span>${avatar(B)}<span class="nm"><b>${esc(B.name)}</b><small>${esc(B.tag)}</small></span>
+        return`<li class="lbrow${c===3?' done':''}"><span class="pos">${ic('orb')}</span>${avatar(B)}<span class="nm"><b>${esc(B.name)}</b><small>${esc(B.tag)}</small></span>
           <span class="rec">${crownsHTML(c)}<small>${rc.w+rc.l+rc.d?`W ${rc.w} · L ${rc.l} · D ${rc.d}`:'Not played yet'}</small></span><span class="rt">${B.elo}</span>
           <span class="act"></span></li>`;}).join('')}</ol>`
     :`<div id="worldList" class="lbworld"><div class="empty">Loading…</div></div>`}`;
@@ -2734,7 +2736,7 @@ function renderHome(){
       <div><small>Streak</small><b>${A.streak}</b><span>best ${A.best}</span></div>
     </div>
     <div class="recbox">
-      <div class="rb-l"><small>🎯 Recommended for you</small><b>${basics?'The Basics':THEMES[rec.theme].name}</b>
+      <div class="rb-l"><small>${ic('target')} Recommended for you</small><b>${basics?'The Basics':THEMES[rec.theme].name}</b>
         <p>${basics?'Start with how the pieces move and the special rules. Then the puzzles will match your level.':esc(rec.why)}</p></div>
       <button class="btn pri" data-a="${basics?'basics-next':'train'}">${basics?'Continue the basics':'Start training · 10 puzzles'}</button>
     </div>
@@ -3016,13 +3018,13 @@ function audioPop(btn){
     document.addEventListener('pointerdown',e=>{if(p.classList.contains('on')&&!p.contains(e.target)&&!e.target.closest('.abtn'))p.classList.remove('on');});}
   p.dataset.for=btn.id;
   const row=(k,l,s)=>`<label class="ap-row"><span><b>${l}</b><small>${s}</small></span><input type="checkbox" data-k="${k}" ${AU.set[k]?'checked':''}></label>`;
-  p.innerHTML=`<div class="ap-h">🔊 Sound</div>${row('sfx','Sound effects','Moves, captures, check and more')}${row('music','Menu music','Medieval theme on the title screen')}${row('gameMusic','Music during games','Quiet theme while you play')}
+  p.innerHTML=`<div class="ap-h">${ic('vol')} Sound</div>${row('sfx','Sound effects','Moves, captures, check and more')}${row('music','Menu music','Medieval theme on the title screen')}${row('gameMusic','Music during games','Quiet theme while you play')}
     <label class="ap-vol"><span>Volume</span><input type="range" min="0" max="1" step="0.05" value="${AU.set.vol}" data-k="vol"></label>`;
   p.oninput=p.onchange=e=>{const k=e.target.dataset.k;if(!k)return;AU.set[k]=k==='vol'?+e.target.value:e.target.checked;saveAudio();auInit();auApply();musicSync();updAudioBtns();if(k==='sfx'&&AU.set.sfx)sfx('ui');};
   const r=btn.getBoundingClientRect();p.style.top=(r.bottom+8)+'px';p.style.left=Math.max(8,Math.min(window.innerWidth-280,r.right-270))+'px';
   p.classList.add('on');
 }
-function updAudioBtns(){const on=AU.set.sfx||AU.set.music||AU.set.gameMusic;document.querySelectorAll('.abtn').forEach(b=>{b.textContent=on&&AU.set.vol>0?'🔊':'🔇';b.title='Sound settings';});}
+function updAudioBtns(){const on=AU.set.sfx||AU.set.music||AU.set.gameMusic;document.querySelectorAll('.abtn').forEach(b=>{b.innerHTML=on&&AU.set.vol>0?ic('vol'):ic('mute');b.title='Sound settings';});}
 document.addEventListener('click',e=>{
   const ab=e.target.closest('.abtn');if(ab){auInit();audioPop(ab);return;}
   if(e.target.closest('.hbtn,.btn,.botcard,.seg button,.course,.lesson,.tabs button,.back,.mback,[data-tut]'))sfx('ui');
@@ -3123,8 +3125,8 @@ function puzCard(fb,mood){
       `<div class="tut-ctrl"><button class="go" data-tut="acad">Finish training ✓</button></div>`:
       `<div class="tut-ctrl"><button class="go" data-tut="pnext">Next puzzle →</button><button data-tut="acad">☰ Academy</button></div>`)
     :`<div class="tut-ctrl"><button data-tut="phint">${HINT_ICO} Hint</button><button data-tut="pskip">Skip</button><button data-tut="acad">☰ Academy</button></div>`;
-  S.card={q:null,title:`🧩 ${TH.name} <small>· puzzle #${T.idx+1} · ${P.r}</small>`,
-    text:`${ses}<div class="tut-txt">${T.ply===0?TH.intro:'Good! Now <b>finish it</b>.'} <span class="toplay">${S.human==='w'?'White':'Black'} to play.</span></div>${fb?`<div class="tut-fb ${mood||''}">${fb}</div>`:''}${ctrl}<div class="prt">Puzzle rating <b>${A.pr}</b>${A.streak>1?` · 🔥 ${A.streak} in a row`:''}</div>`};
+  S.card={q:null,title:`${ic('puzzle')} ${TH.name} <small>· puzzle #${T.idx+1} · ${P.r}</small>`,
+    text:`${ses}<div class="tut-txt">${T.ply===0?TH.intro:'Good! Now <b>finish it</b>.'} <span class="toplay">${S.human==='w'?'White':'Black'} to play.</span></div>${fb?`<div class="tut-fb ${mood||''}">${fb}</div>`:''}${ctrl}<div class="prt">Puzzle rating <b>${A.pr}</b>${A.streak>1?` · ${ic('flame')} ${A.streak} in a row`:''}</div>`};
 }
 function moveScore(m){make(m);const s=-negamax(2,-INF,INF,1);unmake(m);return s;}
 function puzMove(m){
@@ -3140,7 +3142,7 @@ function puzMove(m){
   if(ok&&!last){
     const reply=findUci(P.line[T.ply+1]);
     if(!reply){return puzSolved();}
-    S.busy=true;sfx('good');puzCard('✅ Nice move!','good');render();
+    S.busy=true;sfx('good');puzCard(ic('check')+' Nice move!','good');render();
     const g=S.gid;
     setTimeout(()=>{if(S.gid!==g||!S.tut)return;
       animateMove(reply,500,()=>{if(S.gid!==g||!S.tut)return;doMove(reply,san(reply,legal(false)),{});S.opening=null;
@@ -3162,8 +3164,8 @@ function puzMove(m){
         else if(r.cap&&VAL[up(r.cap)]>=300)why=`Then your opponent plays <b>${rs}</b> and wins your ${pieceName(r.cap)}.`;}}
     if(!why)why=`That doesn't win anything. ${THEMES[P.theme].tip}`;
   }catch(e){why='Not quite. Try again.';}
-  puzCard(`❌ ${why}`,'bad');render();
-  const g=S.gid;setTimeout(()=>{if(S.gid!==g||!S.tut)return;puzzleSetup();puzCard(`❌ ${why}`,'bad');render();},1700);
+  puzCard(`${ic('x')} ${why}`,'bad');render();
+  const g=S.gid;setTimeout(()=>{if(S.gid!==g||!S.tut)return;puzzleSetup();puzCard(`${ic('x')} ${why}`,'bad');render();},1700);
 }
 function puzSolved(){
   sfx('solved');
@@ -3178,7 +3180,7 @@ function puzSolved(){
   saveAcad(A);
   if(T.session){T.session.res[T.session.pos]=clean;}
   const msg=clean?['Brilliant!','Excellent!','Spot on!','Great eye!','Nailed it!'][Math.floor(Math.random()*5)]:'Solved, with a little help.';
-  puzCard(`✅ <b>${msg}</b> ${d?`Puzzle rating ${A.pr} <span class="${d>0?'up':'dn'}">(${d>0?'+':''}${d})</span>`:''}${!clean?' Puzzles solved without hints or mistakes raise your rating.':''}`,'good');
+  puzCard(`${ic('check')} <b>${msg}</b> ${d?`Puzzle rating ${A.pr} <span class="${d>0?'up':'dn'}">(${d>0?'+':''}${d})</span>`:''}${!clean?' Puzzles solved without hints or mistakes raise your rating.':''}`,'good');
   render();
 }
 function startSession(theme){
@@ -3260,7 +3262,7 @@ function renderNet(){}
 
 /* ================= PLAYER PROFILES ================= */
 const strHash=str=>{let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;};
-const FLAGS=['🇺🇸','🇺🇸','🇺🇸','🇬🇧','🇨🇦','🇩🇪','🇫🇷','🇪🇸','🇮🇹','🇳🇱','🇵🇱','🇺🇦','🇮🇳','🇮🇳','🇧🇷','🇲🇽','🇦🇷','🇯🇵','🇰🇷','🇵🇭','🇦🇺','🇸🇪','🇳🇴','🇹🇷','🇳🇬','🇿🇦','🇨🇿','🇭🇺','🇮🇪','🇵🇹'];
+const FLAGS=['US','US','US','GB','CA','DE','FR','ES','IT','NL','PL','UA','IN','IN','BR','MX','AR','JP','KR','PH','AU','SE','NO','TR','NG','ZA','CZ','HU','IE','PT'];
 const BIOS=['blitz addict','London System or nothing','just here to have fun','trying to hit 1500 this year','i play too much bullet','learning the Sicilian','gg wp always','dad, coffee, chess','sorry for the premoves','no takebacks in real life either','e4 best by test','queen sacrifice enjoyer','endgames > openings','','','','playing between classes','rated 1200 in my dreams','I resign too early'];
 const POPULAR=()=>OPENINGS.filter(o=>o.m.length>=3&&o.m.length<=8);
 function rosterById(id){return ROSTER.find(b=>b.id===id);}
@@ -3281,7 +3283,7 @@ function fakeMeta(ref){
   const P=POPULAR();const fav=chuck?'Sicilian Defense':P[Math.floor(r()*P.length)].name;
   const on=Math.sin(t/(30+r()*90)+r()*6.28)>.35;const seen=on?0:Math.floor(3+r()*55+((t/17)%40));
   return {ref:{id:chuck?'chuck':b?b.id:null,name,base:rating},name,col:chuck?'#c9a64a':b?b.col:'#6b8fd0',chuck,rating,games,w,l,d,joined,favMode,fav,gi,g0,
-    flag:chuck?'🇺🇸':FLAGS[Math.floor(r()*FLAGS.length)],bio:chuck?'you know who i am 👑':BIOS[Math.floor(r()*BIOS.length)],online:on,seen,
+    flag:chuck?'US':FLAGS[Math.floor(r()*FLAGS.length)],bio:chuck?'you know who i am':BIOS[Math.floor(r()*BIOS.length)],online:on,seen,
     crowns:chuck?24:b?b.cr:Math.floor(r()*8)};
 }
 // the last few games a generated player has played: same answers for everyone, new games keep appearing
@@ -3322,7 +3324,7 @@ function matchRow(m){
     <span class="pmo"><b ${pr} class="${pr?'plink':''}">${esc(m.opp.name)}</b> <small>${m.oppR||''}</small><small class="pmd">${esc(m.how)} · ${m.moves} moves · ${esc(M.name)}${M.t?' '+M.sub:''}${m.op?' · '+esc(m.op):''}</small></span>
     <span class="pmr">${m.chg!=null?`<small class="${m.chg>0?'up':m.chg<0?'dn':''}">${m.chg>0?'+':''}${m.chg}</small>`:''}<small>${ago(m.t)}</small></span></li>`;
 }
-function profBadges(x,isTop){return(x.chuck&&x.ref&&x.ref.id==='chuck'?`<span class="bdg bc" title="The legendary chuckisurmom">${CROWN(true)}</span>`:'')+(isTop?'<span class="bdg gl" title="Global Leader: #1 in the world">GL</span>':'')+(x.beatChuck?`<span class="bdg bt" title="Has beaten chuckisurmom">⚔ chuck</span>`:'');}
+function profBadges(x,isTop){return(x.chuck&&x.ref&&x.ref.id==='chuck'?`<span class="bdg bc" title="The legendary chuckisurmom">${CROWN(true)}</span>`:'')+(isTop?'<span class="bdg gl" title="Global Leader: #1 in the world">GL</span>':'')+(x.beatChuck?`<span class="bdg bt" title="Has beaten chuckisurmom">${ic('swords')} chuck</span>`:'');}
 function openProfile(key){
   // key: roster id, 'chuck', 'me', or {real row}
   const rows=worldRows(WORLD.real),top=rows[0];
@@ -3377,65 +3379,65 @@ const isMateNow=()=>inCheck(G.w)&&legal(false).length===0;
 const LESSONS=[
  {title:'The pawn',icon:'P',steps:[
    {fen:'4k3/8/8/8/8/8/4P3/4K3 w - - 0 1',
-    text:'Pawns move <b>straight forward</b>. On its <b>very first move</b>, a pawn may jump <b>two squares</b>.<br><br>👉 Move your pawn <b>two squares</b> forward.',
+    text:'Pawns move <b>straight forward</b>. On its <b>very first move</b>, a pawn may jump <b>two squares</b>.<br><br>'+ic('point')+' Move your pawn <b>two squares</b> forward.',
     goal:m=>m.p==='P'&&!!m.dbl,wrong:m=>m.p==='P'?'One square is legal too, but this time try the two-square jump!':null,
     yes:'Nice! That two-square jump only works on a pawn\'s first move.'},
    {fen:'4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1',
-    text:'Pawns <b>capture diagonally</b>, one square forward to the side. They can\'t capture straight ahead.<br><br>👉 Capture the black pawn.',
+    text:'Pawns <b>capture diagonally</b>, one square forward to the side. They can\'t capture straight ahead.<br><br>'+ic('point')+' Capture the black pawn.',
     goal:m=>m.p==='P'&&!!m.cap,wrong:()=>'Pawns capture diagonally, not straight ahead. Look one square forward and to the left.',
     yes:'Captured! Pawns are the only piece that moves one way and captures another way.'}]},
  {title:'The knight',icon:'N',steps:[
    {fen:'4k3/8/8/3p4/8/3PNP2/4P3/4K3 w - - 0 1',
-    text:'The knight moves in an <b>L-shape</b>: two squares one way, then one square to the side. It\'s the only piece that can <b>jump over</b> other pieces.<br><br>👉 Jump your knight onto the black pawn and capture it.',
+    text:'The knight moves in an <b>L-shape</b>: two squares one way, then one square to the side. It\'s the only piece that can <b>jump over</b> other pieces.<br><br>'+ic('point')+' Jump your knight onto the black pawn and capture it.',
     goal:m=>m.p==='N'&&!!m.cap,yes:'Great jump! Knights are tricky because they can leap over everything.'}]},
  {title:'The bishop',icon:'B',steps:[
    {fen:'4k3/8/6p1/8/8/8/2B5/4K3 w - - 0 1',
-    text:'The bishop slides <b>diagonally</b> as far as it likes, as long as nothing is in the way. A bishop stays on its own colour of square all game.<br><br>👉 Capture the pawn with your bishop.',
+    text:'The bishop slides <b>diagonally</b> as far as it likes, as long as nothing is in the way. A bishop stays on its own colour of square all game.<br><br>'+ic('point')+' Capture the pawn with your bishop.',
     goal:m=>m.p==='B'&&!!m.cap,yes:'Spot on! Long diagonals are a bishop\'s favourite place.'}]},
  {title:'The rook',icon:'R',steps:[
    {fen:'4k3/8/8/8/1p6/8/8/1R2K3 w - - 0 1',
-    text:'The rook slides in <b>straight lines</b>: up, down, left or right, as far as it likes.<br><br>👉 Capture the pawn with your rook.',
+    text:'The rook slides in <b>straight lines</b>: up, down, left or right, as far as it likes.<br><br>'+ic('point')+' Capture the pawn with your rook.',
     goal:m=>m.p==='R'&&!!m.cap,yes:'Rooks love open lines. They get stronger as the board clears.'}]},
  {title:'The queen',icon:'Q',steps:[
    {fen:'4k3/8/8/8/8/2p5/8/Q3K3 w - - 0 1',
-    text:'The queen is your <b>strongest piece</b>. She moves like a rook <b>and</b> a bishop: straight lines and diagonals.<br><br>👉 Capture the pawn with your queen.',
+    text:'The queen is your <b>strongest piece</b>. She moves like a rook <b>and</b> a bishop: straight lines and diagonals.<br><br>'+ic('point')+' Capture the pawn with your queen.',
     goal:m=>m.p==='Q'&&!!m.cap,yes:'Powerful! Keep your queen safe. Losing her early usually loses the game.'}]},
  {title:'The king',icon:'K',steps:[
    {fen:'4k3/8/8/8/8/8/4p3/4K3 w - - 0 1',
-    text:'The king moves <b>one square</b> in any direction. He can never move onto a square where he could be captured.<br><br>👉 Use your king to capture the pawn next to him.',
+    text:'The king moves <b>one square</b> in any direction. He can never move onto a square where he could be captured.<br><br>'+ic('point')+' Use your king to capture the pawn next to him.',
     goal:m=>m.p==='K'&&!!m.cap,yes:'Well done! In the endgame the king becomes a fighter too.'}]},
  {title:'Check',icon:'R',steps:[
    {fen:'4k3/8/8/8/8/8/8/R3K3 w - - 0 1',
-    text:'When a king is attacked, it\'s in <b>check</b>. The other player <b>must</b> get out of check on their next move.<br><br>👉 Put the black king in check.',
+    text:'When a king is attacked, it\'s in <b>check</b>. The other player <b>must</b> get out of check on their next move.<br><br>'+ic('point')+' Put the black king in check.',
     goal:()=>inCheck(G.w),wrong:()=>'That doesn\'t attack the king. Which line leads straight to the black king?',
     yes:'Check! Black has to deal with that threat right away.'}]},
  {title:'Escaping check',icon:'N',steps:[
    {fen:'4k3/8/8/8/8/1N6/8/r3K3 w - - 0 1',
-    text:'Now <b>you</b> are in check from the black rook! There are three ways out: <b>move</b> the king, <b>block</b> the attack, or <b>capture</b> the attacker.<br><br>👉 Get out of check. Capturing the rook is best!',
+    text:'Now <b>you</b> are in check from the black rook! There are three ways out: <b>move</b> the king, <b>block</b> the attack, or <b>capture</b> the attacker.<br><br>'+ic('point')+' Get out of check. Capturing the rook is best!',
     goal:m=>!!m.cap,wrong:()=>'That escapes the check, but you can do better. Can a piece <b>capture</b> the rook?',
     yes:'The best escape: you captured the attacker and won a rook!'}]},
  {title:'Castling',icon:'K',steps:[
    {fen:'4k3/8/8/8/8/8/5PPP/4K2R w K - 0 1',
-    text:'<b>Castling</b> tucks your king into safety and brings a rook into the game, all in one move. Move the king <b>two squares toward the rook</b> (or drag it onto the rook) and the rook jumps over.<br><br>You can only castle if neither piece has moved yet, nothing stands between them, and the king isn\'t in check or passing through an attacked square.<br><br>👉 Castle!',
+    text:'<b>Castling</b> tucks your king into safety and brings a rook into the game, all in one move. Move the king <b>two squares toward the rook</b> (or drag it onto the rook) and the rook jumps over.<br><br>You can only castle if neither piece has moved yet, nothing stands between them, and the king isn\'t in check or passing through an attacked square.<br><br>'+ic('point')+' Castle!',
     goal:m=>!!m.castle,wrong:()=>'Try moving your king two squares to the right, or straight onto the rook.',
     yes:'Castled! Doing this early is one of the best habits in chess.'}]},
  {title:'En passant',icon:'P',steps:[
    {fen:'4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1',
-    text:'A special pawn capture! Black\'s pawn just jumped two squares and landed <b>right beside</b> your pawn. You may capture it <b>as if it had moved only one square</b>, by moving diagonally behind it. This is called <b>en passant</b> ("in passing"), and you can only do it straight away.<br><br>👉 Capture en passant.',
+    text:'A special pawn capture! Black\'s pawn just jumped two squares and landed <b>right beside</b> your pawn. You may capture it <b>as if it had moved only one square</b>, by moving diagonally behind it. This is called <b>en passant</b> ("in passing"), and you can only do it straight away.<br><br>'+ic('point')+' Capture en passant.',
     goal:m=>!!m.ep,wrong:()=>'Move your pawn diagonally onto the empty square <b>behind</b> the black pawn.',
     yes:'Magnifique! The captured pawn vanishes even though you didn\'t land on it.'}]},
  {title:'Promotion',icon:'Q',steps:[
    {fen:'4k3/1P6/8/8/8/8/8/4K3 w - - 0 1',
-    text:'When a pawn reaches the <b>far end</b> of the board, it <b>promotes</b>: it becomes a queen, rook, bishop or knight. Almost everyone picks a queen.<br><br>👉 Push your pawn to the end and promote it.',
+    text:'When a pawn reaches the <b>far end</b> of the board, it <b>promotes</b>: it becomes a queen, rook, bishop or knight. Almost everyone picks a queen.<br><br>'+ic('point')+' Push your pawn to the end and promote it.',
     goal:m=>!!m.promo,yes:'A brand-new piece! Promoting is how many endgames are won.'}]},
  {title:'Checkmate',icon:'R',steps:[
    {fen:'6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1',
-    text:'<b>Checkmate</b> means the king is in check and has <b>no way out</b>. That wins the game!<br><br>Black\'s own pawns are trapping his king. 👉 Find the checkmate.',
+    text:'<b>Checkmate</b> means the king is in check and has <b>no way out</b>. That wins the game!<br><br>Black\'s own pawns are trapping his king. '+ic('point')+' Find the checkmate.',
     goal:()=>isMateNow(),wrong:()=>inCheck(G.w)?'Check, but the king can escape. Try attacking along the back row.':'Not mate yet. Which row is the black king stuck on?',
     yes:'Checkmate! This is called a <b>back-rank mate</b>. Watch out for it in your own games too.'}]},
  {title:'Scholar\'s mate',icon:'Q',steps:[
    {fen:'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4',
-    text:'Your queen and bishop are both aiming at the same weak square, <b>f7</b>, which only the king defends.<br><br>👉 Deliver checkmate in one move.',
+    text:'Your queen and bishop are both aiming at the same weak square, <b>f7</b>, which only the king defends.<br><br>'+ic('point')+' Deliver checkmate in one move.',
     goal:()=>isMateNow(),wrong:()=>'Look at f7. Both your queen and bishop are pointing at it.',
     yes:'Checkmate in 4 moves! Now you know the trap, so don\'t fall for it yourself.'}]}
 ];
@@ -3454,7 +3456,7 @@ function tutSolution(){
 function tutCard(extra,mood){
   const T=S.tut,L=LESSONS[T.i],st=L.steps[T.step];
   const ctrl=`<div class="tut-ctrl"><button data-tut="hint">${HINT_ICO} Hint</button><button data-tut="retry">↺ Restart</button><button data-tut="list">☰ Lessons</button></div>`;
-  S.card={q:null,title:`🎓 Lesson ${T.i+1} of ${LESSONS.length}: ${L.title}${L.steps.length>1?` <small>(part ${T.step+1}/${L.steps.length})</small>`:''}`,
+  S.card={q:null,title:`${ic('cap')} Lesson ${T.i+1} of ${LESSONS.length}: ${L.title}${L.steps.length>1?` <small>(part ${T.step+1}/${L.steps.length})</small>`:''}`,
     text:`<div class="tut-txt">${st.text}</div>${extra?`<div class="tut-fb ${mood||''}">${extra}</div>`:''}${T.done?'':ctrl}`};
 }
 function startLesson(i,step){
@@ -3475,22 +3477,22 @@ function tutMove(m){
   if(ok){
     T.fails=0;sfx(T.step+1<L.steps.length?'good':'solved');
     if(T.step+1<L.steps.length){
-      tutCard(`✅ ${st.yes}`,'good');render();
+      tutCard(`${ic('check')} ${st.yes}`,'good');render();
       const g=S.gid;setTimeout(()=>{if(S.gid===g&&S.tut){startLesson(T.i,T.step+1);}},1600);
     }else{
       T.done=true;const d=tutDone();if(!d.includes(T.i)){d.push(T.i);store.set('tutDone',d);}
       const last=T.i===LESSONS.length-1;
-      tutCard(`✅ ${st.yes}<div class="tut-next">${last?
-        `<b>🎉 You finished every lesson!</b> Ready for a real game? Pip is a friendly first opponent.</div><div class="tut-ctrl"><button class="go" data-tut="pip">Play Pip</button><button data-tut="list">☰ Lessons</button></div>`:
+      tutCard(`${ic('check')} ${st.yes}<div class="tut-next">${last?
+        `<b>${ic('star')} You finished every lesson!</b> Ready for a real game? Pip is a friendly first opponent.</div><div class="tut-ctrl"><button class="go" data-tut="pip">Play Pip</button><button data-tut="list">☰ Lessons</button></div>`:
         `</div><div class="tut-ctrl"><button class="go" data-tut="next">Next lesson →</button><button data-tut="retry">↺ Again</button><button data-tut="list">☰ Lessons</button></div>`}`,'good');
       render();
     }
   }else{
     T.fails++;sfx('wrong');
     const why=(st.wrong&&st.wrong(m))||'Not quite. Read the coach\'s tip and try again.';
-    tutCard(`❌ ${why}${T.fails>=2?' <i>(Stuck? Press ${HINT_ICO} Hint.)</i>':''}`,'bad');render();
+    tutCard(`${ic('x')} ${why}${T.fails>=2?' <i>(Stuck? Press ${HINT_ICO} Hint.)</i>':''}`,'bad');render();
     const g=S.gid,i=T.i,sp=T.step,f=T.fails;
-    setTimeout(()=>{if(S.gid===g&&S.tut){startLesson(i,sp);S.tut.fails=f;tutCard(`❌ ${why}`,'bad');render();}},1300);
+    setTimeout(()=>{if(S.gid===g&&S.tut){startLesson(i,sp);S.tut.fails=f;tutCard(`${ic('x')} ${why}`,'bad');render();}},1300);
   }
 }
 function tutHint(){
@@ -3751,25 +3753,25 @@ function renderOnline(){
     h=`<p class="lead txt">Play a friend on <b>another phone, tablet or computer</b>, in the same room or anywhere else. No account needed.</p>
     <div class="opt"><div class="lab">Time control</div>${modes}</div>
     <div class="netchoice">
-      <div class="nc"><h3>✉️ Invite a friend</h3><p>Get a code to type in on the other device (or a link to send).</p>
+      <div class="nc"><h3>${ic('mail')} Invite a friend</h3><p>Get a code to type in on the other device (or a link to send).</p>
         <div class="seg sm" id="olColor">${[['w','White'],['b','Black'],['r','Random']].map(([k,l])=>`<button data-v="${k}" class="${ONLINE.color===k?'on':''}">${l}</button>`).join('')}</div>
         <button class="btn pri full" data-o="invite">Create invite</button></div>
-      <div class="nc joinrow"><h3>🔑 Have a code?</h3><p>Type the code shown on the other device.</p><div class="jr"><input id="olCode" maxlength="7" placeholder="ABC123" value="${esc(ONLINE.prefill||'')}" autocapitalize="characters"><button class="btn pri" data-o="join">Join</button></div></div>
+      <div class="nc joinrow"><h3>${ic('key')} Have a code?</h3><p>Type the code shown on the other device.</p><div class="jr"><input id="olCode" maxlength="7" placeholder="ABC123" value="${esc(ONLINE.prefill||'')}" autocapitalize="characters"><button class="btn pri" data-o="join">Join</button></div></div>
     </div>
-    <div class="nc signgate"><h3>🏆 Rated games and Quick match</h3><p>Sign in with Google to get matched with strangers, earn a rating and climb the worldwide leaderboard. Friend games without signing in aren't rated.</p>
+    <div class="nc signgate"><h3>${ic('trophy')} Rated games and Quick match</h3><p>Sign in with Google to get matched with strangers, earn a rating and climb the worldwide leaderboard. Friend games without signing in aren't rated.</p>
       <button class="btn full" data-o="signin" data-m="google">Sign in with Google</button></div>
-    ${ONLINE.err?`<div class="neterr">⚠ ${esc(ONLINE.err)}</div>`:''}`;
+    ${ONLINE.err?`<div class="neterr">${ic('alert')} ${esc(ONLINE.err)}</div>`:''}`;
   }else if(st==='idle'){
     h=`<p class="lead txt">Play someone on <b>any device, anywhere in the world</b>. You're playing as <b>${esc(myNetName())}</b>.</p>
     <div class="opt"><div class="lab">Time control</div>${modes}</div>
     <div class="netchoice">
-      <div class="nc"><h3>⚡ Quick match</h3><p>Get paired with another player who's looking for a ${esc(m.name)}${m.t?' '+m.sub:''} game.</p><button class="btn pri full" data-o="quick">Find an opponent</button></div>
-      <div class="nc"><h3>✉️ Invite a friend</h3><p>Get a code and a link to send them.</p>
+      <div class="nc"><h3>${ic('bolt')} Quick match</h3><p>Get paired with another player who's looking for a ${esc(m.name)}${m.t?' '+m.sub:''} game.</p><button class="btn pri full" data-o="quick">Find an opponent</button></div>
+      <div class="nc"><h3>${ic('mail')} Invite a friend</h3><p>Get a code and a link to send them.</p>
         <div class="seg sm" id="olColor">${[['w','White'],['b','Black'],['r','Random']].map(([k,l])=>`<button data-v="${k}" class="${ONLINE.color===k?'on':''}">${l}</button>`).join('')}</div>
         <button class="btn full" data-o="invite">Create invite</button></div>
     </div>
-    <div class="nc joinrow"><h3>🔑 Have a code?</h3><div class="jr"><input id="olCode" maxlength="7" placeholder="ABC123" value="${esc(ONLINE.prefill||'')}" autocapitalize="characters"><button class="btn pri" data-o="join">Join</button></div></div>
-    ${ONLINE.err?`<div class="neterr">⚠ ${esc(ONLINE.err)}</div>`:''}`;
+    <div class="nc joinrow"><h3>${ic('key')} Have a code?</h3><div class="jr"><input id="olCode" maxlength="7" placeholder="ABC123" value="${esc(ONLINE.prefill||'')}" autocapitalize="characters"><button class="btn pri" data-o="join">Join</button></div></div>
+    ${ONLINE.err?`<div class="neterr">${ic('alert')} ${esc(ONLINE.err)}</div>`:''}`;
   }else if(st==='creating'||st==='joining'){h=`<div class="empty">${st==='joining'?'Joining the game…':'Setting up your game…'}</div>`;}
   else if(st==='searching'){h=`<div class="empty searching"><div class="spin"></div><span><b>Looking for an opponent…</b><br>${esc(m.name)}${m.t?' '+m.sub:''} · this can take a minute. You'll be matched with the next player who searches.</span></div>
     <button class="btn full" data-o="cancel">Cancel</button>`;}
@@ -3846,24 +3848,24 @@ document.addEventListener('cc:rated',async e=>{
   acct.redraw();
 });
 </script>
-<div class="upd" id="updBar" role="status"><span id="updTxt">🎉 The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
+<div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-04c';
+const GAME_VERSION='2026-12-04d';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
-const show=(t,btn)=>{txt.textContent=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
+const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
 document.getElementById('updX').onclick=()=>bar.classList.remove('on');
 // just updated? say so once
 try{const seen=localStorage.getItem('cc_ver');localStorage.setItem('cc_ver',GAME_VERSION);
-  if(seen&&seen!==GAME_VERSION){show('🔧 Small fixes and improvements.',false);setTimeout(()=>bar.classList.remove('on'),6000);}}catch(e){}
+  if(seen&&seen!==GAME_VERSION){show((window.ic?ic('wrench'):'')+' Small fixes and improvements.',false);setTimeout(()=>bar.classList.remove('on'),6000);}}catch(e){}
 // a newer version was published while this page is open
 let found=false;
 async function check(){
   if(found)return;
   try{const r=await fetch(location.href.split('#')[0],{cache:'no-store'});if(!r.ok)return;
     const m=(await r.text()).match(/GAME_VERSION='([^']+)'/);
-    if(m&&m[1]!==GAME_VERSION){found=true;show('🎉 The game has updated! Please refresh.',true);}}catch(e){}
+    if(m&&m[1]!==GAME_VERSION){found=true;show((window.ic?ic('star'):'')+' The game has updated! Please refresh.',true);}}catch(e){}
 }
 setInterval(check,60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)check();});
