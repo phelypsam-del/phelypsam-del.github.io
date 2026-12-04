@@ -1013,8 +1013,8 @@ const SPECIALS=[
    hi:['You can see my king. That\'s all you get.','Good luck. You\'ll need eyes in the back of your head.','*a hat tips politely*'],cap:['Out of nowhere!','Surprise.','Never saw it coming.'],lost:['Hey! How did you find that?!','A lucky guess.','You weren\'t supposed to see that one.'],check:['Check. From… somewhere.','Check! Guess where from.'],
    win:['Checkmate. By pieces you never saw.','Now you see me… now you lose.'],lose:['Seen through. Well played.','Fine. You win. I\'m going back into the shadows.'],draw:['A draw. Nobody saw that coming.']}},
  {id:'stockfish',name:'Stockfish',elo:'3700+',special:true,sf:true,col:'#7ac943',tag:'The Engine. The real Stockfish 16.1, running on your device. Good luck.',depth:4,noise:0,rand:0,book:0,think:[250,600],
-  lines:{scared:['Evaluation: unclear.','Recalculating.'],confident:['Evaluation: winning.','Mate is a matter of time.','+9.7'],hi:['uciok','readyok','Stockfish 16.1 by the Stockfish developers. Ready.'],cap:['Material gained.','.'],lost:['Calculated.','Compensation: sufficient.'],check:['Check.'],
-   win:['Checkmate. 1-0.','Game over. Evaluation was correct.'],lose:['…','Error: this should not be possible.'],draw:['Draw. Evaluation: 0.00.']}},
+  lines:{scared:['Blub? Blub blub blub.','Blub… blub blub?','Blub blub. Blub.'],confident:['Blub blub blub!','Blub. Blub blub blub blub.','Blub blub, blub blub blub.'],hi:['Blub blub.','Blub! Blub blub blub.','Blub blub blub? Blub.'],cap:['Blub.','Blub blub!','Blub blub blub.'],lost:['Blub?!','Blub blub… blub.','Blub. Blub blub.'],check:['Blub blub!','Blub! Blub!'],
+   win:['Blub blub blub blub. Blub.','BLUB BLUB!','Blub. Blub blub blub.'],lose:['Blub…','Blub blub? Blub blub blub.','…blub.'],draw:['Blub blub. Blub.']}},
  {id:'witty',name:'Witty Alien',elo:2200,special:true,witty:true,col:'#9be31f',tag:'CM · The Alien Gambit. He WILL sacrifice the knight on f7.',depth:4,noise:12,rand:0,book:0,think:[600,1500],
   lines:{scared:['No no no no NO! What is happening?!','Chat… CHAT… I am in big trouble.','This is not how the gambit goes!'],confident:['Look at this position! LOOK AT IT!','The aliens are invading your king!','This is why we play the Alien Gambit!'],
    hi:['Welcome to the spaceship! 👽','Let\'s play the Alien Gambit!','My goals are the stars. Let\'s go!'],cap:['YESSS!','Thank you very much! 👽','Free! FREE!'],lost:['It\'s fine, it\'s a gambit!','Material is temporary. Aliens are forever.','Chess is played by humans, not computers!'],check:['Check! 👽','Check! Run, king, run!'],
@@ -3504,7 +3504,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt">🎉 The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-04b';
+const GAME_VERSION='2026-12-04c';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.textContent=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
