@@ -1548,6 +1548,7 @@ async function sfRun(ms){
       if(line.startsWith('bestmove')){SF.cb=null;const u=line.split(' ')[1];
         const mv=legal(false).find(x=>uciOf(x)===u);res(mv?{move:mv,score}:null);}
     };
+    w.postMessage('setoption name MultiPV value 1');
     w.postMessage('ucinewgame');
     w.postMessage('position startpos'+(moves?' moves '+moves:''));
     w.postMessage('go movetime '+ms);
@@ -1964,23 +1965,111 @@ function toFEN(){
   return`${f} ${G.w?'w':'b'} ${cr||'-'} ${G.ep>=0?sqName(G.ep):'-'} ${G.hm} ${Math.floor((S.hist?S.hist.length:0)/2)+1}`;
 }
 const sfHintOK=()=>!SF.failed&&!WALLS&&!(S.bot&&S.bot.gpt)&&G.kw!=null&&G.kb!=null&&G.b[G.kw]==='K'&&G.b[G.kb]==='k';
+// ask Stockfish for its top few moves (MultiPV) with their scores for the side to move
 function sfBestFor(ms){
   return SF.chain=(SF.chain||Promise.resolve()).then(async()=>{
     const w=await sfEngine();if(!w)return null;
-    const fen=toFEN();
+    const fen=toFEN(),lm=legal(false);
     return new Promise(res=>{
+      const lines={};
       const t=setTimeout(()=>{SF.cb=null;res(null);},ms+4000);
-      SF.cb=line=>{if(line.startsWith('bestmove')){clearTimeout(t);SF.cb=null;const u=line.split(' ')[1];
-        res(legal(false).find(x=>uciOf(x)===u)||null);}};
+      SF.cb=line=>{
+        if(line.startsWith('info')&&line.includes(' pv ')){
+          const mp=+((/ multipv (\d+)/.exec(line)||[])[1]||1),sc=/score (cp|mate) (-?\d+)/.exec(line),pv=/ pv (\S+)/.exec(line);
+          if(sc&&pv){const n=+sc[2];lines[mp]={u:pv[1],score:sc[1]==='cp'?n:n>0?MATE-(2*n-1):-(MATE-2*Math.max(1,-n))};}
+        }
+        if(line.startsWith('bestmove')){clearTimeout(t);SF.cb=null;
+          const out=[];for(const k in lines){const m=lm.find(x=>uciOf(x)===lines[k].u);if(m&&!out.some(o=>o.m===m))out.push({m,score:lines[k].score});}
+          if(!out.length){const u=line.split(' ')[1],m=lm.find(x=>uciOf(x)===u);if(m)out.push({m,score:0});}
+          res(out.length?out:null);}
+      };
+      w.postMessage('setoption name MultiPV value 5');
       w.postMessage('position fen '+fen);
       w.postMessage('go movetime '+ms);
     });
   }).catch(()=>null);
 }
+/* ---- human-friendly hints: pick a move a person would understand, and say why ---- */
+const PNAME=t=>({P:'pawn',N:'knight',B:'bishop',R:'rook',Q:'queen',K:'king'})[t];
+function attackedBy(m){ // enemy pieces the moved piece attacks after the move (value-sorted)
+  make(m);const w=!G.w;G.w=w;const sep=G.ep;G.ep=-1;let caps=[];
+  try{caps=gen(true).filter(x=>x.from===m.to&&x.cap).map(x=>x.cap);}finally{G.w=!w;G.ep=sep;unmake(m);}
+  return caps.sort((a,b)=>VAL[up(b)]-VAL[up(a)]);
+}
+function moveFacts(m){
+  const me=G.w,t=up(m.p),f={};
+  f.cap=m.cap?up(m.cap):null;
+  f.wasAttacked=t!=='K'&&attacked(m.from,!me)&&!m.castle;
+  let npm=0;for(let i=0;i<64;i++){const p=G.b[i];if(p&&p!=='P'&&p!=='p'&&p!=='K'&&p!=='k')npm+=VAL[up(p)];}
+  f.early=S.hist.length<16&&npm>4200;                  // opening/middlegame with most pieces still on
+  const fromR=m.from>>3,toR=m.to>>3,back=me?7:0;
+  f.develop=(t==='N'||t==='B')&&fromR===back;
+  f.center=t==='P'&&[3,4].includes(m.to&7)&&f.early;
+  f.backward=me?toR>fromR:toR<fromR;
+  make(m);
+  f.check=inCheck(G.w);f.mate=f.check&&!legal(false).length;
+  f.safe=!attacked(m.to,G.w);
+  f.defended=attacked(m.to,!G.w);
+  unmake(m);
+  f.hits=attackedBy(m);
+  return f;
+}
+function humanBonus(m,f){
+  const t=up(m.p);let b=0;
+  if(f.mate)b+=1000;
+  if(m.promo)b+=40;
+  if(f.cap)b+=25+(f.safe?20:0);
+  if(f.check)b+=12;
+  if(m.castle)b+=45;
+  if(f.develop&&f.early)b+=30;
+  if(f.center)b+=18;
+  if(f.wasAttacked&&f.safe)b+=20;
+  if(f.hits.some(c=>up(c)!=='P'&&VAL[up(c)]>VAL[t]))b+=15;
+  // things that look strange to a person
+  if(t==='K'&&!m.castle&&f.early&&!inCheck(G.w))b-=45;
+  if(f.backward&&!f.cap&&!f.wasAttacked)b-=22;
+  if((t==='Q'||t==='R')&&S.hist.length<12&&!f.cap)b-=18;
+  if(t==='P'&&[0,7].includes(m.to&7)&&!f.cap&&f.early)b-=18;
+  if(!f.safe&&!f.cap&&t!=='P')b-=15;   // looks like it hangs a piece (even if it's a deep trick)
+  return b;
+}
+function pickHuman(cands){
+  // cands: [{m,score}] best first. Take the most natural move that is nearly as good as the best.
+  const best=Math.max(...cands.map(c=>c.score));
+  if(best>MATE-500)return cands.filter(c=>c.score===best)[0];          // a forced mate: show it
+  const tol=Math.abs(best)>400?90:45;
+  let pick=null,ps=-INF;
+  for(const c of cands){if(c.score<best-tol)continue;const f=moveFacts(c.m);const h=c.score+humanBonus(c.m,f);if(h>ps){ps=h;pick=c;}}
+  return pick||cands[0];
+}
+function explainMove(m){
+  const f=moveFacts(m),t=up(m.p),me=PNAME(t);
+  if(f.mate)return'It\'s checkmate!';
+  if(m.promo)return`Your pawn reaches the end and becomes a ${PNAME(up(m.promo))}.`;
+  if(m.castle)return'It castles: your king gets to safety and your rook joins the game.';
+  const big=f.hits.filter(c=>up(c)!=='P'&&up(c)!=='K');
+  if(f.cap){
+    const v=VAL[f.cap],them=PNAME(f.cap);
+    if(f.safe)return`It wins their ${them} for free. Nothing can take your ${me} back.`;
+    if(v>VAL[t])return`It takes their ${them} with your ${me}. Even if they take back, you come out ahead.`;
+    if(v===VAL[t])return`It trades your ${me} for their ${them}.`+(f.check?' It\'s check, too.':'');
+    return`It takes their ${them}.`+(f.check?' It\'s check, too.':'');
+  }
+  if(f.check&&big.length)return`It checks their king and attacks their ${PNAME(up(big[0]))} at the same time (a fork).`;
+  if(big.length>=2)return`It attacks their ${PNAME(up(big[0]))} and ${PNAME(up(big[1]))} at the same time (a fork).`;
+  if(f.wasAttacked&&f.safe)return`Your ${me} was under attack. This moves it somewhere safe.`;
+  if(f.check)return'It checks their king and keeps them on the back foot.';
+  if(big.length&&VAL[up(big[0])]>VAL[t])return`It attacks their ${PNAME(up(big[0]))}.`;
+  if(f.develop&&f.early)return`It brings your ${me} into the game. Get your knights and bishops out early.`;
+  if(f.center)return'It takes space in the center of the board.';
+  if(t==='P')return'It pushes a pawn to gain space and make room for your pieces.';
+  if(big.length)return`It puts pressure on their ${PNAME(up(big[0]))}.`;
+  return`It puts your ${me} on a better square where it does more.`;
+}
 function showHint(bm,bySF){
   S.sel=null;S.targets=[];
   if(!S.hint||S.hint.from!==bm.from||S.hint.to!==bm.to){
-    S.hint={from:bm.from,to:bm.to,stage:1,sf:bySF,m:bm};S.hints=(S.hints||0)+1;
+    S.hint={from:bm.from,to:bm.to,stage:1,sf:bySF,m:bm,why:explainMove(bm)};S.hints=(S.hints||0)+1;
     S.card={q:null,title:bySF?'💡 Hint · Stockfish':'💡 Hint',text:`Look at your <b>${pieceName(bm.p)}</b>${bm.cap?' — it can capture something':''}. Press Hint again to see where it goes.`};
   }else{
     S.hint.stage=2;
@@ -1993,14 +2082,16 @@ $('hintBtn').onclick=()=>{
   if(S.tut){if(humanTurn()&&!S.busy)(S.tut.kind==='puz'?puzHint:tutHint)();return;}
   if(!S.human||S.over||S.busy||!humanTurn()||S.hintBusy)return;
   if(S.hint&&S.hint.m&&S.hint.ply===S.hist.length){showHint(S.hint.m,S.hint.sf);return;}   // second press: show where it goes
-  const fallback=()=>{if(!S.coach)analyze();const bm=S.coach&&S.coach.bm;if(bm){showHint(bm,false);S.hint.ply=S.hist.length;}};
+  const fallback=()=>{if(!S.coach)analyze();const C=S.coach;if(!C||!C.bm)return;
+    const cands=[];for(const m of S.legal){const sc=C.map[mkey(m)];if(sc!=null)cands.push({m,score:sc});}
+    const bm=cands.length?pickHuman(cands.sort((a,b)=>b.score-a.score).slice(0,6)).m:C.bm;showHint(bm,false);S.hint.ply=S.hist.length;};
   if(!sfHintOK()){fallback();return;}
   const gid=S.gid,ply=S.hist.length;S.hintBusy=true;
   S.card={q:null,title:'💡 Hint',text:'Asking Stockfish…'};render();
   sfBestFor(900).then(m=>{
     S.hintBusy=false;
     if(S.gid!==gid||S.hist.length!==ply||S.over||!humanTurn())return;   // the position changed while it thought
-    if(m){showHint(m,true);S.hint.ply=ply;}else fallback();
+    if(m){showHint(pickHuman(m).m,true);S.hint.ply=ply;}else fallback();
   });
 };
 $('undoBtn').onclick=undo;$('endUndoBtn').onclick=undo;
