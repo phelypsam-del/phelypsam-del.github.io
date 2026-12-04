@@ -132,17 +132,22 @@ export async function fetchLeaderboard(n = 50) {
 
 // ---------- online games: games/{CODE} holds both players and an append-only list of events ----------
 export const myUid = () => (auth && auth.currentUser ? auth.currentUser.uid : null);
-export async function ensurePlayer() {
+export async function ensurePlayer(guest = false) {
   if (!state.configured) throw new Error('not-configured');
   if (!auth) throw new Error(state.error || 'unavailable');
-  // online play needs a Google account
+  // rated online play needs a Google account; friend games can use a quick anonymous guest sign-in
   if (auth.currentUser && !auth.currentUser.isAnonymous) return auth.currentUser;
+  if (guest) {
+    if (auth.currentUser) return auth.currentUser;
+    try { return (await fb.signInAnonymously(auth)).user; }
+    catch (e) { throw new Error(e.code === 'auth/operation-not-allowed' || e.code === 'auth/admin-restricted-operation' ? 'guest-off' : 'unavailable'); }
+  }
   throw new Error('need-signin');
 }
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), x => CODE_CHARS[x % CODE_CHARS.length]).join('');
-export async function onlineCreate({ name, color, mode, pub }) {
-  const u = await ensurePlayer();
+export async function onlineCreate({ name, color, mode, pub, guest }) {
+  const u = await ensurePlayer(guest && !pub);
   for (let i = 0; i < 6; i++) {
     const code = newCode(), ref = fb.doc(db, 'games', code);
     try {
@@ -156,8 +161,8 @@ export async function onlineCreate({ name, color, mode, pub }) {
   }
   throw new Error('Couldn\'t make a game code. Try again.');
 }
-export async function onlineJoin(code, name) {
-  const u = await ensurePlayer(), ref = fb.doc(db, 'games', code);
+export async function onlineJoin(code, name, guest) {
+  const u = await ensurePlayer(guest), ref = fb.doc(db, 'games', code);
   return fb.runTransaction(db, async tx => {
     const snap = await tx.get(ref);
     if (!snap.exists()) throw new Error('There\'s no game with that code.');

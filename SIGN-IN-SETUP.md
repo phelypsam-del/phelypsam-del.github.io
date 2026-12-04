@@ -95,3 +95,10 @@ The Apple button is built but hidden. To turn it on, set `APPLE_SIGNIN = true` n
 2. **Firebase console → Authentication → Sign-in method → Add new provider → Apple → Enable**, then fill in the **Services ID**, your **Apple Team ID**, the **Key ID** and the contents of the `.p8` file. Save.
 
 Players who sign in with Apple can choose to hide their email; their leaderboard name comes from the name they share with Apple.
+
+
+## Guest friend games (no account)
+
+Knightfall's "Invite a friend" and "Have a code?" work without a Google account. Behind the scenes the guest gets a quick anonymous Firebase sign-in.
+This needs **Firebase console → Authentication → Sign-in method → Anonymous → Enable**. If it's off, the game shows "Guest play isn't switched on for this site yet."
+Guest games aren't rated, and guests never appear on the leaderboard. Quick match still needs Google.

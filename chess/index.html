@@ -1117,7 +1117,7 @@ function endGame(res){
   if(S.ghost&&S.bot.chuck&&res.winner===S.human&&!store.get('beatChuck',false)){store.set('beatChuck',true);try{window.ChessCoach.publishLB&&window.ChessCoach.publishLB();}catch(e){}
     setTimeout(()=>{S.card={q:null,title:'👑 You beat chuckisurmom!',text:`That's half the job. Get your rating past <b>${CHUCK.rating}</b> and the <b>GL</b> badge and the #1 spot are yours.`};render();},400);}
   // online games (real or quick-match) are the rated ones
-  if((S.net||S.ghost)&&res.type!=='abandon'&&S.hist.length>=2&&!S.rated){
+  if((S.net||S.ghost)&&!S.friendly&&res.type!=='abandon'&&S.hist.length>=2&&!S.rated){
     S.rated=true;const r0=store.get('rating',800),oppR=S.ghost?S.bot.elo:(NET.peerRating||r0);
     const n=store.get('ratedGames',0),K=n<20?32:24,exp=1/(1+Math.pow(10,(oppR-r0)/400));
     const r1=Math.max(100,Math.min(3500,Math.round(r0+K*(score-exp))));
@@ -2878,13 +2878,14 @@ function netStartFromHost(){
 function startNetGame(color,mode){
   REMOTE.name=NET.peer||'Friend';
   startGame(color,'remote',mode);
-  S.net=true;S.chat={text:`Connected to ${esc(REMOTE.name)}. Good luck!`};
+  S.net=true;S.friendly=!!ONLINE.friendly;S.chat={text:`Connected to ${esc(REMOTE.name)}. Good luck!`};
   if(!humanTurn())S.busy=true;
   S.card={q:null,title:'Online game',text:`You're playing <b>${esc(REMOTE.name)}</b> online. You have ${color==='w'?'White, so you move first':'Black'}.`};
   render();
 }
 function netRecv(msg){
-  if(msg.t==='hi'){NET.peer=msg.name||NET.peer;if(typeof msg.r==='number'){NET.peerRating=msg.r;REMOTE.elo=msg.r;}REMOTE.name=NET.peer;renderNet();if(S.net)render();}
+  if(msg.t==='hi'){NET.peer=msg.name||NET.peer;if(msg.g&&S.net){S.friendly=true;ONLINE.friendly=true;} // a guest on either side: not rated
+   if(typeof msg.r==='number'){NET.peerRating=msg.r;REMOTE.elo=msg.r;}REMOTE.name=NET.peer;renderNet();if(S.net)render();}
   else if(msg.t==='start'){startNetGame(msg.color,msg.mode);}
   else if(msg.t==='move'){
     if(!S.net||S.over||humanTurn())return; // only the opponent's own moves
@@ -3177,6 +3178,7 @@ function onlineMsg(e){
   const m=String(e&&e.message||e||'');
   if(m==='not-configured'||m==='unavailable')return'Online play couldn\'t load. Check your internet connection.';
   if(m==='need-signin')return'Sign in with Google (button at the top) to play online.';
+  if(m==='guest-off')return'Guest play isn\'t switched on for this site yet. Sign in with Google to play online for now.';
   if(/offline|network|unavailable/i.test(m)||!navigator.onLine)return'You\'re offline. Online play needs internet. You can still play the computer or Pass &amp; play.';
   if(/permission/i.test(m))return'The game server refused that request. Please try again.';
   return m;
@@ -3195,8 +3197,8 @@ function onlineWatchGame(){
     if(ONLINE.role==='host'&&!ONLINE.started&&d.guest){ // someone joined my game
       ONLINE.started=true;clearInterval(ONLINE.ping);clearTimeout(ONLINE.ghostT);
       Object.assign(NET,{peer:d.guestName||'Opponent',role:'host',open:true,myRematch:false,theirRematch:false,lastHostColor:ONLINE.myColor});
-      O.send(ONLINE.code,{t:'hi',name:myNetName(),r:store.get('rating',800),from:uid,id:Math.random().toString(36).slice(2)}).catch(()=>{});
-      netOpts.mode=d.mode;startNetGame(ONLINE.myColor,d.mode);S.online=true;$('onlineOv').classList.remove('on');sfx('start');render();
+      O.send(ONLINE.code,{t:'hi',name:myNetName(),r:store.get('rating',800),g:ONLINE.friendly?1:0,from:uid,id:Math.random().toString(36).slice(2)}).catch(()=>{});
+      netOpts.mode=d.mode;startNetGame(ONLINE.myColor,d.mode);S.online=true;S.friendly=!!ONLINE.friendly;$('onlineOv').classList.remove('on');sfx('start');render();
     }
     const ev=d.events||[];
     for(;ONLINE.seen<ev.length;ONLINE.seen++){const e=ev[ONLINE.seen];if(e&&e.from!==uid&&ONLINE.started)netRecv(e);}
@@ -3298,7 +3300,9 @@ function ghostRematch(){
   if(Math.random()<.2){setTimeout(()=>{if(S.gid===g)ghostLeave();},3000+Math.random()*5000);return;}
   setTimeout(()=>{if(S.gid!==g||S.ghostLeft)return;$('endOv').classList.remove('on');ghostStart(side,mode);},900+Math.random()*2200);
 }
+const onlineGuest=()=>{const A=window.ChessCoach.authInfo?window.ChessCoach.authInfo():null;return!(A&&A.user&&!A.user.anon);};
 async function onlineHost(pub){
+  if(pub&&onlineGuest()){ONLINE.err='Quick match is rated, so it needs a Google sign-in. Invite a friend instead!';renderOnline();return;}
   ONLINE.err=null;ONLINE.stage=pub?'searching':'creating';renderOnline();
   try{
     const O=await onlineReady();
@@ -3307,7 +3311,7 @@ async function onlineHost(pub){
       if(found)return onlineBeginGuest(found.code,found.game);
     }
     const color=ONLINE.color==='r'?(Math.random()<.5?'w':'b'):ONLINE.color;
-    const code=await O.create({name:myNetName(),color,mode:ONLINE.mode,pub});
+    const code=await O.create({name:myNetName(),color,mode:ONLINE.mode,pub,guest:onlineGuest()});ONLINE.friendly=onlineGuest();
     Object.assign(ONLINE,{code,role:'host',myColor:color,seen:0,stage:pub?'searching':'invite'});
     ONLINE.ping=setInterval(()=>{if(ONLINE.code&&!ONLINE.started)O.ping(ONLINE.code).catch(()=>{});},25000);
     if(pub){clearTimeout(ONLINE.ghostT);ONLINE.ghostT=setTimeout(ghostMatch,7000+Math.random()*9000);}
@@ -3318,16 +3322,16 @@ async function onlineJoinCode(code){
   code=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
   if(code.length!==6){ONLINE.err='Game codes have 6 letters and numbers.';renderOnline();return;}
   ONLINE.err=null;ONLINE.stage='joining';renderOnline();
-  try{const O=await onlineReady();const g=await O.join(code,myNetName());onlineBeginGuest(code,g);}
+  try{const O=await onlineReady();const guest=onlineGuest();const g=await O.join(code,myNetName(),guest);ONLINE.friendly=guest;onlineBeginGuest(code,g);}
   catch(e){ONLINE.err=onlineMsg(e);ONLINE.stage='idle';renderOnline();}
 }
 function onlineBeginGuest(code,g){
   const mine=g.hostColor==='w'?'b':'w';
   Object.assign(ONLINE,{code,role:'guest',myColor:mine,seen:0,started:true,stage:'playing'});
   Object.assign(NET,{peer:g.hostName||'Opponent',role:'guest',open:true,myRematch:false,theirRematch:false});
-  netOpts.mode=g.mode;startNetGame(mine,g.mode);S.online=true;
+  netOpts.mode=g.mode;startNetGame(mine,g.mode);S.online=true;S.friendly=!!ONLINE.friendly;
   $('onlineOv').classList.remove('on');onlineWatchGame();
-  OL().send(code,{t:'hi',name:myNetName(),r:store.get('rating',800),from:OL().uid(),id:Math.random().toString(36).slice(2)}).catch(()=>{});
+  OL().send(code,{t:'hi',name:myNetName(),r:store.get('rating',800),g:ONLINE.friendly?1:0,from:OL().uid(),id:Math.random().toString(36).slice(2)}).catch(()=>{});
   render();
 }
 function openOnline(code){
@@ -3335,7 +3339,7 @@ function openOnline(code){
   if(code)ONLINE.prefill=code;
   renderOnline();setTimeout(musicSync,0);
   const A=window.ChessCoach.authInfo?window.ChessCoach.authInfo():null;
-  if(code&&ONLINE.stage==='idle'&&A&&A.user&&!A.user.anon)onlineJoinCode(code);
+  if(code&&ONLINE.stage==='idle')onlineJoinCode(code);
 }
 function renderOnline(){
   const v=$('onlineBody');if(!v)return;const st=ONLINE.stage,m=modeById(ONLINE.mode);
@@ -3343,10 +3347,16 @@ function renderOnline(){
   let h='';
   const A=window.ChessCoach.authInfo?window.ChessCoach.authInfo():null,signedIn=!!(A&&A.user&&!A.user.anon);
   if(st==='idle'&&!signedIn){
-    h=`<p class="lead txt">Play someone on <b>any device, anywhere in the world</b>, and climb the worldwide leaderboard.</p>
-    <div class="nc signgate"><h3>🔒 Sign in to play online</h3><p>Online matches are rated, so you need a Google account to play. It also keeps your rating and record safe on every device.</p>
-      <button class="btn pri full" data-o="signin" data-m="google">Sign in with Google</button></div>
-    ${ONLINE.prefill?`<p class="lead small txt">You've been invited to game <b>${esc(ONLINE.prefill)}</b>. Sign in and it'll be ready to join.</p>`:''}
+    h=`<p class="lead txt">Play a friend on <b>another phone, tablet or computer</b>, in the same room or anywhere else. No account needed.</p>
+    <div class="opt"><div class="lab">Time control</div>${modes}</div>
+    <div class="netchoice">
+      <div class="nc"><h3>✉️ Invite a friend</h3><p>Get a code to type in on the other device (or a link to send).</p>
+        <div class="seg sm" id="olColor">${[['w','White'],['b','Black'],['r','Random']].map(([k,l])=>`<button data-v="${k}" class="${ONLINE.color===k?'on':''}">${l}</button>`).join('')}</div>
+        <button class="btn pri full" data-o="invite">Create invite</button></div>
+      <div class="nc joinrow"><h3>🔑 Have a code?</h3><p>Type the code shown on the other device.</p><div class="jr"><input id="olCode" maxlength="7" placeholder="ABC123" value="${esc(ONLINE.prefill||'')}" autocapitalize="characters"><button class="btn pri" data-o="join">Join</button></div></div>
+    </div>
+    <div class="nc signgate"><h3>🏆 Rated games and Quick match</h3><p>Sign in with Google to get matched with strangers, earn a rating and climb the worldwide leaderboard. Friend games without signing in aren't rated.</p>
+      <button class="btn full" data-o="signin" data-m="google">Sign in with Google</button></div>
     ${ONLINE.err?`<div class="neterr">⚠ ${esc(ONLINE.err)}</div>`:''}`;
   }else if(st==='idle'){
     h=`<p class="lead txt">Play someone on <b>any device, anywhere in the world</b>. You're playing as <b>${esc(myNetName())}</b>.</p>
@@ -3401,7 +3411,7 @@ if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.ser
 </script>
 <script type="module">
 // Google sign-in: your rating and game record follow your Google account across devices.
-import {signIn,mountAccount,onAuth,loadPlayer,savePlayer,recordChessGame,publishLeaderboard,fetchLeaderboard,publishHistory,fetchHistory,state,myUid,onlineCreate,onlineJoin,onlineFindPublic,onlineSend,onlinePing,onlineClose,onlineWatch} from '../auth.js?v=apple2';
+import {signIn,mountAccount,onAuth,loadPlayer,savePlayer,recordChessGame,publishLeaderboard,fetchLeaderboard,publishHistory,fetchHistory,state,myUid,onlineCreate,onlineJoin,onlineFindPublic,onlineSend,onlinePing,onlineClose,onlineWatch} from '../auth.js?v=guest1';
 const CC=window.ChessCoach;let chess=null;
 CC.authInfo=()=>({configured:state.configured,user:state.user});
 CC.dbReady=()=>state.ready&&!state.error;
@@ -3438,7 +3448,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt">🎉 The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-03r';
+const GAME_VERSION='2026-12-04a';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.textContent=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
