@@ -614,6 +614,10 @@ body.trt-theme .sq .coord{color:rgba(255,245,225,.75);text-shadow:0 1px 2px #000
 @keyframes nickshake{25%{transform:translate(-2px,1px) rotate(-6deg)}75%{transform:translate(2px,-1px) rotate(6deg)}}
 .socghost.runover{transition:transform .35s,opacity .5s;transform:scaleY(.15) scaleX(1.3) translateY(40%);opacity:0}
 .nickcar{position:fixed;z-index:97;pointer-events:none}
+.nicksplat{position:fixed;z-index:89;pointer-events:none;animation:nicksplat .18s ease-out;transition:opacity 1s}
+.nicksplat svg{width:100%;height:100%;display:block}
+.nicksplat.fade{opacity:0}
+@keyframes nicksplat{from{transform:scale(.2)}}
 .nickcar svg{width:100%;height:100%;display:block;animation:nickdrive 1.2s cubic-bezier(.3,0,.7,1) forwards}
 @keyframes nickdrive{to{transform:translateX(var(--dx))}}
 /* Socrates: 4D chess rift + barrel */
@@ -1858,10 +1862,22 @@ function socBarrelFx(fromSq,toSq,p){
   setTimeout(()=>{b.remove();ghost.remove();},1300);
 }
 /* ---- Nick Eh 30: one of your pieces swears, and his car keeps it family friendly ---- */
-const CAR_SVG='<svg viewBox="0 0 120 56" aria-hidden="true"><ellipse cx="60" cy="50" rx="56" ry="5" fill="#0006"/><g stroke="#1a1a1a" stroke-width="1.5"><rect x="14" y="3" width="16" height="9" rx="3" fill="#222"/><rect x="84" y="3" width="16" height="9" rx="3" fill="#222"/><rect x="14" y="44" width="16" height="9" rx="3" fill="#222"/><rect x="84" y="44" width="16" height="9" rx="3" fill="#222"/>'
- +'<path d="M8 18c0-8 6-12 16-12h66c13 0 26 8 26 22s-13 22-26 22H24C14 50 8 46 8 38z" fill="#d61f26"/></g>'
- +'<path d="M70 12c8 0 14 6 15 16-1 10-7 16-15 16l-4-6c2-3 3-6 3-10s-1-7-3-10z" fill="#1d2731"/><path d="M38 14h26c3 4 4 9 4 14s-1 10-4 14H38c-3-4-4-9-4-14s1-10 4-14z" fill="#b3161c"/><path d="M26 15l8 2c-2 4-2 18 0 22l-8 2c-3-7-3-19 0-26z" fill="#1d2731"/>'
- +'<path d="M104 12l8 5M104 44l8-5" stroke="#fff6c2" stroke-width="4" stroke-linecap="round"/><path d="M12 14l-3 3M12 42l-3-3" stroke="#ff4040" stroke-width="3" stroke-linecap="round"/><path d="M40 20h22M40 36h22" stroke="#ff6b6b" stroke-width="1.5" opacity=".7"/></svg>';
+const CAR_SVG='<svg viewBox="0 0 160 72" aria-hidden="true"><defs>'
+ +'<linearGradient id="ncBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5a4f"/><stop offset=".35" stop-color="#e3211c"/><stop offset=".75" stop-color="#a5100f"/><stop offset="1" stop-color="#6d0a0a"/></linearGradient>'
+ +'<linearGradient id="ncGlass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4b5866"/><stop offset=".5" stop-color="#18212b"/><stop offset="1" stop-color="#0b1016"/></linearGradient>'
+ +'<radialGradient id="ncShine" cx=".45" cy=".3" r=".6"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>'
+ +'<ellipse cx="80" cy="66" rx="74" ry="6" fill="#000" opacity=".35"/>'
+ +'<g fill="#111"><rect x="24" y="2" width="22" height="10" rx="4"/><rect x="112" y="2" width="22" height="10" rx="4"/><rect x="24" y="60" width="22" height="10" rx="4"/><rect x="112" y="60" width="22" height="10" rx="4"/></g>'
+ +'<path d="M6 36C6 18 14 8 34 7l46-1c26 0 54 5 70 16 6 4 8 9 8 14s-2 10-8 14c-16 11-44 16-70 16l-46-1C14 64 6 54 6 36z" fill="url(#ncBody)" stroke="#4a0606" stroke-width="1.5"/>'
+ +'<path d="M150 22c5 4 7 9 7 14s-2 10-7 14c-8-3-12-8-12-14s4-11 12-14z" fill="#c4161a"/>'
+ +'<path d="M120 15c-6 6-9 13-9 21s3 15 9 21l-8 3c-8-6-12-14-12-24s4-18 12-24z" fill="url(#ncGlass)"/>'
+ +'<path d="M48 13h52c6 6 9 14 9 23s-3 17-9 23H48c-5-6-8-14-8-23s3-17 8-23z" fill="url(#ncGlass)" stroke="#5a0b0b" stroke-width="2"/>'
+ +'<path d="M30 16l10 3c-3 5-4 11-4 17s1 12 4 17l-10 3c-4-6-5-13-5-20s1-14 5-20z" fill="url(#ncGlass)"/>'
+ +'<g transform="translate(66 36) rotate(-90)"><path d="M-9 14h18l-3-5h-12z M-6 9l2-10h8l2 10z M-6 -1h12l-2-4h-8z M-4 -5c0-4 8-4 8 0z" fill="#f4f4f4" stroke="#999" stroke-width=".8"/><path d="M-1 -11h2v3h3v2h-3v3h-2v-3h-3v-2h3z" fill="#f4f4f4" stroke="#999" stroke-width=".6"/></g>'
+ +'<path d="M34 9l46-1c22 0 44 3 60 10" stroke="#ff8b82" stroke-width="2" fill="none" opacity=".8"/>'
+ +'<ellipse cx="80" cy="24" rx="60" ry="12" fill="url(#ncShine)"/>'
+ +'<path d="M146 16l10 6M146 56l10-6" stroke="#fff7cf" stroke-width="5" stroke-linecap="round"/><path d="M9 24v-6M9 48v6" stroke="#ff2b2b" stroke-width="4" stroke-linecap="round"/>'
+ +'<path d="M40 8l-4-4M40 64l-4 4" stroke="#222" stroke-width="3" stroke-linecap="round"/></svg>';
 function nickRunOverFx(sq,p){
   const bd=$('board').getBoundingClientRect(),sz=bd.width/8,[x,y]=sqCenter(sq),toRight=Math.random()<.5;
   const ghost=document.createElement('span');ghost.className='pc socghost';ghost.innerHTML=boardPieceHTML(p);
@@ -1869,13 +1885,18 @@ function nickRunOverFx(sq,p){
   const bub=document.createElement('div');bub.className='nickswear';bub.textContent=['#$@&%!','%@#$!!','$#!%&@!'][Math.floor(Math.random()*3)];
   Object.assign(bub.style,{left:(x+sz*.1)+'px',top:(y-sz*.95)+'px',fontSize:Math.max(12,sz*.26)+'px'});
   const car=document.createElement('div');car.className='nickcar';car.innerHTML=CAR_SVG;
-  const cw=sz*2.1,ch=sz*1,x0=toRight?bd.left-cw-20:bd.right+20,x1=toRight?bd.right+20:bd.left-cw-20;
+  const cw=sz*2.3,ch=sz*1.05,x0=toRight?bd.left-cw-20:bd.right+20,x1=toRight?bd.right+20:bd.left-cw-20;
   Object.assign(car.style,{left:x0+'px',top:(y-ch/2)+'px',width:cw+'px',height:ch+'px',transform:toRight?'':'scaleX(-1)'});
   car.style.setProperty('--dx',Math.abs(x1-x0)+'px'); // the car box is mirrored when it drives left
   document.body.append(ghost,bub);ghost.classList.add('swearing');
   setTimeout(()=>{document.body.append(car);sfx('move');},1100);
   const hitT=1100+1200*Math.abs(x-(x0+cw*(toRight?.85:.15)))/Math.abs(x1-x0);
-  setTimeout(()=>{ghost.classList.remove('swearing');ghost.classList.add('runover');bub.remove();sfx('capture');},hitT);
+  setTimeout(()=>{ghost.classList.remove('swearing');ghost.classList.add('runover');bub.remove();sfx('capture');
+    const sp=document.createElement('div');sp.className='nicksplat';
+    Object.assign(sp.style,{left:(x-sz*.9)+'px',top:(y-sz*.9)+'px',width:(sz*1.8)+'px',height:(sz*1.8)+'px'});
+    let d='';for(let k=0;k<14;k++){const a=Math.random()*6.28,r=18+Math.random()*30,cx=50+Math.cos(a)*r*(toRight?1.3:.7)+(toRight?8:-8),cy=50+Math.sin(a)*r*.8,rr=2+Math.random()*6;d+=`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rr.toFixed(1)}"/>`;}
+    sp.innerHTML=`<svg viewBox="0 0 100 100"><g fill="#b3000c"><path d="M50 22c8 0 9 10 16 8s14 4 10 11 6 10 0 16-2 15-10 13-8 9-15 4-12 1-14-7-12-10-7-15 2-9-2-15 9-9 15-9z"/>${d}</g><path d="M42 40c4-3 9-2 11 1" stroke="#ff4d5a" stroke-width="3" fill="none" opacity=".6"/></svg>`;
+    document.body.append(sp);setTimeout(()=>sp.classList.add('fade'),2200);setTimeout(()=>sp.remove(),3200);},hitT);
   setTimeout(()=>{car.remove();ghost.remove();bub.remove();},2400);
 }
 function nickPowers(){
@@ -3981,7 +4002,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-07b';
+const GAME_VERSION='2026-12-07c';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
