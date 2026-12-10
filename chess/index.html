@@ -2812,7 +2812,8 @@ function renderHome(){
         <h4 class="mhead">Play</h4>
         <button class="hbtn${gameInProgress()?'':' primary'}" data-a="quick">${icon('N')}<span><b>Quick play</b><small>${M.name}${M.t?' '+M.sub:''} · ${QB.id==='friend'?'vs a friend':'vs '+esc(QB.name)}</small></span></button>
         <button class="hbtn" data-a="new">${icon('Q')}<span><b>Play the computer</b><small>Pick an opponent and a time control</small></span></button>
-        <button class="hbtn" data-a="online"><span class="hic lt">${pieceHTML('k')}</span><span><b>Play online</b><small>Rated games vs anyone, anywhere · sign-in needed</small></span></button>
+        ${navigator.onLine?`<button class="hbtn" data-a="online"><span class="hic lt">${pieceHTML('k')}</span><span><b>Play online</b><small>Vs anyone, anywhere · sign in for rated games</small></span></button>`
+          :`<button class="hbtn" disabled style="opacity:.55"><span class="hic lt">${pieceHTML('k')}</span><span><b>Play online</b><small>You're offline · computer opponents only</small></span></button>`}
         <button class="hbtn" data-a="friend">${icon('P')}<span><b>Pass &amp; play</b><small>2 players taking turns on this screen</small></span></button>
         <h4 class="mhead">Learn</h4>
         <div class="hpair">
@@ -3807,13 +3808,13 @@ function p2pLib(){return window.Peer?Promise.resolve():new Promise((res,rej)=>{c
 function p2pClose(){try{P2P.conn&&P2P.conn.close();}catch(e){}try{P2P.peer&&P2P.peer.destroy();}catch(e){}P2P.peer=P2P.conn=null;}
 function p2pWire(conn){
   P2P.conn=conn;
-  conn.on('data',d=>{if(!(d&&typeof d==='object'&&typeof d.t==='string'&&ONLINE.p2p))return;
+  conn.on('data',d=>{if(conn!==P2P.conn||!(d&&typeof d==='object'&&typeof d.t==='string'&&ONLINE.p2p))return;
     netRecv(d);
     if(d.t==='hi'&&ONLINE.role==='host'&&!ONLINE.begun){ONLINE.begun=true; // the friend is listening: start the game
       const color=ONLINE.myColor;netSend({t:'hi',name:myNetName(),r:store.get('rating',800),g:ONLINE.friendly?1:0});
       netOpts.mode=ONLINE.mode;netSend({t:'start',color:color==='w'?'b':'w',mode:ONLINE.mode});
       startNetGame(color,ONLINE.mode);sfx('start');render();}});
-  conn.on('close',()=>{if(ONLINE.p2p&&ONLINE.started&&S.net&&!S.over)netLost(true);});
+  conn.on('close',()=>{if(conn===P2P.conn&&ONLINE.p2p&&ONLINE.started&&S.net&&!S.over)netLost(true);});
 }
 function p2pOpenPeer(id){return new Promise((res,rej)=>{const pr=new Peer(id,{debug:0});let ok=false;
   pr.on('open',()=>{ok=true;res(pr);});
@@ -3840,6 +3841,54 @@ async function p2pHost(){
     renderOnline();
   }catch(e){p2pClose();ONLINE.p2p=false;ONLINE.err='Couldn\'t set up the game. Check your internet connection and try again.';ONLINE.stage='idle';renderOnline();}
 }
+/* ---- casual quick match with no account: devices find each other on shared PeerJS "lobby slots" per time control ---- */
+const QM_SLOTS=6;
+function p2pTryConnect(pr,id,ms){
+  return new Promise(res=>{let done=false;const fin=v=>{if(done)return;done=true;pr.off&&pr.off('error',onErr);clearTimeout(t);res(v);};
+    const conn=pr.connect(id,{reliable:true});p2pWire(conn);
+    const onErr=e=>{if(e&&e.type==='peer-unavailable'&&String(e.message||'').includes(id))fin(null);};
+    pr.on('error',onErr);conn.on('open',()=>fin(conn));conn.on('error',()=>fin(null));
+    const t=setTimeout(()=>{try{conn.close();}catch(e){}fin(null);},ms);});
+}
+function p2pBeginHostOn(pr,color){
+  Object.assign(ONLINE,{role:'host',myColor:color,p2p:true,started:false,begun:false});
+  pr.on('connection',conn=>{
+    if(ONLINE.started||!ONLINE.p2p){try{conn.close();}catch(e){}return;}
+    conn.on('open',()=>{if(ONLINE.started)return;ONLINE.started=true;p2pWire(conn);
+      Object.assign(NET,{peer:'Opponent',role:'host',open:true,myRematch:false,theirRematch:false,lastHostColor:color});});
+  });
+}
+async function p2pQuick(){
+  ONLINE.err=null;ONLINE.stage='searching';const tok=ONLINE.qtok=(ONLINE.qtok||0)+1;renderOnline();
+  const live=()=>ONLINE.qtok===tok&&ONLINE.stage==='searching'&&!ONLINE.started;
+  try{
+    await p2pLib();p2pClose();
+    Object.assign(ONLINE,{p2p:true,friendly:true,code:null});
+    const tag=P2P_PRE+'qm-'+ONLINE.mode+'-';
+    while(live()){
+      // 1) someone already waiting? join them
+      const me=await p2pOpenPeer(undefined);if(!live()){me.destroy();return;}P2P.peer=me;
+      const tries=[];for(let k=1;k<=QM_SLOTS;k++)tries.push(p2pTryConnect(me,tag+k,2500));
+      const got=await new Promise(res=>{let left=tries.length,won=null;tries.forEach(t=>t.then(c=>{if(c&&!won){won=c;res(c);}else if(c)try{c.close();}catch(e){}if(--left===0&&!won)res(null);}));});
+      {const conn=got;
+        if(conn&&live()){P2P.conn=conn;ONLINE.started=true;ONLINE.stage='playing';ONLINE.role='guest';
+          Object.assign(NET,{peer:'Opponent',role:'guest',open:true,myRematch:false,theirRematch:false});
+          netSend({t:'hi',name:myNetName(),r:store.get('rating',800),g:1});return;}
+      }
+      try{me.destroy();}catch(e){}P2P.peer=null;if(!live())return;
+      // 2) nobody: wait in the first free slot for a while, then look again
+      let host=null;
+      for(let k=1;k<=QM_SLOTS&&!host&&live();k++){try{host=await p2pOpenPeer(tag+k);}catch(e){if(!(e&&e.type==='unavailable-id'))throw e;}}
+      if(!host){await new Promise(r=>setTimeout(r,1500));continue;}
+      if(!live()){host.destroy();return;}
+      P2P.peer=host;p2pBeginHostOn(host,Math.random()<.5?'w':'b');
+      const until=Date.now()+6000+Math.random()*8000;
+      while(live()&&Date.now()<until)await new Promise(r=>setTimeout(r,300));
+      if(ONLINE.started)return;
+      try{host.destroy();}catch(e){}P2P.peer=null;
+    }
+  }catch(e){if(ONLINE.qtok!==tok)return;p2pClose();ONLINE.p2p=false;ONLINE.err='Couldn\'t search for a game. Check your internet connection and try again.';ONLINE.stage='idle';renderOnline();}
+}
 async function p2pJoin(code){
   ONLINE.err=null;ONLINE.stage='joining';renderOnline();
   try{
@@ -3855,7 +3904,7 @@ async function p2pJoin(code){
 }
 async function onlineHost(pub){
   if(!pub)return p2pHost(); // friend invites connect the devices directly
-  if(pub&&onlineGuest()){ONLINE.err='Quick match is rated, so it needs a Google sign-in. Invite a friend instead!';renderOnline();return;}
+  if(pub&&onlineGuest())return p2pQuick(); // no account: casual, unrated quick match
   ONLINE.err=null;ONLINE.stage=pub?'searching':'creating';renderOnline();
   try{
     const O=await onlineReady();
@@ -3895,28 +3944,34 @@ function openOnline(code){
   const A=window.ChessCoach.authInfo?window.ChessCoach.authInfo():null;
   if(code&&ONLINE.stage==='idle')onlineJoinCode(code);
 }
+addEventListener('online',()=>{if($('home').classList.contains('on'))renderHome();if($('onlineOv').classList.contains('on'))renderOnline();});
+addEventListener('offline',()=>{if($('home').classList.contains('on'))renderHome();if($('onlineOv').classList.contains('on'))renderOnline();});
 function renderOnline(){
   const v=$('onlineBody');if(!v)return;const st=ONLINE.stage,m=modeById(ONLINE.mode);
   const modes=`<div class="seg sm wrap" id="olMode">${MODES.map(x=>`<button data-v="${x.id}" class="${ONLINE.mode===x.id?'on':''}">${x.name}<small>${x.sub}</small></button>`).join('')}</div>`;
   let h='';
   const A=window.ChessCoach.authInfo?window.ChessCoach.authInfo():null,signedIn=!!(A&&A.user&&!A.user.anon);
-  if(st==='idle'&&!signedIn){
-    h=`<p class="lead txt">Play a friend on <b>another phone, tablet or computer</b>, in the same room or anywhere else. No account needed.</p>
+  if(st==='idle'&&!navigator.onLine){
+    h=`<div class="nc signgate"><h3>${ic('alert')} You're offline</h3><p>Online play needs internet. You can still play every computer opponent, or Pass &amp; play on this screen. This page will switch back on its own when you reconnect.</p>
+      <button class="btn pri full" data-o="bots">Play the computer</button></div>`;
+  }else if(st==='idle'&&!signedIn){
+    h=`<p class="lead txt">Play people on <b>any phone, tablet or computer</b>. No account needed. Games without signing in aren't rated.</p>
     <div class="opt"><div class="lab">Time control</div>${modes}</div>
+    <div class="nc"><h3>${ic('bolt')} Quick match</h3><p>Get paired with the next player looking for a ${esc(m.name)}${m.t?' '+m.sub:''} game. Unrated.</p><button class="btn pri full" data-o="quick">Find an opponent</button></div>
     <div class="netchoice">
       <div class="nc"><h3>${ic('mail')} Invite a friend</h3><p>Get a code to type in on the other device (or a link to send).</p>
         <div class="seg sm" id="olColor">${[['w','White'],['b','Black'],['r','Random']].map(([k,l])=>`<button data-v="${k}" class="${ONLINE.color===k?'on':''}">${l}</button>`).join('')}</div>
         <button class="btn pri full" data-o="invite">Create invite</button></div>
       <div class="nc joinrow"><h3>${ic('key')} Have a code?</h3><p>Type the code shown on the other device.</p><div class="jr"><input id="olCode" maxlength="7" placeholder="ABC123" value="${esc(ONLINE.prefill||'')}" autocapitalize="characters"><button class="btn pri" data-o="join">Join</button></div></div>
     </div>
-    <div class="nc signgate"><h3>${ic('trophy')} Rated games and Quick match</h3><p>Sign in with Google to get matched with strangers, earn a rating and climb the worldwide leaderboard. Friend games without signing in aren't rated.</p>
+    <div class="nc signgate"><h3>${ic('trophy')} Want a rating?</h3><p>Sign in with Google to play rated games, earn Elo and climb the worldwide leaderboard.</p>
       <button class="btn full" data-o="signin" data-m="google">Sign in with Google</button></div>
     ${ONLINE.err?`<div class="neterr">${ic('alert')} ${esc(ONLINE.err)}</div>`:''}`;
   }else if(st==='idle'){
     h=`<p class="lead txt">Play someone on <b>any device, anywhere in the world</b>. You're playing as <b>${esc(myNetName())}</b>.</p>
     <div class="opt"><div class="lab">Time control</div>${modes}</div>
     <div class="netchoice">
-      <div class="nc"><h3>${ic('bolt')} Quick match</h3><p>Get paired with another player who's looking for a ${esc(m.name)}${m.t?' '+m.sub:''} game.</p><button class="btn pri full" data-o="quick">Find an opponent</button></div>
+      <div class="nc"><h3>${ic('bolt')} Quick match</h3><p>Get paired with another player who's looking for a ${esc(m.name)}${m.t?' '+m.sub:''} game.</p><button class="btn pri full" data-o="quick">Find a rated game</button><button class="btn full" data-o="casualq" style="margin-top:6px">Casual (unrated)</button></div>
       <div class="nc"><h3>${ic('mail')} Invite a friend</h3><p>Get a code and a link to send them.</p>
         <div class="seg sm" id="olColor">${[['w','White'],['b','Black'],['r','Random']].map(([k,l])=>`<button data-v="${k}" class="${ONLINE.color===k?'on':''}">${l}</button>`).join('')}</div>
         <button class="btn full" data-o="invite">Create invite</button></div>
@@ -3924,7 +3979,7 @@ function renderOnline(){
     <div class="nc joinrow"><h3>${ic('key')} Have a code?</h3><div class="jr"><input id="olCode" maxlength="7" placeholder="ABC123" value="${esc(ONLINE.prefill||'')}" autocapitalize="characters"><button class="btn pri" data-o="join">Join</button></div></div>
     ${ONLINE.err?`<div class="neterr">${ic('alert')} ${esc(ONLINE.err)}</div>`:''}`;
   }else if(st==='creating'||st==='joining'){h=`<div class="empty">${st==='joining'?'Joining the game…':'Setting up your game…'}</div>`;}
-  else if(st==='searching'){h=`<div class="empty searching"><div class="spin"></div><span><b>Looking for an opponent…</b><br>${esc(m.name)}${m.t?' '+m.sub:''} · this can take a minute. You'll be matched with the next player who searches.</span></div>
+  else if(st==='searching'){h=`<div class="empty searching"><div class="spin"></div><span><b>Looking for an opponent…</b><br>${esc(m.name)}${m.t?' '+m.sub:''}${ONLINE.p2p?' · unrated':''} · this can take a minute. You'll be matched with the next player who searches.</span></div>
     <button class="btn full" data-o="cancel">Cancel</button>`;}
   else if(st==='invite'){const link=inviteLink(ONLINE.code);
     h=`<p class="lead">Send this to your friend. The game starts as soon as they join.</p>
@@ -3946,6 +4001,8 @@ $('onlineOv').addEventListener('click',e=>{
       const A=window.ChessCoach.authInfo();if(r==='ok'&&ONLINE.prefill&&A.user&&!A.user.anon&&ONLINE.stage==='idle')onlineJoinCode(ONLINE.prefill);
     });}
   else if(a==='quick')onlineHost(true);
+  else if(a==='casualq')p2pQuick();
+  else if(a==='bots'){$('onlineOv').classList.remove('on');openSetup();}
   else if(a==='invite')onlineHost(false);
   else if(a==='join')onlineJoinCode($('olCode').value);
   else if(a==='cancel'){onlineStop(true);renderOnline();}
@@ -4002,7 +4059,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-07c';
+const GAME_VERSION='2026-12-07d';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
