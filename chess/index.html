@@ -1223,9 +1223,10 @@ window.ChessCoach.applyNetPending=()=>{ // a rated online game was left open whe
   try{const P=store.ns&&store.get('netPending',null);if(!P||!P.oppR||(S.net||S.ghost)&&!S.over)return;
     rateOnline(0,1,P.oppR);
     S.card={q:null,title:'Online game counted as a loss',text:`You left your rated game against <b>${esc(P.opp||'your opponent')}</b> before it finished, so it counted as a loss.`};render();}catch(e){}};
-window.ChessCoach.applyPendingCrowns=()=>{ // crowns won on the Medieval King's board
-  try{const P=JSON.parse(localStorage.getItem('cc_pendingCrowns')||'null');if(!P)return;localStorage.removeItem('cc_pendingCrowns');
-    if(!store.ns)return; // not signed in: progress isn't kept
+window.ChessCoach.applyPendingCrowns=guest=>{ // crowns won on the Medieval King's board
+  try{const P=JSON.parse(localStorage.getItem('cc_pendingCrowns')||'null');if(!P)return;
+    if(!store.ns){if(guest)localStorage.removeItem('cc_pendingCrowns');return;} // wait until we know who's signed in; guests don't keep progress
+    localStorage.removeItem('cc_pendingCrowns');
     const all=store.get('crowns',{})||{};let ch=false;for(const id in P)if(P[id]>(all[id]||0)){all[id]=P[id];ch=true;}
     if(ch){store.set('crowns',all);window.ChessCoach.refreshHome&&window.ChessCoach.refreshHome();}}catch(e){}};
 window.ChessCoach.setAccount=(uid,restored)=>{if(store.setAccount(uid,restored)){try{if(typeof S!=='undefined'&&S.mode)render();}catch(e){}window.ChessCoach.refreshHome&&window.ChessCoach.refreshHome();}};
@@ -4262,7 +4263,7 @@ onAuth(async st=>{
   const restored=firstAuth;if(st.ready)firstAuth=false;
   if(st.ready){let uid=st.user&&!st.user.anon?st.user.uid:null;
     try{if(uid)localStorage.setItem('cc_lastUid',uid);else if(st.error){uid=localStorage.getItem('cc_lastUid');if(uid&&uid.startsWith('cf_'))uid=null;}else localStorage.removeItem('cc_lastUid');}catch(e){} // offline: keep using the last account
-    CC.setAccount&&CC.setAccount(uid,restored||!!st.error);if(!st.user||!st.user.cf){CC.applyPendingCrowns();CC.applyNetPending();}}
+    CC.setAccount&&CC.setAccount(uid,restored||!!st.error);if(!st.user||!st.user.cf){CC.applyPendingCrowns(!uid&&!st.error);CC.applyNetPending();}}
   try{if(typeof renderOnline==='function'&&document.getElementById('onlineOv').classList.contains('on'))renderOnline();}catch(e){}
   if(!st.user||st.user.anon){CC.setProfile(null);chess=null;CC.refreshHome&&CC.refreshHome();return;}
   if(st.user.cf){ // username account on our own server: progress syncs there
@@ -4295,7 +4296,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-10v';
+const GAME_VERSION='2026-12-10w';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
