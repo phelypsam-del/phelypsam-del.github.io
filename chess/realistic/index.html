@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Realistic Chess · Knightfall</title>
+<title>Medieval King · Realistic Chess · Knightfall</title>
 <meta name="description" content="Realistic Chess: a free 16x16 chess variant with unicorns, ghosts, crossbowmen, spike mines, castle walls and more. Play against the Medieval King bot in your browser.">
 <link rel="canonical" href="https://phelypsam-del.github.io/chess/realistic/">
 <meta property="og:title" content="Realistic Chess · Knightfall">
@@ -65,7 +65,7 @@ h3{margin:4px 0 0;font-size:15px}
 </style>
 </head>
 <body>
-<header><a class="back" href="../">← Knightfall</a><h1>Realistic Chess</h1></header>
+<header><a class="back" href="../">← Knightfall</a><h1>Medieval King · Realistic Chess</h1></header>
 <div class="app">
   <div class="boardcol">
     <div class="pl" id="topPl"></div>
@@ -298,7 +298,7 @@ $('undo').onclick=()=>{if(busy||!hist.length)return;
   pop();while(hist.length&&(turnW?'w':'b')!==human)pop();
   over=null;sel=null;targets=[];render();if((turnW?'w':'b')!==human)setTimeout(botTurn,300);};
 $('legend').innerHTML='KMQDFHRBNSUGLAZEOIJYTXPVW'.split('').map(t=>`<div>${art('w'+t)}<span><b>${INFO[t][0]}</b> · ${INFO[t][1]}</span></div>`).join('');
-newGame(true);
+newGame(new URLSearchParams(location.search).get('side')!=='b');
 </script>
 </body>
 </html>
