@@ -3322,9 +3322,9 @@ function renderHome(){
   }else if(HOME.view==='coaches'){
     const cur=coachOf(),say=HOME.coachSay&&cur?HOME.coachSay:null;
     v.innerHTML=`${vhead('Coaches')}<p class="lead">Tap a coach to pick him. Your coach gives you pointers in games against the computer, shows what you missed, and talks you through every Game Review.</p>
-    ${say?`<div class="csay">${coachBubble(HOME.sayBy||cur,say,'','',null).replace(HOME.levyEvil&&HOME.sayBy&&HOME.sayBy.id==='gotham'?FACES.gotham.normal:'@@',FACES.levy.normal)}</div>`:cur?`<div class="csay">${coachBubble(cur,'Ready when you are.','Play me from the top of the bots list, or just play: I\'ll be watching your games.','',null)}</div>`:''}
+    ${say?`<div class="csay">${coachBubble(HOME.levyEvil&&HOME.sayBy&&HOME.sayBy.id==='gotham'?Object.assign({},HOME.sayBy,{name:'Levy'}):(HOME.sayBy||cur),say,'','',null).replace(HOME.levyEvil&&HOME.sayBy&&HOME.sayBy.id==='gotham'?FACES.gotham.normal:'@@',FACES.levy.normal)}</div>`:cur?`<div class="csay">${coachBubble(cur,'Ready when you are.','Play me from the top of the bots list, or just play: I\'ll be watching your games.','',null)}</div>`:''}
     <div class="cgrid">${COACHES.map(C=>{const img=C.id==='gotham'?(HOME.levyEvil?FACES.levy.normal:FACES.gotham.normal):C.id==='miller'?MILLER_CUT:FACES[C.id].normal;
-      return`<button class="cpick${cur===C?' on':''}${C.id==='gotham'?' gcard':''}${C.id==='gotham'&&HOME.levyEvil?' evil':''}" data-a="coach-pick" data-coach="${C.id}">${VAPORIZED.has(C.id)?'<span class="sil gone"></span>':`<img class="${C.id==='gotham'?'round':''}" src="${img}" alt="${C.name}">`}<b>${C.id==='gotham'&&HOME.levyEvil?'Evil GothamChess':C.name}</b><small>${C.title} · ${C.elo}</small><span class="cstate">${cur===C?'✓ Your coach':'Tap to pick'}</span></button>`;}).join('')}
+      return`<button class="cpick${cur===C?' on':''}${C.id==='gotham'?' gcard':''}${C.id==='gotham'&&HOME.levyEvil?' evil':''}" data-a="coach-pick" data-coach="${C.id}">${VAPORIZED.has(C.id)?'<span class="sil gone"></span>':`<img class="${C.id==='gotham'?'round':''}" src="${img}" alt="${C.name}">`}<b>${C.id==='gotham'&&HOME.levyEvil?'Levy':C.name}</b><small>${C.title} · ${C.elo}</small><span class="cstate">${cur===C?'✓ Your coach':'Tap to pick'}</span></button>`;}).join('')}
       ${['Strategy coach','Endgame coach','Tactics coach'].map(t=>`<div class="cpick soon"><span class="sil">?</span><b>Coming soon</b><small>${t}</small></div>`).join('')}
       <button class="cpick nocoach${cur?'':' on'}" data-a="coach-pick" data-coach=""><span class="sil">✕</span><b>No coach</b><small>Just the move ratings</small><span class="cstate">${cur?'Choose':'✓ Selected'}</span></button></div>`;
   }else if(HOME.view==='basics'){
@@ -4614,7 +4614,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-10zs';
+const GAME_VERSION='2026-12-10zt';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
