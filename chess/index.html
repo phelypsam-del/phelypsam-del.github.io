@@ -1223,7 +1223,11 @@ window.ChessCoach.applyNetPending=()=>{ // a rated online game was left open whe
   try{const P=store.ns&&store.get('netPending',null);if(!P||!P.oppR||(S.net||S.ghost)&&!S.over)return;
     rateOnline(0,1,P.oppR);
     S.card={q:null,title:'Online game counted as a loss',text:`You left your rated game against <b>${esc(P.opp||'your opponent')}</b> before it finished, so it counted as a loss.`};render();}catch(e){}};
-window.ChessCoach.applyPendingCrowns=guest=>{ // crowns won on the Medieval King's board
+window.ChessCoach.applyPendingCrowns=guest=>{ // crowns and finished games from the Medieval King's board
+  try{const GP=JSON.parse(localStorage.getItem('cc_pendingGames')||'null');
+    if(GP&&GP.length){if(store.ns){localStorage.removeItem('cc_pendingGames');const H=store.get('history',[])||[];
+        for(const g of GP.slice().reverse())if(!H.some(x=>x.t===g.t))H.unshift(g);H.sort((a,b)=>b.t-a.t);store.set('history',H.slice(0,200));window.ChessCoach.refreshHome&&window.ChessCoach.refreshHome();}
+      else if(guest)localStorage.removeItem('cc_pendingGames');}}catch(e){}
   try{const P=JSON.parse(localStorage.getItem('cc_pendingCrowns')||'null');if(!P)return;
     if(!store.ns){if(guest)localStorage.removeItem('cc_pendingCrowns');return;} // wait until we know who's signed in; guests don't keep progress
     localStorage.removeItem('cc_pendingCrowns');
@@ -1472,7 +1476,7 @@ function psychicFogCheck(botScore){
   return null;
 }
 function startGame(side,botId,modeId){
-  if(botId==='mking'){location.href='realistic/?side='+(side==='r'?(Math.random()<.5?'w':'b'):side==='b'?'b':'w');return;} // the Medieval King plays realistic chess (16×16)
+  if(botId==='mking'){location.href='realistic/?side='+(side==='r'?(Math.random()<.5?'w':'b'):side==='b'?'b':'w')+'&mode='+encodeURIComponent(modeId||'casual');return;} // the Medieval King plays realistic chess (16×16)
   forfeitOnline();if(S.netPend)store.set('netPending',null);
   if(botId!=='remote'&&typeof ONLINE!=='undefined'&&ONLINE.code)onlineStop(true);
   resetPos();
@@ -4297,7 +4301,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-10x';
+const GAME_VERSION='2026-12-10y';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();

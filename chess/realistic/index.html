@@ -75,10 +75,29 @@ h3{margin:4px 0 0;font-size:15px}
 .moves{font-size:13px;color:var(--muted);max-height:90px;overflow:auto;font-variant-numeric:tabular-nums}
 .thinking::after{content:'…';animation:dots 1s steps(3) infinite}
 @keyframes dots{0%{content:'.'}50%{content:'..'}100%{content:'…'}}
+
+.qbadge{position:absolute;top:-2%;right:-2%;width:56%;height:56%;border-radius:50%;background:var(--qc);color:#fff;z-index:5;display:flex;align-items:center;justify-content:center;
+  font:900 calc(var(--bs)/52)/1 system-ui,sans-serif;letter-spacing:-.06em;box-shadow:0 1px 0 rgba(0,0,0,.3),0 2px 5px rgba(0,0,0,.35);pointer-events:none}
+.qbadge svg{width:64%!important;height:64%!important}
+.qbadge.pop{animation:qpop .42s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes qpop{0%{transform:scale(0) rotate(-25deg);opacity:0}70%{transform:scale(1.18) rotate(4deg);opacity:1}100%{transform:scale(1)}}
+.sq{overflow:visible}
+.clock{margin-left:10px;font:700 15px/1 ui-monospace,Menlo,monospace;background:#2c2721;border:1px solid var(--line);border-radius:6px;padding:4px 8px;color:#d9cfbf}
+.clock.on{background:#f1e9dc;color:#1d1a15}.clock.low{background:#b3261e;color:#fff}
+.coach{background:var(--panel2);border-radius:10px;padding:10px 12px;border-left:4px solid var(--qc,#6c6457)}
+.coach .t{font-weight:700;display:flex;gap:8px;align-items:center}.coach .x{color:#d9cfbf;font-size:14px;margin-top:3px}
+.qlab{background:var(--qc);color:#fff;border-radius:999px;padding:1px 8px;font-size:12px}
+.rev{background:var(--panel2);border-radius:10px;padding:10px 12px}
+.rev table{width:100%;border-collapse:collapse;font-size:13px}.rev td{padding:2px 4px}.rev td:not(:first-child){text-align:center}
+.rev .acc{font-size:22px;font-weight:800}
+.rev .dotq{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--qc);margin-right:6px}
+.pbar{height:6px;border-radius:3px;background:#3a332b;overflow:hidden}.pbar i{display:block;height:100%;background:var(--accent)}
+.ghostpc{position:fixed;z-index:120;pointer-events:none;transform:translate(-50%,-50%)}.ghostpc svg{width:100%;height:100%}
+.sq.lifted svg{opacity:.35}
 </style>
 </head>
 <body>
-<header><a class="back" href="../">← Knightfall</a><h1>Medieval King · Realistic Chess</h1></header>
+<header><a class="back" href="../">← Knightfall</a><h1>Medieval King · Realistic Chess</h1><span id="modeTag" style="color:var(--muted);font-size:13px"></span></header>
 <div class="app">
   <div class="boardcol">
     <div class="pl" id="topPl"></div>
@@ -95,6 +114,9 @@ h3{margin:4px 0 0;font-size:15px}
       <button class="btn" id="resign">Resign</button>
       <button class="btn pri" id="menu">Menu</button>
     </div>
+    <div class="coach" id="coach" style="display:none"></div>
+    <div class="rev" id="rev" style="display:none"></div>
+    <button class="btn" id="revBtn">Game review</button>
     <div class="btns">
       <button class="btn" id="newW">New game as White</button>
       <button class="btn" id="newB">New game as Black</button>
@@ -107,7 +129,7 @@ h3{margin:4px 0 0;font-size:15px}
   </div>
 </div>
 <div class="endov" id="endOv"><div class="endbox"><img id="endAv" alt=""><h2 id="endT"></h2><div id="endS" style="color:var(--muted)"></div>
-  <button class="btn pri" id="rematch">Rematch (switch sides)</button><button class="btn" id="again">Play again, same side</button><button class="btn" id="review">Look at the board</button><button class="btn" id="endMenu">Back to the menu</button></div></div>
+  <button class="btn pri" id="rematch">Rematch (switch sides)</button><button class="btn" id="again">Play again, same side</button><button class="btn" id="endRev">Game review</button><button class="btn" id="review">Look at the board</button><button class="btn" id="endMenu">Back to the menu</button></div></div>
 <script>
 const CB={"bB": "<svg aria-hidden=\"true\" xmlns=\"http://www.w3.org/2000/svg\" style=\"color-scheme:light only\" viewBox=\"0 0 45 45\"><g fill=\"none\" fill-rule=\"evenodd\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"><g fill=\"#000\" stroke-linecap=\"butt\"><path d=\"M9 36c3.4-1 10.1.4 13.5-2 3.4 2.4 10.1 1 13.5 2 0 0 1.6.5 3 2-.7 1-1.6 1-3 .5-3.4-1-10.1.5-13.5-1-3.4 1.5-10.1 0-13.5 1-1.4.5-2.3.5-3-.5 1.4-2 3-2 3-2z\"/><path d=\"M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z\"/><path d=\"M25 8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0z\"/></g><path stroke=\"#ececec\" stroke-linejoin=\"miter\" d=\"M17.5 26h10M15 30h15m-7.5-14.5v5M20 18h5\"/></g></svg>", "bK": "<svg aria-hidden=\"true\" xmlns=\"http://www.w3.org/2000/svg\" style=\"color-scheme:light only\" viewBox=\"0 0 45 45\"><g fill=\"none\" fill-rule=\"evenodd\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"><path stroke-linejoin=\"miter\" d=\"M22.5 11.6V6\"/><path fill=\"#000\" stroke-linecap=\"butt\" stroke-linejoin=\"miter\" d=\"M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5\"/><path fill=\"#000\" d=\"M11.5 37a22.3 22.3 0 0 0 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10z\"/><path stroke-linejoin=\"miter\" d=\"M20 8h5\"/><path stroke=\"#ececec\" d=\"M32 29.5s8.5-4 6-9.7C34.1 14 25 18 22.5 24.6v2.1-2.1C20 18 9.9 14 7 19.9c-2.5 5.6 4.8 9 4.8 9\"/><path stroke=\"#ececec\" d=\"M11.5 30c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0\"/></g></svg>", "bN": "<svg aria-hidden=\"true\" xmlns=\"http://www.w3.org/2000/svg\" style=\"color-scheme:light only\" viewBox=\"0 0 45 45\"><g fill=\"none\" fill-rule=\"evenodd\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"><path fill=\"#000\" d=\"M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21\"/><path fill=\"#000\" d=\"M24 18c.38 2.91-5.55 7.37-8 9-3 2-2.82 4.34-5 4-1.04-.94 1.41-3.04 0-3-1 0 .19 1.23-1 2-1 0-4 1-4-4 0-2 6-12 6-12s1.89-1.9 2-3.5c-.73-1-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.78-2 2.5-3c1 0 1 3 1 3\"/><path fill=\"#ececec\" stroke=\"#ececec\" d=\"M9.5 25.5a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0m5.43-9.75a.5 1.5 30 1 1-.86-.5.5 1.5 30 1 1 .86.5\"/><path fill=\"#ececec\" stroke=\"none\" d=\"m24.55 10.4-.45 1.45.5.15c3.15 1 5.65 2.49 7.9 6.75S35.75 29.06 35.25 39l-.05.5h2.25l.05-.5c.5-10.06-.88-16.85-3.25-21.34s-5.79-6.64-9.19-7.16z\"/></g></svg>", "bP": "<svg aria-hidden=\"true\" xmlns=\"http://www.w3.org/2000/svg\" style=\"color-scheme:light only\" viewBox=\"0 0 45 45\"><path stroke=\"#000\" stroke-linecap=\"round\" stroke-width=\"1.5\" d=\"M22.5 9a4 4 0 0 0-3.22 6.38 6.48 6.48 0 0 0-.87 10.65c-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47a6.46 6.46 0 0 0-.87-10.65A4.01 4.01 0 0 0 22.5 9z\"/></svg>", "bQ": "<svg aria-hidden=\"true\" xmlns=\"http://www.w3.org/2000/svg\" style=\"color-scheme:light only\" viewBox=\"0 0 45 45\"><g fill-rule=\"evenodd\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"><g stroke=\"none\"><circle cx=\"6\" cy=\"12\" r=\"2.75\"/><circle cx=\"14\" cy=\"9\" r=\"2.75\"/><circle cx=\"22.5\" cy=\"8\" r=\"2.75\"/><circle cx=\"31\" cy=\"9\" r=\"2.75\"/><circle cx=\"39\" cy=\"12\" r=\"2.75\"/></g><path stroke-linecap=\"butt\" d=\"M9 26c8.5-1.5 21-1.5 27 0l2.5-12.5L31 25l-.3-14.1-5.2 13.6-3-14.5-3 14.5-5.2-13.6L14 25 6.5 13.5z\"/><path stroke-linecap=\"butt\" d=\"M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z\"/><path fill=\"none\" stroke-linecap=\"butt\" d=\"M11 38.5a35 35 1 0 0 23 0\"/><path fill=\"none\" stroke=\"#ececec\" d=\"M11 29a35 35 1 0 1 23 0m-21.5 2.5h20m-21 3a35 35 1 0 0 22 0m-23 3a35 35 1 0 0 24 0\"/></g></svg>", "bR": "<svg aria-hidden=\"true\" xmlns=\"http://www.w3.org/2000/svg\" style=\"color-scheme:light only\" viewBox=\"0 0 45 45\"><g fill-rule=\"evenodd\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"><path stroke-linecap=\"butt\" d=\"M9 39h27v-3H9zm3.5-7 1.5-2.5h17l1.5 2.5zm-.5 4v-4h21v4z\"/><path stroke-linecap=\"butt\" stroke-linejoin=\"miter\" d=\"M14 29.5v-13h17v13z\"/><path stroke-linecap=\"butt\" d=\"M14 16.5 11 14h23l-3 2.5zM11 14V9h4v2h5V9h5v2h5V9h4v5z\"/><path fill=\"none\" stroke=\"#ececec\" stroke-linejoin=\"miter\" stroke-width=\"1\" d=\"M12 35.5h21m-20-4h19m-18-2h17m-17-13h17M11 14h23\"/></g></svg>", "wB": "<svg aria-hidden=\"true\" xmlns=\"http://www.w3.org/2000/svg\" style=\"color-scheme:light only\" viewBox=\"0 0 45 45\"><g fill=\"none\" fill-rule=\"evenodd\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"><g fill=\"#fff\" stroke-linecap=\"butt\"><path d=\"M9 36c3.39-.97 10.11.43 13.5-2 3.39 2.43 10.11 1.03 13.5 2 0 0 1.65.54 3 2-.68.97-1.65.99-3 .5-3.39-.97-10.11.46-13.5-1-3.39 1.46-10.11.03-13.5 1-1.35.49-2.32.47-3-.5 1.35-1.94 3-2 3-2z\"/><path d=\"M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z\"/><path d=\"M25 8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0z\"/></g><path stroke-linejoin=\"miter\" d=\"M17.5 26h10M15 30h15m-7.5-14.5v5M20 18h5\"/></g></svg>", "wK": "<svg aria-hidden=\"true\" xmlns=\"http://www.w3.org/2000/svg\" style=\"color-scheme:light only\" viewBox=\"0 0 45 45\"><g fill=\"none\" fill-rule=\"evenodd\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"><path stroke-linejoin=\"miter\" d=\"M22.5 11.63V6M20 8h5\"/><path fill=\"#fff\" stroke-linecap=\"butt\" stroke-linejoin=\"miter\" d=\"M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5\"/><path fill=\"#fff\" d=\"M11.5 37c5.5 3.5 15.5 3.5 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10z\"/><path d=\"M11.5 30c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0\"/></g></svg>", "wN": "<svg aria-hidden=\"true\" xmlns=\"http://www.w3.org/2000/svg\" style=\"color-scheme:light only\" viewBox=\"0 0 45 45\"><g fill=\"none\" fill-rule=\"evenodd\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"><path fill=\"#fff\" d=\"M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21\"/><path fill=\"#fff\" d=\"M24 18c.38 2.91-5.55 7.37-8 9-3 2-2.82 4.34-5 4-1.042-.94 1.41-3.04 0-3-1 0 .19 1.23-1 2-1 0-4.003 1-4-4 0-2 6-12 6-12s1.89-1.9 2-3.5c-.73-.994-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.78-1.992 2.5-3c1 0 1 3 1 3\"/><path fill=\"#000\" d=\"M9.5 25.5a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0m5.433-9.75a.5 1.5 30 1 1-.866-.5.5 1.5 30 1 1 .866.5\"/></g></svg>", "wP": "<svg aria-hidden=\"true\" xmlns=\"http://www.w3.org/2000/svg\" style=\"color-scheme:light only\" viewBox=\"0 0 45 45\"><path fill=\"#fff\" stroke=\"#000\" stroke-linecap=\"round\" stroke-width=\"1.5\" d=\"M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z\"/></svg>", "wQ": "<svg aria-hidden=\"true\" xmlns=\"http://www.w3.org/2000/svg\" style=\"color-scheme:light only\" viewBox=\"0 0 45 45\"><g fill=\"#fff\" fill-rule=\"evenodd\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"><path d=\"M8 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0m16.5-4.5a2 2 0 1 1-4 0 2 2 0 1 1 4 0M41 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0M16 8.5a2 2 0 1 1-4 0 2 2 0 1 1 4 0M33 9a2 2 0 1 1-4 0 2 2 0 1 1 4 0\"/><path stroke-linecap=\"butt\" d=\"M9 26c8.5-1.5 21-1.5 27 0l2-12-7 11V11l-5.5 13.5-3-15-3 15-5.5-14V25L7 14z\"/><path stroke-linecap=\"butt\" d=\"M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z\"/><path fill=\"none\" d=\"M11.5 30c3.5-1 18.5-1 22 0M12 33.5c6-1 15-1 21 0\"/></g></svg>", "wR": "<svg aria-hidden=\"true\" xmlns=\"http://www.w3.org/2000/svg\" style=\"color-scheme:light only\" viewBox=\"0 0 45 45\"><g fill=\"#fff\" fill-rule=\"evenodd\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"><path stroke-linecap=\"butt\" d=\"M9 39h27v-3H9zm3-3v-4h21v4zm-1-22V9h4v2h5V9h5v2h5V9h4v5\"/><path d=\"m34 14-3 3H14l-3-3\"/><path stroke-linecap=\"butt\" stroke-linejoin=\"miter\" d=\"M31 17v12.5H14V17\"/><path d=\"m31 29.5 1.5 2.5h-20l1.5-2.5\"/><path fill=\"none\" stroke-linejoin=\"miter\" d=\"M11 14h23\"/></g></svg>"};
 /* ---------- piece art (drawn to match the "chess if it was realistic" set) ---------- */
@@ -252,7 +274,88 @@ function botMove(b,w,ms_budget,prev){
 const $=id=>document.getElementById(id);
 const FILES='abcdefghijklmnop';
 const sqName=i=>FILES[i&15]+(16-(i>>4));
-let view=null,START=null,assists=0,crownsWon=0; // view = number of moves shown while browsing (null = live)
+let view=null,START=null,assists=0,crownsWon=0,hints=0,takebacks=0,REV=null,QBKEY='',recorded=false;
+/* ---- same features as every Knightfall bot: sounds, clocks, move grades, game review, history ---- */
+const AUSET=(()=>{try{return Object.assign({sfx:true,vol:.8},JSON.parse(localStorage.getItem('cc_audio')||'{}'));}catch(e){return{sfx:true,vol:.8};}})();
+let ACX=null;
+function sfx(n){if(!AUSET.sfx||document.hidden)return;try{ACX=ACX||new (window.AudioContext||window.webkitAudioContext)();if(ACX.state!=='running')ACX.resume();
+  const c=ACX,t=c.currentTime+.01,out=c.createGain();out.gain.value=AUSET.vol??.8;out.connect(c.destination);
+  const tone=(tt,f,d,type,v,to)=>{const o=c.createOscillator(),g=c.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,tt);if(to)o.frequency.exponentialRampToValueAtTime(to,tt+d);g.gain.setValueAtTime(v,tt);g.gain.exponentialRampToValueAtTime(.0001,tt+d);o.connect(g);g.connect(out);o.start(tt);o.stop(tt+d+.02);};
+  const nz=(tt,d,f,v)=>{const b=c.createBuffer(1,Math.max(1,c.sampleRate*d|0),c.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*(1-i/a.length);
+    const s2=c.createBufferSource();s2.buffer=b;const fl=c.createBiquadFilter();fl.type='bandpass';fl.frequency.value=f;const g=c.createGain();g.gain.value=v;s2.connect(fl);fl.connect(g);g.connect(out);s2.start(tt);};
+  const wood=(tt,v,pi)=>{nz(tt,.045,2100*pi,v*.9);tone(tt,190*pi,.07,'sine',v*.8,120*pi);};
+  const bell=(tt,f,v)=>{tone(tt,f,.6,'triangle',v);tone(tt,f*2,.4,'sine',v*.3);};
+  ({move:()=>wood(t,.7,1),capture:()=>{wood(t,.75,.82);nz(t+.012,.09,900,.45);tone(t,95,.12,'sine',.5,60);},shoot:()=>{nz(t,.12,3200,.35);tone(t+.05,95,.12,'sine',.45,60);},
+    start:()=>{bell(t,294,.14);bell(t+.12,440,.12);bell(t+.24,587,.12);},win:()=>[523,659,784,1047].forEach((f,i)=>bell(t+i*.11,f,.15)),lose:()=>[392,311,262,196].forEach((f,i)=>tone(t+i*.22,f,.5,'triangle',.14)),
+    good:()=>{bell(t,659,.12);bell(t+.08,988,.1);},nope:()=>tone(t,140,.12,'triangle',.2,100),tick:()=>tone(t,1500,.03,'square',.05),undo:()=>{nz(t,.08,1500,.25);tone(t,300,.1,'sine',.18,520);}})[n]?.();}catch(e){}}
+// time control picked in Knightfall's menu
+const MODES={casual:{name:'Casual',t:0,inc:0},bullet:{name:'Bullet 1 + 0',t:60,inc:0},blitz3:{name:'Blitz 3 + 2',t:180,inc:2},blitz5:{name:'Blitz 5 + 0',t:300,inc:0},rapid:{name:'Rapid 10 + 0',t:600,inc:0}};
+const MODE_ID=MODES[new URLSearchParams(location.search).get('mode')]?new URLSearchParams(location.search).get('mode'):'casual',MODE=MODES[MODE_ID];
+let CLOCK={w:0,b:0},clockOn=false,tickLast=0;
+const fmtClock=ms=>{ms=Math.max(0,ms);const s=Math.ceil(ms/1000);return ms<10000?(ms/1000).toFixed(1):Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
+function clockTick(){if(!MODE.t||over||!clockOn)return;const now=performance.now(),side=turnW?'w':'b';CLOCK[side]-=now-tickLast;tickLast=now;
+  if(CLOCK[side]<=0){CLOCK[side]=0;GID++;busy=false;over={winner:side==='w'?'b':'w',time:true};say(pick(over.winner===human?'lose':'win'));render();showEnd();return;}
+  drawClocks();}
+setInterval(clockTick,100);
+function drawClocks(){if(!MODE.t)return;for(const[id,side]of[['clkTop',human==='w'?'b':'w'],['clkBot',human]]){const el=$(id);if(!el)continue;el.textContent=fmtClock(CLOCK[side]);
+  el.classList.toggle('on',!over&&clockOn&&(turnW?'w':'b')===side);el.classList.toggle('low',CLOCK[side]<10000);}}
+function afterMoveClock(side){if(!MODE.t)return;const now=performance.now();if(clockOn){CLOCK[side]-=now-tickLast;CLOCK[side]+=MODE.inc*1000;}tickLast=now;if(hist.length>=2&&!clockOn){clockOn=true;tickLast=now;}}
+// move grades (the same scale as Knightfall's coach)
+const QCOL={brilliant:['Brilliant','#1fb8a6'],great:['Great','#5b9be6'],best:['Best','#3fd18f'],excellent:['Excellent','#69c46f'],good:['Good','#a7c75a'],inacc:['Inaccuracy','#e8b93c'],mistake:['Mistake','#ea8435'],blunder:['Blunder','#e5463f']};
+const QSYM={brilliant:'!!',great:'!',best:'<svg viewBox="0 0 24 24"><path d="M12 2.8l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.7 6.4 19.8l1.3-6.2L3 9.3l6.3-.7z" fill="currentColor"/></svg>',
+  excellent:'<svg viewBox="0 0 24 24"><path d="M2 11h4v10H2zM8 21h9.5c.9 0 1.6-.6 1.9-1.4l2.4-6.6c.3-1-.4-2-1.4-2H15l1-4.6c.2-1.1-.6-2.1-1.7-2.1L8 11z" fill="currentColor"/></svg>',
+  good:'<svg viewBox="0 0 24 24"><path d="M4.5 12.5l5 5 10-11" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',inacc:'?!',mistake:'?',blunder:'??'};
+const classify=(loss,isBest)=>isBest||loss<=8?'best':loss<=40?'excellent':loss<=100?'good':loss<=200?'inacc':loss<=400?'mistake':'blunder';
+const sameMove=(a,b)=>a.f===b.f&&a.t===b.t&&a.kind===b.kind;
+function gradeMove(b,w,m){ // grade m (not yet played) in position b for side w
+  const ms=gen(b,w);DEADLINE=performance.now()+400;ABORT=false;NODES=0;
+  const sc=ms.map(x=>{if(x.cap&&x.kind!=='swap'&&x.cap[1]==='K')return 50000;const u=make(b,x);const v=-qs(b,!w,-1e9,1e9,3);unmake(b,u);return v;});
+  let best=-1e9,bi=0;sc.forEach((v,i)=>{if(v>best){best=v;bi=i;}});
+  const mi=ms.findIndex(x=>sameMove(x,m));const mine=mi>=0?sc[mi]:best,loss=Math.max(0,best-mine);
+  let q=classify(loss,mi===bi);
+  if(q==='best'){ // a sacrifice that is still the best move = brilliant; the only move that holds = great
+    const pv=VAL[b[m.f][1]]||0,gain=m.cap&&m.kind!=='swap'?VAL[m.cap[1]]:0;let sac=false;
+    if(pv>=300&&best>-150&&m.kind==='move'){const u=make(b,m);
+      for(const x of gen(b,!w)){if(x.t!==m.t||!x.cap||x.kind==='swap')continue;const u2=make(b,x);const re=gen(b,w).some(y=>y.t===m.t&&y.cap&&y.kind!=='swap');unmake(b,u2);
+        if(pv-gain-(re?VAL[b[x.f][1]]:0)>=200){sac=true;break;}}
+      unmake(b,u);}
+    const second=Math.max(-1e9,...sc.filter((_,i)=>i!==bi));
+    if(sac)q='brilliant';else if(sc.length>1&&second<=best-150&&best>-300)q='great';
+  }
+  const bm=ms[bi];return{q,loss,best:bm&&!sameMove(bm,m)?mtext(bm,b[bm.f]):''};
+}
+function accOf(list){return list.length?Math.round(100*list.reduce((a,d)=>a+Math.max(0,1-Math.min(d.loss,400)/400),0)/list.length):null;}
+function coachCard(k){ // the grade card for the move shown (k = plies shown)
+  const el=$('coach');const h=k>0&&hist[k-1];const d=h&&(REV&&REV.done?REV.data[k-1]:h.g);
+  if(!d){el.style.display='none';return;}
+  const[lab,col]=QCOL[d.q],mine=(k-1)%2===(human==='w'?0:1),who=mine?'You':'The Medieval King',mt=h.moveText;
+  const txt=d.q==='brilliant'?`${who} gave up material, and it's the strongest move on the board!`:d.q==='great'?'The only move that keeps the position together.':d.q==='best'?'That was the strongest move here.':
+    `${who} played ${mt}. Better was <b>${d.best||'another move'}</b>${d.loss>=100?` (about ${(d.loss/100).toFixed(1)} points of material)`:''}.`;
+  el.style.display='';el.style.setProperty('--qc',col);el.innerHTML=`<div class="t"><span class="qlab" style="--qc:${col}">${lab}</span>${Math.ceil(k/2)}${k%2?'.':'…'} ${mt}</div><div class="x">${txt}</div>`;
+}
+function startReview(){
+  $('endOv').classList.remove('on');if(!hist.length)return;
+  const n=hist.length,R={data:new Array(n),done:false,prog:0,gid:GID};REV=R;view=0;sel=null;targets=[];render();
+  let i=0;const step=()=>{if(REV!==R)return;const t0=performance.now();
+    while(i<n&&performance.now()-t0<60){const b=(i===0?START:hist[i-1].snap).slice();R.data[i]=hist[i].g&&i%2===(human==='w'?0:1)?hist[i].g:gradeMove(b,i%2===0,hist[i].m);i++;}
+    R.prog=i/n;drawReview();if(i<n)setTimeout(step,0);else{R.done=true;const side=w=>R.data.filter((d,j)=>j%2===(w?0:1));R.acc={w:accOf(side(true)),b:accOf(side(false))};
+      R.cnt={w:{},b:{}};R.data.forEach((d,j)=>{const c=R.cnt[j%2?'b':'w'];c[d.q]=(c[d.q]||0)+1;});sfx('good');render();}};
+  setTimeout(step,30);
+}
+function drawReview(){const el=$('rev');if(!REV){el.style.display='none';$('revBtn').textContent='Game review';return;}
+  el.style.display='';$('revBtn').textContent='Close review';
+  if(!REV.done){el.innerHTML=`<b>Reviewing the game…</b><div class="pbar" style="margin-top:8px"><i style="width:${Math.round(REV.prog*100)}%"></i></div>`;return;}
+  const you=human,him=human==='w'?'b':'w';
+  el.innerHTML=`<table><tr><td></td><td><b>You</b></td><td><b>Medieval King</b></td></tr><tr><td>Accuracy</td><td class="acc">${REV.acc[you]??'—'}%</td><td class="acc">${REV.acc[him]??'—'}%</td></tr>
+    ${Object.keys(QCOL).map(q=>`<tr><td><span class="dotq" style="--qc:${QCOL[q][1]}"></span>${QCOL[q][0]}</td><td>${REV.cnt[you][q]||0}</td><td>${REV.cnt[him][q]||0}</td></tr>`).join('')}</table>
+    <small style="color:var(--muted)">Use ◀ ▶ (or the arrow keys) to step through the moves.</small>`;}
+function recordGame(){ // hand the finished game to Knightfall so it shows in your history and record
+  if(recorded||!over||hist.length<2)return;recorded=true;
+  const won=over.winner===human,mine=hist.map(h=>h.g).filter(Boolean);
+  const rec={t:Date.now(),local:false,net:null,online:false,bot:'mking',score:won?1:0,winner:over.winner,type:over.resign?'resign':over.time?'time':'mate',mode:MODE_ID,rated:false,r0:null,r1:null,
+    acc:accOf(mine),opening:'Realistic chess (16×16)',moves:Math.ceil(hist.length/2),side:human,crowns:won?crownsWon:0,hints,takebacks};
+  try{const k='cc_pendingGames',L=JSON.parse(localStorage.getItem(k)||'[]');L.unshift(rec);localStorage.setItem(k,JSON.stringify(L.slice(0,20)));}catch(e){}
+} // view = number of moves shown while browsing (null = live)
 let B,turnW,human,hist,sel=null,targets=[],last=null,over=null,flip=false,busy=false,moveTexts=[];
 const LINES={hi:['Kneel before the crown.','In a real war, the king gets no warning. There is no check in my kingdom.','Sixteen ranks, two walls, one rightful king.'],
   cap:['Casualties of war.','History is written by the side with more crossbows.','That one won\'t be coming home.'],shoot:['Crossbowmen, LOOSE!','Thwip. Next.','Range beats bravery.'],
@@ -260,10 +363,11 @@ const LINES={hi:['Kneel before the crown.','In a real war, the king gets no warn
   win:['Your king is my prisoner now. Long live the crown!','Victory! Raise the banners and ring the bells!'],lose:['My crown… taken. You fought like a true knight.','Retreat! RETREAT! The kingdom falls.'],think:['Consulting the royal council','Counting crossbows','Sending scouts past the walls','Studying the map','Stroking his beard'],idle:['Hmm. Yes.','As I planned.','Onward!','The crown sees all.']};
 const pick=k=>LINES[k][Math.floor(Math.random()*LINES[k].length)];
 function say(t){$('chat').textContent=t;}
-function newGame(asWhite){GID++;busy=false;assists=0;crownsWon=0;view=null;START=setup();$('endOv').classList.remove('on');B=setup();turnW=true;human=asWhite?'w':'b';flip=!asWhite;hist=[];sel=null;targets=[];last=null;over=null;moveTexts=[];say(pick('hi'));render();if(!asWhite)setTimeout(botTurn,400);}
+function newGame(asWhite){GID++;busy=false;assists=0;crownsWon=0;hints=0;takebacks=0;REV=null;recorded=false;CLOCK={w:MODE.t*1000,b:MODE.t*1000};clockOn=false;setTimeout(()=>sfx('start'),50);view=null;START=setup();$('endOv').classList.remove('on');B=setup();turnW=true;human=asWhite?'w':'b';flip=!asWhite;hist=[];sel=null;targets=[];last=null;over=null;moveTexts=[];say(pick('hi'));render();if(!asWhite)setTimeout(botTurn,400);}
 function mtext(m,p){const t=p[1],nm=t==='P'?'':t;return m.kind==='shoot'?`${t}${sqName(m.f)}↠${sqName(m.t)}`:m.kind==='swap'?`J${sqName(m.f)}⇄${sqName(m.t)}`:`${nm}${sqName(m.f)}${m.cap?'x':'-'}${sqName(m.t)}${m.promo?'=Q':''}`;}
 function play(m){
-  const p=B[m.f],cap=m.cap;const u=make(B,m);hist.push({u,last,moveText:mtext(m,p),snap:B.slice(),m});moveTexts.push(mtext(m,p));view=null;
+  const p=B[m.f],cap=m.cap,mover=turnW?'w':'b';const g=mover===human&&!REV?gradeMove(B.slice(),turnW,m):null;const u=make(B,m);hist.push({u,last,moveText:mtext(m,p),snap:B.slice(),m,g});REV=null;
+  afterMoveClock(mover);sfx(m.kind==='shoot'?'shoot':cap&&m.kind!=='swap'?'capture':'move');if(g&&/brilliant|great/.test(g.q))setTimeout(()=>sfx('good'),140);moveTexts.push(mtext(m,p));view=null;
   last=m;turnW=!turnW;sel=null;targets=[];
   if(m.kind==='shoot')shootFx(m.f,m.t);
   if(cap&&m.kind!=='swap'&&cap[1]==='K'){over={winner:p[0]};}
@@ -282,23 +386,27 @@ function drawMat(b){const d=Math.round(matScore(b)/100),f=50+50*Math.tanh(d/18);
   bar.classList.toggle('wlead',d>=0!==flipBar);bar.classList.toggle('blead',d>=0===flipBar);$('mlab').textContent=d?(d>0?'+':'−')+Math.abs(d):'=';
   bar.title=d?(d>0?'White':'Black')+' is up '+Math.abs(d)+' points of material':'Material is even';}
 function render(){
-  const bd=$('board');let h='';const SB=shownBoard(),SL=shownLast();document.body.classList.toggle('viewing',view!=null);
+  const bd=$('board');let h='';const SB=shownBoard(),SL=shownLast();
+  const KP=view==null?hist.length:view,KD=KP>0&&hist[KP-1]?(REV&&REV.done?REV.data[KP-1]:hist[KP-1].g):null;let QB=null;
+  if(KD&&SL){const key=GID+':'+KP+':'+KD.q;QB={sq:SL.t,q:KD.q,pop:key!==QBKEY};QBKEY=key;}document.body.classList.toggle('viewing',view!=null);
   for(let k=0;k<N*N;k++){const sq=flip?255-k:k,r=sq>>4,c=sq&15,p=SB[sq];const cls=['sq',(r+c)%2?'d':'l'];
     if((r===7||r===8)&&(c===7||c===8))cls.push('gate');
     if(SL&&(sq===SL.f||sq===SL.t))cls.push('last');if(view==null&&sel===sq)cls.push('sel');
     const tg=view==null&&targets.find(m=>m.t===sq);if(tg){cls.push('tgt');if(tg.kind==='shoot')cls.push('shoot');else if(tg.kind==='swap')cls.push('swap');else if(tg.cap)cls.push('cap');}
     const tier=r===0?4:r===1?3:r===14?2:r===15?1:0;if(tier)cls.push('tier');
     let inner=(p?art(p):'')+(tier?`<span class="tnum">${tier}</span>`:'');
+    if(QB&&sq===QB.sq)inner+=`<span class="qbadge${QB.pop?' pop':''}" style="--qc:${QCOL[QB.q][1]}" title="${QCOL[QB.q][0]}">${QSYM[QB.q]}</span>`;
     if((flip?r===0:r===15))inner+=`<span class="coord fl">${FILES[c]}</span>`;if((flip?c===15:c===0)&&!tier)inner+=`<span class="coord rk">${16-r}</span>`;
     h+=`<div class="${cls.join(' ')}" data-sq="${sq}">${inner}</div>`;}
   bd.innerHTML=h;drawGate();
   const st=$('status');st.className='status';
-  if(over){const won=over.winner===human;st.textContent=over.resign?(won?'The Medieval King resigned. You win!':'You resigned. The Medieval King wins.'):won?'You captured the king. You win!':'Your king was captured. The Medieval King wins.';st.classList.add(won?'win':'lose');}
+  if(over){const won=over.winner===human;st.textContent=over.time?(won?'The Medieval King ran out of time. You win!':'You ran out of time. The Medieval King wins.'):over.resign?(won?'The Medieval King resigned. You win!':'You resigned. The Medieval King wins.'):won?'You captured the king. You win!':'Your king was captured. The Medieval King wins.';st.classList.add(won?'win':'lose');}
   else if(busy){st.innerHTML='<span class="thinking">The Medieval King is thinking</span>';}
   else st.textContent=(turnW?'w':'b')===human?'Your move':'Waiting…';
   const mat=side=>B.reduce((s,p)=>s+(p&&p[0]===side&&!'KWV'.includes(p[1])?1:0),0);
   const you=`<span>You</span><small>(${human==='w'?'White':'Black'})</small><span class="caps">${mat(human)} pieces</span>`,him=`<span>Medieval King</span><small>200</small><small>(${human==='w'?'Black':'White'})</small><span class="caps">${mat(human==='w'?'b':'w')} pieces</span>`;
-  $('topPl').innerHTML=him;$('botPl').innerHTML=you;
+  $('topPl').innerHTML=him+(MODE.t?'<span class="clock" id="clkTop"></span>':'');$('botPl').innerHTML=you+(MODE.t?'<span class="clock" id="clkBot"></span>':'');drawClocks();
+  coachCard(KP);drawReview();
   const cur=view==null?moveTexts.length:view;
   $('moves').innerHTML=moveTexts.map((t,i)=>(i%2?'':`${i/2+1}. `)+`<span class="mv${i+1===cur?' cur':''}" data-ply="${i+1}">${t}</span>`).join('  ');
   if(view==null)$('moves').scrollTop=1e6;else{const c=$('moves').querySelector('.cur');c&&c.scrollIntoView({block:'nearest'});}
@@ -317,16 +425,27 @@ $('navRow').addEventListener('click',e=>{const b=e.target.closest('[data-nav]');
 $('moves').addEventListener('click',e=>{const m=e.target.closest('[data-ply]');if(m)setView(+m.dataset.ply);});
 addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,textarea')||$('endOv').classList.contains('on'))return;
   const k=e.key;if(k==='ArrowLeft')stepView(-1);else if(k==='ArrowRight')stepView(1);else if(k==='ArrowUp')setView(0);else if(k==='ArrowDown')setView(null);else return;e.preventDefault();});
-$('board').addEventListener('click',e=>{
+function humanDo(tg){const {cap}=play(tg);
+  if(cap&&tg.kind!=='swap'&&cap[1]==='W')say(pick('wall'));else if(cap&&tg.kind!=='swap'&&Math.random()<.6)say(pick('lost'));
+  render();if(!over)setTimeout(botTurn,250);else{say(pick('lose'));showEnd();}}
+// tap a piece then a square, or drag it there (like the normal Knightfall board)
+let DRAG=null;
+$('board').addEventListener('pointerdown',e=>{
   if(view!=null){setView(null);return;}
   const el=e.target.closest('.sq');if(!el||over||busy||(turnW?'w':'b')!==human)return;const sq=+el.dataset.sq,p=B[sq];
-  const tg=targets.find(m=>m.t===sq);
-  if(sel!=null&&tg){const {cap}=play(tg);
-    if(cap&&tg.kind!=='swap'&&cap[1]==='W')say(pick('wall'));else if(cap&&tg.kind!=='swap'&&Math.random()<.6)say(pick('lost'));
-    render();if(!over)setTimeout(botTurn,250);else{say(pick('lose'));showEnd();}return;}
-  if(p&&p[0]===human){sel=sq;targets=gen(B,human==='w').filter(m=>m.f===sq);}else{sel=null;targets=[];}
-  render();
+  const tg=sel!=null&&targets.find(m=>m.t===sq);
+  if(tg){humanDo(tg);return;}
+  if(p&&p[0]===human){sel=sq;targets=gen(B,human==='w').filter(m=>m.f===sq);render();
+    DRAG={from:sq,x:e.clientX,y:e.clientY,ghost:null,size:el.getBoundingClientRect().width};}
+  else{sel=null;targets=[];render();}
 });
+addEventListener('pointermove',e=>{if(!DRAG)return;
+  if(!DRAG.ghost){if(Math.hypot(e.clientX-DRAG.x,e.clientY-DRAG.y)<6)return;const g=document.createElement('div');g.className='ghostpc';g.innerHTML=art(B[DRAG.from]);
+    g.style.width=g.style.height=DRAG.size*1.25+'px';document.body.appendChild(g);DRAG.ghost=g;const c=$('board').children[flip?255-DRAG.from:DRAG.from];c&&c.classList.add('lifted');}
+  DRAG.ghost.style.left=e.clientX+'px';DRAG.ghost.style.top=e.clientY+'px';});
+addEventListener('pointerup',e=>{if(!DRAG)return;const d=DRAG;DRAG=null;if(!d.ghost)return;d.ghost.remove();
+  const el=document.elementFromPoint(e.clientX,e.clientY),sqEl=el&&el.closest&&el.closest('#board .sq');
+  const tg=sqEl&&targets.find(m=>m.t===+sqEl.dataset.sq);if(tg&&!over&&!busy){humanDo(tg);return;}render();});
 let GID=0;
 const crownSVG='<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z" fill="#e9b949" stroke="#8a6512" stroke-width="1.2" stroke-linejoin="round"/></svg>';
 const crownsHTML=n=>[0,1,2].map(i=>`<span style="opacity:${i<n?1:.25}">${crownSVG}</span>`).join('');
@@ -335,9 +454,9 @@ function recordWin(){ // hand the crowns to Knightfall: it saves them to your ac
   try{const k='cc_pendingCrowns',P=JSON.parse(localStorage.getItem(k)||'{}');P.mking=Math.max(P.mking||0,crownsWon);localStorage.setItem(k,JSON.stringify(P));}catch(e){}
 }
 function showEnd(){
-  if(!over)return;const won=over.winner===human;if(won&&!crownsWon)recordWin();
+  if(!over)return;const won=over.winner===human;if(won&&!crownsWon)recordWin();recordGame();setTimeout(()=>sfx(won?'win':'lose'),300);
   $('endAv').src=$('botAv').querySelector('img').src;
-  $('endT').textContent=over.resign?(won?'The Medieval King resigns!':'You resigned'):won?'You captured the king!':'Your king was captured';
+  $('endT').textContent=over.resign?(won?'The Medieval King resigns!':'You resigned'):over.time?(won?'The Medieval King ran out of time!':'You ran out of time'):won?'You captured the king!':'Your king was captured';
   $('endS').innerHTML=won?`Victory! The kingdom is yours.<div style="margin-top:8px">${crownsHTML(crownsWon)}</div><small>${crownsWon} crown${crownsWon>1?'s':''}${assists?` (hints and takebacks cost one each)`:''}. Saved when you go back to the menu${''}.</small>`:'The Medieval King wins this battle.';
   setTimeout(()=>$('endOv').classList.add('on'),over.resign?100:900);
 }
@@ -345,7 +464,7 @@ let hintT=null;
 function showHint(){
   if(over||busy||(turnW?'w':'b')!==human)return;
   const keep={...BOT};Object.assign(BOT,{depth:3,noise:0,miss:0});
-  const m=botMove(B,turnW,900,null);Object.assign(BOT,keep);if(!m)return;assists++;render();
+  const m=botMove(B,turnW,900,null);Object.assign(BOT,keep);if(!m)return;assists++;hints++;render();
   sel=null;targets=[];render();
   const els=$('board').children,at=sq=>els[flip?255-sq:sq];at(m.f).classList.add('hintf');at(m.t).classList.add('hintt');
   say('A wise general would move the '+INFO[B[m.f][1]][0]+' from '+sqName(m.f)+'… but you didn\'t hear it from me.');
@@ -372,19 +491,22 @@ $('endMenu').onclick=()=>{location.href='../?pick=mking';};
 $('rematch').onclick=()=>{$('endOv').classList.remove('on');newGame(human!=='w');};
 $('again').onclick=()=>{$('endOv').classList.remove('on');newGame(human==='w');};
 $('review').onclick=()=>$('endOv').classList.remove('on');
+$('endRev').onclick=startReview;
+$('revBtn').onclick=()=>{if(REV){REV=null;view=null;render();}else startReview();};
 $('flip').onclick=()=>{flip=!flip;render();};
-$('undo').onclick=()=>{if(busy||!hist.length)return;view=null;if(!over)assists++;
+$('undo').onclick=()=>{if(busy||!hist.length)return;view=null;REV=null;if(!over){assists++;takebacks++;}sfx('undo');
   const pop=()=>{const h=hist.pop();unmake(B,h.u);last=h.last;turnW=!turnW;moveTexts.pop();};
   pop();while(hist.length&&(turnW?'w':'b')!==human)pop();
   over=null;sel=null;targets=[];render();if((turnW?'w':'b')!==human)setTimeout(botTurn,300);};
 $('legend').innerHTML='KMQDFHRBNSUGLAZEOIJYTXPVW'.split('').map(t=>`<div>${art('w'+t)}<span><b>${INFO[t][0]}</b> · ${INFO[t][1]}</span></div>`).join('');
+$('modeTag').textContent=MODE.name;
 newGame(new URLSearchParams(location.search).get('side')!=='b');
 </script>
 <div id="updBar" style="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:200;background:#2c2721;border:1px solid #e9b949;border-radius:12px;padding:10px 14px;display:none;align-items:center;gap:10px;box-shadow:0 10px 30px #000a;font-weight:600">
   <span id="updTxt"></span><button id="updBtn" class="btn pri" style="padding:6px 12px">Refresh</button><button id="updX" class="btn" style="padding:6px 10px" aria-label="Close">✕</button></div>
 <script>
 {
-const PAGE_VERSION='2026-12-10j';
+const PAGE_VERSION='2026-12-10k';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.textContent=t;document.getElementById('updBtn').hidden=!btn;bar.style.display='flex';};
 document.getElementById('updBtn').onclick=()=>location.reload();
