@@ -367,8 +367,8 @@ $('hint').onclick=showHint;
 $('resign').onclick=()=>{if(over)return;
   if(Date.now()-resignArm>3000){resignArm=Date.now();$('resign').textContent='Sure?';setTimeout(()=>{$('resign').textContent='Resign';},3000);return;}
   resignArm=0;$('resign').textContent='Resign';GID++;busy=false;over={winner:human==='w'?'b':'w',resign:true};say(pick('win'));render();showEnd();};
-$('menu').onclick=()=>{location.href='../';};
-$('endMenu').onclick=()=>{location.href='../';};
+$('menu').onclick=()=>{location.href='../?pick=mking';}; // back to the opponent list, like every other bot
+$('endMenu').onclick=()=>{location.href='../?pick=mking';};
 $('rematch').onclick=()=>{$('endOv').classList.remove('on');newGame(human!=='w');};
 $('again').onclick=()=>{$('endOv').classList.remove('on');newGame(human==='w');};
 $('review').onclick=()=>$('endOv').classList.remove('on');
@@ -384,7 +384,7 @@ newGame(new URLSearchParams(location.search).get('side')!=='b');
   <span id="updTxt"></span><button id="updBtn" class="btn pri" style="padding:6px 12px">Refresh</button><button id="updX" class="btn" style="padding:6px 10px" aria-label="Close">✕</button></div>
 <script>
 {
-const PAGE_VERSION='2026-12-10i';
+const PAGE_VERSION='2026-12-10j';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.textContent=t;document.getElementById('updBtn').hidden=!btn;bar.style.display='flex';};
 document.getElementById('updBtn').onclick=()=>location.reload();

@@ -4238,6 +4238,7 @@ $('onlineOv').addEventListener('click',e=>{
 resetPos();S={gid:0,human:null,bot:botById(pref.bot),mode:modeById('casual'),hist:[],keys:[posKey()],over:null,busy:false,flip:false,sel:null,targets:[],evalW:0,legal:[],clock:{w:0,b:0},
   card:{q:null,title:'Welcome',text:'Pick a mode and an opponent to begin.'},chat:null};
 render();openHome();
+(()=>{try{const id=new URLSearchParams(location.search).get('pick');if(id&&SPECIALS.concat(BOTS).some(b=>b.id===id)){history.replaceState(null,'',location.pathname);pref.bot=id;store.set('bot',id);setTimeout(()=>openSetup(),50);}}catch(e){}})(); // came back from the Medieval King's board: show the opponent list
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('../sw.js',{scope:'../'}).catch(()=>{}));
 </script>
 <script type="module">
@@ -4296,7 +4297,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-10w';
+const GAME_VERSION='2026-12-10x';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
