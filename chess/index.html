@@ -2815,6 +2815,7 @@ function renderHome(){
         ${navigator.onLine?`<button class="hbtn" data-a="online"><span class="hic lt">${pieceHTML('k')}</span><span><b>Play online</b><small>Vs anyone, anywhere · sign in for rated games</small></span></button>`
           :`<button class="hbtn" disabled style="opacity:.55"><span class="hic lt">${pieceHTML('k')}</span><span><b>Play online</b><small>You're offline · computer opponents only</small></span></button>`}
         <button class="hbtn" data-a="friend">${icon('P')}<span><b>Pass &amp; play</b><small>2 players taking turns on this screen</small></span></button>
+        <a class="hbtn" href="realistic/" style="text-decoration:none;color:inherit">${icon('R')}<span><b>Realistic chess</b><small>16×16 · crossbows, ghosts, walls · vs the Medieval King</small></span></a>
         <h4 class="mhead">Learn</h4>
         <div class="hpair">
           <button class="hbtn sm${!tutDone().length&&!stats().all?' learnhi':''}" data-a="learn"><span class="hic lt">${pieceHTML('n')}</span><span><b>Academy</b><small>${(()=>{const A=acad(),n=Object.keys(A.solved).length+tutDone().length;return n?`${n} done · puzzles ${A.pr}`:'Lessons &amp; puzzles';})()}</small></span></button>
@@ -4059,7 +4060,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-07d';
+const GAME_VERSION='2026-12-10a';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
