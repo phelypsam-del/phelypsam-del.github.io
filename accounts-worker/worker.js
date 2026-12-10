@@ -43,6 +43,25 @@ async function saveLb(env, userId, data) {
   await env.DB.prepare('INSERT INTO lb(user_id,rating,games,crowns,chuck,updated) VALUES(?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET rating=excluded.rating,games=excluded.games,crowns=excluded.crowns,chuck=excluded.chuck,updated=excluded.updated')
     .bind(userId, r.rating, r.games, r.crowns, r.chuck, Date.now()).run();
 }
+// Verify a Firebase sign-in token (RS256, signed by Google) for the hammerfall-games project
+const FB_PROJECT = 'hammerfall-games';
+let JWKS = null, JWKS_AT = 0;
+const b64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+async function firebaseClaims(req) {
+  const m = /^Bearer ([\w-]+)\.([\w-]+)\.([\w-]+)$/.exec(req.headers.get('Authorization') || '');
+  if (!m) return null;
+  try {
+    const head = JSON.parse(new TextDecoder().decode(b64u(m[1]))), body = JSON.parse(new TextDecoder().decode(b64u(m[2])));
+    if (head.alg !== 'RS256') return null;
+    if (!JWKS || Date.now() - JWKS_AT > 3600e3) { JWKS = (await (await fetch('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com')).json()).keys; JWKS_AT = Date.now(); }
+    const jwk = JWKS.find(k => k.kid === head.kid); if (!jwk) return null;
+    const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+    const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64u(m[3]), new TextEncoder().encode(m[1] + '.' + m[2]));
+    const now = Date.now() / 1000;
+    if (!ok || body.aud !== FB_PROJECT || body.iss !== 'https://securetoken.google.com/' + FB_PROJECT || !(body.exp > now) || body.iat > now + 300 || !body.sub) return null;
+    return body;
+  } catch (e) { return null; }
+}
 const validName = n => typeof n === 'string' && /^[A-Za-z0-9_]{3,16}$/.test(n);
 const validPass = p => typeof p === 'string' && p.length >= 6 && p.length <= 128;
 
@@ -106,6 +125,18 @@ export default {
         const keep = ['t', 'local', 'net', 'online', 'bot', 'score', 'winner', 'type', 'mode', 'rated', 'r0', 'r1', 'opening', 'moves', 'side', 'mv', 'st'];
         const games = (Array.isArray(H) ? H : []).filter(g => g && (g.net || !g.local)).slice(0, 30).map(g => Object.fromEntries(keep.filter(k => k in g).map(k => [k, g[k]])));
         return new Response(JSON.stringify({ games }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=15', ...cors(req) } });
+      }
+      if (path === '/legacy' && req.method === 'POST') { // a username account now on Firebase asks for its old progress (once)
+        const claims = await firebaseClaims(req);
+        if (!claims) return err(req, 'signed-out', 401);
+        const m = /^([a-z0-9_]{3,16})@players\.hammerfall-games\.firebaseapp\.com$/.exec(String(claims.email || ''));
+        if (!m || (claims.firebase || {}).sign_in_provider !== 'password') return json(req, { none: true });
+        const u = await env.DB.prepare('SELECT id FROM users WHERE name=?').bind(m[1]).first();
+        if (!u) return json(req, { none: true });
+        const p = await env.DB.prepare('SELECT data FROM progress WHERE user_id=?').bind(u.id).first();
+        await env.DB.prepare('DELETE FROM lb WHERE user_id=?').bind(u.id).run(); // it shows on the Firebase leaderboard now
+        await env.DB.prepare('DELETE FROM sessions WHERE user_id=?').bind(u.id).run();
+        return json(req, { data: p ? JSON.parse(p.data) : null });
       }
       if (path === '/exists' && req.method === 'GET') { // is this username used by an account that hasn't moved to Firebase yet?
         const name = String(new URL(req.url).searchParams.get('name') || '');

@@ -4247,7 +4247,7 @@ if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.ser
 </script>
 <script type="module">
 // Google sign-in: your rating and game record follow your Google account across devices.
-import {signIn,signInUser,authMsg,saveAccountProgress,saveProgress,mountAccount,onAuth,loadPlayer,savePlayer,recordChessGame,publishLeaderboard,fetchLeaderboard,publishHistory,fetchHistory,state,myUid,onlineCreate,onlineJoin,onlineFindPublic,onlineSend,onlinePing,onlineClose,onlineWatch} from '../auth.js?v=fb1';
+import {signIn,signInUser,authMsg,saveAccountProgress,saveProgress,progressOf,fetchOldProgress,markOldProgressDone,mountAccount,onAuth,loadPlayer,savePlayer,recordChessGame,publishLeaderboard,fetchLeaderboard,publishHistory,fetchHistory,state,myUid,onlineCreate,onlineJoin,onlineFindPublic,onlineSend,onlinePing,onlineClose,onlineWatch} from '../auth.js?v=fb2';
 const CC=window.ChessCoach;let chess=null;
 CC.authInfo=()=>({configured:state.configured,user:state.user});
 CC.dbReady=()=>state.ready&&!state.error;
@@ -4259,6 +4259,17 @@ CC.publishLB=()=>{if(state.user&&!state.user.anon)publish();};
 const rows=()=>[['Chess rating',String(CC.getRating())],['Online games',String(chess&&chess.online||0)],['Wins · Losses · Draws',chess?`${chess.onlineWins||0} · ${chess.onlineLosses||0} · ${chess.onlineDraws||0}`:'0 · 0 · 0'],['Games vs computer',String(chess&&chess.games||0)]];
 const accts=[mountAccount(document.getElementById('account'),rows),mountAccount(document.getElementById('menuAccount'),rows),mountAccount(document.getElementById('homeAccount'),rows)];
 const acct={redraw:()=>accts.forEach(a=>a.redraw())};
+function mergeOldProgress(o){ // keep the best of both: more crowns, every game, the rating from whichever has more rated games
+  const g=(k,d)=>store.get(k,d);
+  const cr={...(g('crowns',{})||{})};for(const k in(o.crowns||{}))cr[k]=Math.max(cr[k]||0,o.crowns[k]||0);store.set('crowns',cr);
+  const H=(g('history',[])||[]).slice(),seen=new Set(H.map(x=>x.t));for(const x of(o.history||[]))if(!seen.has(x.t))H.push(x);H.sort((a,b)=>b.t-a.t);store.set('history',H.slice(0,200));
+  const nowR=g('ratedGames',0)||0,oldR=o.ratedGames||0;
+  if(typeof o.rating==='number'&&(oldR>nowR||(nowR===0&&(g('rating',800)===800))))store.set('rating',o.rating);
+  store.set('ratedGames',Math.max(nowR,oldR));store.set('peak',Math.max(g('peak',0)||0,o.peak||0,store.get('rating',800)));
+  if(o.beatChuck)store.set('beatChuck',true);if(o.tutDone)store.set('tutDone',true);
+  if(o.acad&&typeof o.acad==='object')store.set('acad',Object.assign({},o.acad,g('acad',{})||{}));
+  try{window.ChessCoach.refreshHome&&window.ChessCoach.refreshHome();render();}catch(e){}
+}
 let firstAuth=true,cfApplied=null,cfPushed=false,cfTimer=null,fbApplied=null,fbTimer=null,fbReady=false;
 const cfSave=()=>{const A=state.user;if(!A||!A.cf)return;const data={};PROGRESS_KEYS.forEach(k=>{const v=store.get(k,undefined);if(v!==undefined)data[k]=v;});
   saveAccountProgress(data).catch(e=>console.warn('Could not save progress',e));};
@@ -4286,13 +4297,18 @@ onAuth(async st=>{
   CC.setProfile({name:st.user.name,photo:st.user.photo});
   try{
     const uid0=st.user.uid,d=await loadPlayer();if(!state.user||state.user.uid!==uid0)return;chess=d&&d.chess||null;
-    const P=d&&d.progress;
-    if(P&&P.data&&P.updated!==fbApplied){fbApplied=P.updated; // progress saved from another device (or moved over from the old accounts)
-      PROGRESS_KEYS.forEach(k=>{if(k in P.data)try{localStorage.setItem('cc_u_'+uid0+'_'+k,JSON.stringify(P.data[k]));}catch(e){}});
+    const P=d&&d.progress,PD=progressOf(P);
+    if(PD&&P.updated!==fbApplied){fbApplied=P.updated; // progress saved from another device
+      PROGRESS_KEYS.forEach(k=>{if(k in PD)try{localStorage.setItem('cc_u_'+uid0+'_'+k,JSON.stringify(PD[k]));}catch(e){}});
       try{if(typeof S!=='undefined'&&S.mode)render();}catch(e){}}
     fbReady=true;
-    if(!P)fbSave(); // first time: save what this device has
-    if(P&&P.data&&typeof P.data.rating==='number'){if(chess)chess.rating=P.data.rating;}
+    if(!PD)fbSave(); // first time: save what this device has
+    if(st.user.username&&!(d&&d.legacyDone)){ // a username account from the old system: bring its old progress in (once)
+      try{const o=await fetchOldProgress();if(!state.user||state.user.uid!==uid0)return;
+        if(o&&o.data)mergeOldProgress(o.data);
+        await markOldProgressDone();fbSave();if(o&&o.data&&typeof o.data.rating==='number'&&chess)chess.rating=store.get('rating',800);}
+      catch(e){console.warn('Could not bring in old progress',e);}}
+    if(PD&&typeof PD.rating==='number'){if(chess)chess.rating=store.get('rating',800);}
     else if(chess&&typeof chess.rating==='number')CC.setRating(chess.rating);
     else{chess={rating:CC.getRating(),games:0,wins:0,losses:0,draws:0};await savePlayer({chess});}
     acct.redraw();publish();pubHist();CC.refreshHome&&CC.refreshHome();
@@ -4312,7 +4328,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-10z';
+const GAME_VERSION='2026-12-10za';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();

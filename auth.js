@@ -81,8 +81,7 @@ export async function signInUser(username, password, create) {
       try { r = await fb.createUserWithEmailAndPassword(auth, email, ph); }
       catch (e3) { if (e3.code === 'auth/email-already-in-use') return 'bad-login'; throw e3; }
       const P = old.progress && old.progress.data;
-      await done(r.user, { chess: { rating: P && typeof P.rating === 'number' ? P.rating : 800 }, progress: P ? { data: P, updated: Date.now() } : null, movedFrom: 'cf_' + old.user.id });
-      fetch(`${ACCT_API}/moved`, { method: 'POST', headers: { Authorization: 'Bearer ' + old.token } }).catch(() => {}); // off the old leaderboard
+      await done(r.user, { movedFrom: 'cf_' + old.user.id }); // the progress itself is pulled in right after sign-in (fetchOldProgress)
       return 'ok';
     }
   } catch (e) {
@@ -100,12 +99,24 @@ export async function loadProgress() {
   const snap = await fb.getDoc(ref());
   return snap.exists() ? snap.data().progress || null : null;
 }
+// progress is stored as one JSON string: Firestore can't hold some of its shapes (lists inside lists)
 export async function saveProgress(data) {
   if (!state.user || state.user.anon || state.user.cf || !db) return;
   const updated = Date.now();
-  await fb.setDoc(ref(), { progress: { data, updated }, name: state.user.name, updatedAt: fb.serverTimestamp() }, { merge: true });
+  await fb.setDoc(ref(), { progress: { json: JSON.stringify(data), updated }, name: state.user.name, updatedAt: fb.serverTimestamp() }, { merge: true });
   return updated;
 }
+export const progressOf = P => { try { return P ? (P.json ? JSON.parse(P.json) : P.data || null) : null; } catch (e) { return null; } };
+// A username account that came from the old system: fetch its old progress once (the server checks this really is that account)
+export async function fetchOldProgress() {
+  const u = auth && auth.currentUser;
+  if (!u || !(u.providerData || []).some(p => p.providerId === 'password')) return { none: true };
+  const t = await u.getIdToken();
+  const r = await fetch(`${ACCT_API}/legacy`, { method: 'POST', headers: { Authorization: 'Bearer ' + t } });
+  if (!r.ok) throw new Error('legacy ' + r.status);
+  return r.json();
+}
+export async function markOldProgressDone() { if (state.user && !state.user.anon && db) await fb.setDoc(ref(), { legacyDone: true }, { merge: true }); }
 // Save the signed-in account's progress (an object of key -> value) to the server.
 export async function saveAccountProgress(data) {
   if (!cfUser || !tok()) return;
