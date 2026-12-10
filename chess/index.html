@@ -3878,7 +3878,7 @@ function ghostStart(side,mode){
 }
 function ghostMatch(){
   if(ONLINE.stage!=='searching'||ONLINE.started)return;
-  const mode=ONLINE.mode,unrated=!!ONLINE.p2p&&onlineGuest();
+  const mode=ONLINE.mode,unrated=!!ONLINE.p2p&&!ratedAcct();
   onlineStop(true);ONLINE.stage='idle';
   GHOST=ghostMake();
   $('onlineOv').classList.remove('on');
@@ -3905,6 +3905,7 @@ function ghostRematch(){
   if(Math.random()<.2){setTimeout(()=>{if(S.gid===g)ghostLeave();},3000+Math.random()*5000);return;}
   setTimeout(()=>{if(S.gid!==g||S.ghostLeft)return;$('endOv').classList.remove('on');ghostStart(side,mode);if(ur){S.friendly=true;S.ghostUnrated=true;}},900+Math.random()*2200);
 }
+const ratedAcct=()=>{const A=window.ChessCoach.authInfo?window.ChessCoach.authInfo():null;return!!(A&&A.user&&!A.user.anon);}; // Google or username account: games count for rating
 const onlineGuest=()=>{const A=window.ChessCoach.authInfo?window.ChessCoach.authInfo():null;return!(A&&A.user&&!A.user.anon&&!A.user.cf);};
 /* ---- friend games: the two devices connect directly (WebRTC), found through the free PeerJS service. No Firebase rules or account needed. ---- */
 const P2P={peer:null,conn:null},P2P_PRE='knightfall-hf-',P2P_CH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -3934,7 +3935,7 @@ async function p2pHost(){
     if(!pr)throw new Error('unavailable');
     P2P.peer=pr;
     const color=ONLINE.color==='r'?(Math.random()<.5?'w':'b'):ONLINE.color;
-    Object.assign(ONLINE,{code,role:'host',myColor:color,stage:'invite',p2p:true,started:false,begun:false,friendly:onlineGuest()});
+    Object.assign(ONLINE,{code,role:'host',myColor:color,stage:'invite',p2p:true,started:false,begun:false,friendly:!ratedAcct()});
     pr.on('connection',conn=>{
       if(ONLINE.started||!ONLINE.p2p){try{conn.close();}catch(e){}return;}
       conn.on('open',()=>{
@@ -3999,7 +4000,7 @@ async function p2pJoin(code){
   try{
     await p2pLib();p2pClose();
     const pr=await p2pOpenPeer(undefined);P2P.peer=pr;
-    Object.assign(ONLINE,{code,role:'guest',p2p:true,started:false,friendly:onlineGuest()});
+    Object.assign(ONLINE,{code,role:'guest',p2p:true,started:false,friendly:!ratedAcct()});
     const conn=pr.connect(P2P_PRE+code,{reliable:true});p2pWire(conn);
     const t=setTimeout(()=>{if(ONLINE.stage==='joining'&&!ONLINE.started){ONLINE.err='Couldn\'t reach that game. Make sure the other device is still showing the code, then try again.';onlineStop(false);renderOnline();}},15000);
     conn.on('open',()=>{clearTimeout(t);ONLINE.started=true;ONLINE.stage='playing';
@@ -4064,14 +4065,14 @@ function renderOnline(){
   }else if(st==='idle'&&!signedIn){
     h=`<p class="lead txt">Play people on <b>any phone, tablet or computer</b>. No account needed. Games without signing in aren't rated, and nothing is saved.</p>
     <div class="opt"><div class="lab">Time control</div>${modes}</div>
-    <div class="nc"><h3>${ic('bolt')} Quick match</h3><p>Get paired with the next player looking for a ${esc(m.name)}${m.t?' '+m.sub:''} game. Unrated.</p><button class="btn pri full" data-o="quick">Find an opponent</button></div>
+    <div class="nc"><h3>${ic('bolt')} Quick match</h3><p>Get paired with the next player looking for a ${esc(m.name)}${m.t?' '+m.sub:''} game. ${cfName?'Rated: win to gain Elo.':'Unrated.'}</p><button class="btn pri full" data-o="quick">Find an opponent</button></div>
     <div class="netchoice">
       <div class="nc"><h3>${ic('mail')} Invite a friend</h3><p>Get a code to type in on the other device (or a link to send).</p>
         <div class="seg sm" id="olColor">${[['w','White'],['b','Black'],['r','Random']].map(([k,l])=>`<button data-v="${k}" class="${ONLINE.color===k?'on':''}">${l}</button>`).join('')}</div>
         <button class="btn pri full" data-o="invite">Create invite</button></div>
       <div class="nc joinrow"><h3>${ic('key')} Have a code?</h3><p>Type the code shown on the other device.</p><div class="jr"><input id="olCode" maxlength="7" placeholder="ABC123" value="${esc(ONLINE.prefill||'')}" autocapitalize="characters"><button class="btn pri" data-o="join">Join</button></div></div>
     </div>
-    ${cfName?`<div class="nc signgate"><h3>${ic('trophy')} Signed in as ${esc(cfName)}</h3><p>Your progress saves to your account. Online games here are unrated.</p></div>`:`<div class="nc signgate"><h3>${ic('trophy')} Want a rating?</h3><p>Sign in with a username and password to play rated games, earn Elo and climb the worldwide leaderboard. Remember them: there's no email to reset it.</p>
+    ${cfName?`<div class="nc signgate"><h3>${ic('trophy')} Signed in as ${esc(cfName)}</h3><p>Your progress saves to your account, and your online games are rated. A game against someone who isn't signed in stays unrated.</p></div>`:`<div class="nc signgate"><h3>${ic('trophy')} Want a rating?</h3><p>Sign in with a username and password to play rated games, earn Elo and climb the worldwide leaderboard. Remember them: there's no email to reset it.</p>
       <div class="jr" style="flex-direction:column;gap:6px"><input id="olUser" style="text-transform:none;letter-spacing:normal;font-family:inherit;text-align:left" maxlength="16" placeholder="Username" autocomplete="username" autocapitalize="off" spellcheck="false" value="${esc(ONLINE.u||'')}"><input id="olPass" style="text-transform:none;letter-spacing:normal;font-family:inherit;text-align:left" type="password" placeholder="Password (6+ characters)" autocomplete="current-password"></div>
       <div class="btns" style="grid-template-columns:1fr 1fr;margin-top:6px"><button class="btn pri" data-o="login">Sign in</button><button class="btn" data-o="register">Create account</button></div></div>`}
     ${ONLINE.err?`<div class="neterr">${ic('alert')} ${esc(ONLINE.err)}</div>`:''}`;
@@ -4183,7 +4184,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-10n';
+const GAME_VERSION='2026-12-10o';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
