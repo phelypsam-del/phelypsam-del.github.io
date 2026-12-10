@@ -632,6 +632,11 @@ body.fourd #board::after{content:'4D CHESS · ' attr(data-fd) ' turns left';posi
 .socghost{pointer-events:none;transition:transform .5s,opacity .5s}
 .socghost.smash{transform:scale(1.5) rotate(25deg);opacity:0}
 .rg{cursor:pointer}.rg:hover{background:rgba(240,195,90,.07)}.rv{color:#f0c35a!important;font-weight:600}
+.qbadge{position:absolute;top:2%;right:2%;width:38%;height:38%;border-radius:50%;background:var(--qc);color:#fff;z-index:4;display:flex;align-items:center;justify-content:center;
+  font:900 clamp(9px,2.1vmin,17px)/1 system-ui,sans-serif;letter-spacing:-.06em;box-shadow:0 2px 0 rgba(0,0,0,.28),0 3px 8px rgba(0,0,0,.35);pointer-events:none;text-shadow:0 1px 0 rgba(0,0,0,.25)}
+.qbadge svg{width:62%;height:62%}
+.qbadge.pop{animation:qpop .42s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes qpop{0%{transform:scale(0) rotate(-25deg);opacity:0}70%{transform:scale(1.18) rotate(4deg);opacity:1}100%{transform:scale(1)}}
 </style>
 </head>
 <body>
@@ -1217,7 +1222,7 @@ const modeById=id=>MODES.find(m=>m.id===id)||MODES[0];
 
 /* ================= GAME / UI ================= */
 const Q={
-  book:{label:'Book',col:'#c49a6c'},best:{label:'Best',col:'#3fd18f'},excellent:{label:'Excellent',col:'#69c46f'},good:{label:'Good',col:'#a7c75a'},
+  brilliant:{label:'Brilliant',col:'#1fb8a6'},great:{label:'Great',col:'#5b9be6'},book:{label:'Book',col:'#c49a6c'},best:{label:'Best',col:'#3fd18f'},excellent:{label:'Excellent',col:'#69c46f'},good:{label:'Good',col:'#a7c75a'},
   inacc:{label:'Inaccuracy',col:'#e8b93c'},mistake:{label:'Mistake',col:'#ea8435'},blunder:{label:'Blunder',col:'#e5463f'},illegal:{label:'Illegal',col:'#9b7bd8'}};
 let S={};
 const $=id=>document.getElementById(id);
@@ -1228,13 +1233,37 @@ const aiSide=()=>humanW()?'b':'w';
 const bottomSide=()=>S.flip?'b':'w',topSide=()=>S.flip?'w':'b';
 const oppName=()=>S.local?sideName(G.w?'w':'b'):S.bot.name;
 
+// a best move can be more: Brilliant = a good piece sacrifice, Great = the only move that holds
+function upgradeBest(m,map,best){
+  try{
+    const ms=Object.entries(map).filter(([k])=>k!==mkey(m)).map(([,v])=>v),second=ms.length?Math.max(...ms):-INF;
+    const pv=VAL[up(m.promo||G.b[m.from])]||0,gain=m.cap?VAL[up(m.cap)]||0:(m.ep?100:0);
+    let sac=false;
+    if(pv>=300&&best>-150&&(best<1500||best>MATE-500)&&!m.castle){
+      make(m);
+      for(const x of legal(false)){if(x.to!==m.to)continue;
+        make(x);const re=legal(false).some(y=>y.to===m.to);unmake(x);
+        const att=VAL[up(G.b[x.from])]||0,net=pv-gain-(re?att:0);
+        if(net>=200){sac=true;break;}}
+      unmake(m);
+    }
+    if(sac)return'brilliant';
+    if(ms.length&&second<=best-150&&best>-300)return'great';
+  }catch(e){}
+  return'best';
+}
+const QSYM={brilliant:'!!',great:'!',best:'<svg viewBox="0 0 24 24"><path d="M12 2.8l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.7 6.4 19.8l1.3-6.2L3 9.3l6.3-.7z" fill="currentColor"/></svg>',
+  excellent:'<svg viewBox="0 0 24 24"><path d="M2 11h4v10H2zM8 21h9.5c.9 0 1.6-.6 1.9-1.4l2.4-6.6c.3-1-.4-2-1.4-2H15l1-4.6c.2-1.1-.6-2.1-1.7-2.1L8 11z" fill="currentColor"/></svg>',
+  good:'<svg viewBox="0 0 24 24"><path d="M4.5 12.5l5 5 10-11" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  book:'<svg viewBox="0 0 24 24"><path d="M3 5.5C5.5 4 8.5 4 11 5.6V20c-2.5-1.5-5.5-1.5-8 0zM21 5.5C18.5 4 15.5 4 13 5.6V20c2.5-1.5 5.5-1.5 8 0z" fill="currentColor"/></svg>',
+  inacc:'?!',mistake:'?',blunder:'??'};
 function classify(loss,isBest){
   if(isBest||loss<=8)return'best';if(loss<=40)return'excellent';if(loss<=100)return'good';
   if(loss<=200)return'inacc';if(loss<=400)return'mistake';return'blunder';
 }
 function analyze(){
   const ms=order(legal(false));const map={};let best=-INF,bm=null;
-  for(const m of ms){make(m);const s=-negamax(2,-INF,INF,1);unmake(m);map[mkey(m)]=s;if(s>best){best=s;bm=m;}}
+  for(const m of ms){make(m);const s=-negamax(inCheck(G.w)?3:2,-INF,INF,1);unmake(m);map[mkey(m)]=s;if(s>best){best=s;bm=m;}} // checks get a deeper look so mating sacrifices are seen
   S.coach={map,best,bm};S.evalW=G.w?best:-best;
 }
 function insufficient(){
@@ -1511,7 +1540,7 @@ function humanMove(m){
   const sanStr=san(m,S.legal),bestSan=san(C.bm,S.legal);
   const book=inBook(gameSans().concat(plain(sanStr)));
   let loss=book?0:Math.max(0,C.best-s);
-  const q=book?'book':classify(loss,k===mkey(C.bm));
+  let q=book?'book':classify(loss,k===mkey(C.bm));if(q==='best')q=upgradeBest(m,C.map,C.best);
   const capVal=m.cap?VAL[up(m.cap)]:0,mover=G.w?'w':'b';
   doMove(m,sanStr,{q,loss});
   if(!S.local&&!(S.net||S.ghost)&&(q==='mistake'||q==='blunder'))learnFromMistake(m,C);
@@ -1519,6 +1548,8 @@ function humanMove(m){
   if(q==='book')text=S.opening?`A known opening move — you're playing the <b>${S.opening.name}</b>.`:'A known opening move.';
   else if(C.best>MATE-200&&s<MATE-200)text=`You missed a forced checkmate with <b>${bestSan}</b>!`;
   else if(s<-MATE+200&&C.best>-MATE+200)text=`This lets ${S.local?sideName(G.w?'w':'b'):S.bot.name} force checkmate. <b>${bestSan}</b> was needed.`;
+  else if(q==='brilliant')text='Brilliant! You gave up material, and it\'s the strongest move on the board.';
+  else if(q==='great')text='Great move! It was the only move that keeps things good for you.';
   else if(q==='best')text='That\'s the strongest move the coach found.';
   else if(q==='excellent'||q==='good')text=`Solid choice. <b>${bestSan}</b> was a touch better.`;
   else if(q==='inacc')text=`A little loose. <b>${bestSan}</b> was stronger.`;
@@ -2470,7 +2501,7 @@ function reviewPly(R,i){
   G={b:st.b.slice(),w:st.w,cr:st.cr,ep:st.ep,hm:st.hm,kw:st.kw,kb:st.kb,st:[]};
   try{
     const ms=order(legal(false));let best=-INF,bm=null;const map={};
-    for(const m of ms){make(m);const s=-negamax(2,-INF,INF,1);unmake(m);map[mkey(m)]=s;if(s>best){best=s;bm=m;}}
+    for(const m of ms){make(m);const s=-negamax(inCheck(G.w)?3:2,-INF,INF,1);unmake(m);map[mkey(m)]=s;if(s>best){best=s;bm=m;}}
     if(!ms.length)best=inCheck(G.w)?-MATE:0;
     R.ev[i]=G.w?best:-best;
     if(i<S.hist.length){
@@ -2478,7 +2509,7 @@ function reviewPly(R,i){
       let q,loss=0;
       if(sp===undefined)q='illegal';
       else if(inBook(S.hist.slice(0,i+1).map(x=>plain(x.san))))q='book';
-      else{loss=Math.max(0,best-sp);q=classify(loss,k===mkey(bm));}
+      else{loss=Math.max(0,best-sp);q=classify(loss,k===mkey(bm));if(q==='best')q=upgradeBest(h.m,map,best);}
       R.data[i]={q,loss,side:st.w?'w':'b',best:(bm&&k!==mkey(bm))?{from:bm.from,to:bm.to}:null,bestSan:bm?san(bm,ms):''};
     }
   }finally{G=save;WALLS=saveW;}
@@ -2526,7 +2557,7 @@ function renderReview(){
   box.hidden=!R;if(!R)return;
   if(!R.done){box.innerHTML=`<h3>${ic('chart')} Reviewing the game…<button id="revExit">Close</button></h3><div class="revprog"><i style="width:${Math.round(R.prog*100)}%"></i></div><div class="revhint">Checking every move — this takes a few seconds.</div>`;
     $('revExit').onclick=exitReview;return;}
-  const rows=['book','best','excellent','good','inacc','mistake','blunder','illegal'].filter(q=>q!=='illegal'||R.cnt.w.illegal||R.cnt.b.illegal);
+  const rows=['brilliant','great','book','best','excellent','good','inacc','mistake','blunder','illegal'].filter(q=>q!=='illegal'||R.cnt.w.illegal||R.cnt.b.illegal);
   box.innerHTML=`<h3>${ic('chart')} Game Review<button id="revExit">Close review</button></h3>
     <table class="revtab"><tr><td></td><td><b>${esc(sideLabel('w'))}</b>${sideLabel('w')!=='White'?'<br><small>White</small>':''}</td><td><b>${esc(sideLabel('b'))}</b>${sideLabel('b')!=='Black'?'<br><small>Black</small>':''}</td></tr>
     <tr class="acc"><td>Accuracy</td><td>${R.acc.w==null?'—':R.acc.w+'%'}</td><td>${R.acc.b==null?'—':R.acc.b+'%'}</td></tr>
@@ -2543,6 +2574,8 @@ function reviewCardHTML(){
   let x;
   if(d.q==='illegal')x=`${esc(who)} played <b>${h.san}</b> — that move wasn't even legal!`;
   else if(d.q==='book')x=`<b>${h.san}</b> is a known opening move.`;
+  else if(d.q==='brilliant')x=`<b>${h.san}</b> is a brilliant sacrifice: material given up for the best move on the board.`;
+  else if(d.q==='great')x=`<b>${h.san}</b> was the only good move here.`;
   else if(d.q==='best')x=`<b>${h.san}</b> was the best move here.`;
   else x=`${esc(who)} played <b>${h.san}</b>. The best move was <b>${d.bestSan}</b>${d.loss>=100?` (about ${(d.loss/100).toFixed(1)} pawns better)`:''}.`;
   return`<div class="card" style="--q:${qq.col}"><div class="t"><span class="badge">${qq.label}</span>${moveLabel(k)}</div><div class="x">${x}</div></div>`;
@@ -2571,6 +2604,9 @@ function render(){
   const bchk=viewing?(S.view>0?S.hist[S.view-1].chk:-1):chk;
   const LM=viewing?(S.view>0?S.hist[S.view-1].m:null):S.last;
   const tg={};if(!viewing)for(const t of S.targets)tg[t.to]=t;
+  // move-quality badge on the square the last shown move landed on
+  let QB=null;{const k=curPly(),hq=k>0?(S.review&&S.review.data[k-1]?S.review.data[k-1].q:S.hist[k-1]&&S.hist[k-1].q):null;
+    if(hq&&Q[hq]&&hq!=='illegal'&&LM&&pref.badges!==false){const key=S.gid+':'+k+':'+hq;QB={sq:LM.to,q:hq,pop:key!==S.qbKey};if(QB.pop){S.qbKey=key;if(/brilliant|great/.test(hq)&&!viewing)setTimeout(()=>sfx('select'),120);}}}
   for(let i=0;i<64;i++){
     const sq=S.flip?63-i:i,r=sq>>3,c=sq&7,p=VB[sq];
     const d=document.createElement('div');
@@ -2589,6 +2625,7 @@ function render(){
     if(TRT.on)d.style.animationDelay=trtDelay(r,c);
     let h='<div class="hl"></div>';
     if(cls.includes(' poison'))h+='<div class="psn"><i>'+ic('skull')+'</i></div>';
+    if(QB&&sq===QB.sq)h+=`<span class="qbadge${QB.pop?' pop':''}" style="--qc:${Q[QB.q].col}" title="${Q[QB.q].label}">${QSYM[QB.q]||''}</span>`;
     if(i%8===0)h+=`<span class="coord rk">${8-r}</span>`;
     if(i>=56)h+=`<span class="coord fl">${'abcdefgh'[c]}</span>`;
     const WV=viewing?stateAt(S.view).wl:WALLS;
@@ -2712,7 +2749,7 @@ function showEnd(gid){
   if(S.local){
     const wm=S.hist.filter((h,i)=>h.q&&i%2===0),bm=S.hist.filter((h,i)=>h.q&&i%2===1),bl=a=>a.filter(h=>h.q==='blunder'||h.q==='mistake').length;
     $('endSum').innerHTML=`<div><b>${accOf(wm)}</b>White accuracy</div><div><b>${accOf(bm)}</b>Black accuracy</div><div><b>${Math.ceil(S.hist.length/2)}</b>moves</div>
-    <div><b style="color:${Q.best.col}">${wm.filter(h=>/best|excellent|book/.test(h.q)).length}</b>White book / best</div><div><b style="color:${Q.best.col}">${bm.filter(h=>/best|excellent|book/.test(h.q)).length}</b>Black book / best</div><div><b style="color:${Q.blunder.col}">${bl(wm)} · ${bl(bm)}</b>mistakes W · B</div>`;
+    <div><b style="color:${Q.best.col}">${wm.filter(h=>/brilliant|great|best|excellent|book/.test(h.q)).length}</b>White book / best</div><div><b style="color:${Q.best.col}">${bm.filter(h=>/brilliant|great|best|excellent|book/.test(h.q)).length}</b>Black book / best</div><div><b style="color:${Q.blunder.col}">${bl(wm)} · ${bl(bm)}</b>mistakes W · B</div>`;
     $('endRating').innerHTML='<span style="color:var(--muted)">Two-player games aren\'t rated.</span>';
     $('endOv').classList.add('on');return;
   }
@@ -3020,7 +3057,7 @@ function renderHome(){
     <div class="how">
       <section><h3>Moving</h3><p>Drag a piece to move it, or click it and then click a square. The dots show where it can go. Checkmate the enemy king to win.</p></section>
       <section><h3>The coach</h3><p>Every move you make gets a rating, and the coach tells you a better move when there was one.</p>
-        <p class="qbs">${['book','best','excellent','good','inacc','mistake','blunder'].map(qb).join(' ')}</p>
+        <p class="qbs">${['brilliant','great','book','best','excellent','good','inacc','mistake','blunder'].map(qb).join(' ')}</p>
         <p><b>Book</b> means a known opening move. The opening's name shows at the top of the panel.</p></section>
       <section><h3>Crowns ${crownsHTML(3)}</h3><p>Beat a computer opponent to earn crowns. A clean win, with no hints and no takebacks, earns all <b>3 crowns</b>. Each hint or takeback costs one crown, but any win earns at least one. Each opponent keeps your best result, so there are ${BOTS.length*3} crowns to collect.</p></section>
       <section><h3>Rating and ranks</h3><p>Everyone starts at 800. Only online games change your rating: beat stronger players to climb faster. Games against the computer are unrated, so you can experiment freely. Your progress shows in your crowns, your stats and your Academy puzzle rating.</p>
@@ -4235,7 +4272,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-10q';
+const GAME_VERSION='2026-12-10r';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
