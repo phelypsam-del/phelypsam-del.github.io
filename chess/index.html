@@ -226,6 +226,11 @@ h1 span{font-size:12px;color:var(--muted);font-weight:500}
 .botcard.special{border-color:#5b4385;background:linear-gradient(90deg,#2f2540,#2a2430)}
 .botcard.special.on{border-color:#b99ae8;box-shadow:0 0 0 1px #b99ae8}
 .botcard.special .e{color:#c9aef5}.botcard .pw{color:#c9aef5}
+.botcard.special.celeb{border-color:#8a6a24;background:linear-gradient(90deg,#3a2e14,#2e2817)}
+.botcard.special.celeb.on{border-color:#f0c35a;box-shadow:0 0 0 1px #f0c35a}
+.botcard.special.celeb .e{color:#f0c35a}
+.bgsec.celeb{color:#f0c35a}
+.lbsec.celeb{color:#f0c35a}.lbrow.celeb{border-color:#8a6a24;background:linear-gradient(90deg,#3a2e14,#2e2817)}
 .psyp{display:block;width:100%;height:100%;filter:brightness(.55) sepia(1) saturate(9) hue-rotate(215deg) brightness(1.05) drop-shadow(0 0 3px #b36bff)}
 .psyp svg{width:100%;height:100%;display:block}
 #board.psymagic{animation:psymagic 1.1s ease-out}
@@ -2781,7 +2786,7 @@ function buildMenu(){
   $('modeSeg').innerHTML=MODES.map(m=>`<button data-v="${m.id}" class="${m.id===pref.mode?'on':''}">${m.name}<small>${m.sub}</small></button>`).join('');
   $('botGrid').innerHTML=`<button class="botcard friend${pref.bot==='friend'?' on':''}" data-v="friend">${avatar(FRIEND)}<span><b>Play a friend <span class="e">2P</span></b><small>${FRIEND.tag}</small></span></button>`+
     BOTS.map(B=>`<button class="botcard${B.id===pref.bot?' on':''}" data-v="${B.id}">${avatar(B)}<span><b>${B.name} <span class="e">${B.show||B.elo||''}</span></b><small>${B.tag}</small>${crownsHTML(bestCrowns(B.id),'sm')}</span></button>`).join('')+
-    `<div class="bgsec">${ic('star')} Celebrity bots<small>Famous chess players and streamers. These games don't change your rating.</small></div>`+
+    `<div class="bgsec celeb">${ic('star')} Celebrity bots<small>Famous chess players and streamers. These games don't change your rating.</small></div>`+
     SPECIALS.filter(B=>B.celeb).map(B=>`<button class="botcard special celeb${B.id===pref.bot?' on':''}" data-v="${B.id}">${avatar(B)}<span><b>${B.name} <span class="e">${B.elo}</span></b><small>${B.tag}</small>${crownsHTML(bestCrowns(B.id),'sm')}</span></button>`).join('')+
     `<div class="bgsec">${ic('sparkle')} Special games<small>Unusual opponents. Expect the unexpected. These games don't change your rating.</small></div>`+
     SPECIALS.filter(B=>!B.celeb).map(B=>`<button class="botcard special${B.id===pref.bot?' on':''}" data-v="${B.id}">${avatar(B)}<span><b>${B.name} <span class="e">${B.elo}</span></b><small>${B.tag}</small>${crownsHTML(bestCrowns(B.id),'sm')}</span></button>`).join('');
@@ -3007,9 +3012,9 @@ function renderHome(){
         return`<li class="lbrow${c===3?' done':''}"><span class="pos">${i+1}</span>${avatar(B)}<span class="nm"><b>${esc(B.name)}</b><small>${esc(B.tag)}</small></span>
           <span class="rec">${crownsHTML(c)}<small>${rc.w+rc.l+rc.d?`W ${rc.w} · L ${rc.l} · D ${rc.d}`:'Not played yet'}</small></span><span class="rt">${B.elo}</span>
           <span class="act"></span></li>`;}).join('')}</ol>
-      ${[[true,ic('star')+' Celebrity bots'],[false,ic('sparkle')+' Special games']].map(([cel,title])=>`<h3 class="lbsec">${title} <small style="color:var(--muted);font-weight:500">· unrated</small></h3>
+      ${[[true,ic('star')+' Celebrity bots'],[false,ic('sparkle')+' Special games']].map(([cel,title])=>`<h3 class="lbsec${cel?' celeb':''}">${title} <small style="color:var(--muted);font-weight:500">· unrated</small></h3>
       <ol class="lb">${SPECIALS.filter(B=>!!B.celeb===cel).map(B=>{const rc=vsRecord(B.id),c=bestCrowns(B.id);
-        return`<li class="lbrow${c===3?' done':''}"><span class="pos">${ic('orb')}</span>${avatar(B)}<span class="nm"><b>${esc(B.name)}</b><small>${esc(B.tag)}</small></span>
+        return`<li class="lbrow${B.celeb?' celeb':''}${c===3?' done':''}"><span class="pos">${ic(B.celeb?'star':'orb')}</span>${avatar(B)}<span class="nm"><b>${esc(B.name)}</b><small>${esc(B.tag)}</small></span>
           <span class="rec">${crownsHTML(c)}<small>${rc.w+rc.l+rc.d?`W ${rc.w} · L ${rc.l} · D ${rc.d}`:'Not played yet'}</small></span><span class="rt">${B.elo}</span>
           <span class="act"></span></li>`;}).join('')}</ol>`).join('')}`
     :`<div id="worldList" class="lbworld"><div class="empty">Loading…</div></div>`}`;
@@ -4287,7 +4292,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-10s';
+const GAME_VERSION='2026-12-10t';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
