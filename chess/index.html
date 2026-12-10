@@ -2612,7 +2612,7 @@ function render(){
   updateMoods();
   const B=S.bot||BOTS.find(b=>b.id==='mira'),rating=store.get('rating',800);
   const who=side=>S.local?`${avatar(side==='w'?PW:PB,S.moods&&S.moods[side])}<span>${sideName(side)}${(G.w?'w':'b')===side&&!S.over?' <span class="elo">to move</span>':''}</span>`
-    :side===(S.human||'w')?`${meAvatar()}<span>${meName()} <span class="elo">${rating}</span></span>`:`${avatar(B,botMood())}<span>${B.name} <span class="elo">${B.show||B.elo||''}</span></span>`;
+    :side===(S.human||'w')?`${meAvatar()}<span>${meName()} <span class="elo">${rating}</span></span>`:`${avatar(B,botMood())}<span>${B.name}${B.chuck&&chuckIsTop()?' <span class="bdg gl" title="Global Leader: #1 in the world">GL</span>':''} <span class="elo">${B.show||B.elo||''}</span></span>`;
   $('oppWho').innerHTML=who(topSide());$('oppWho').classList.toggle('plink',!!(S.ghost&&S.bot&&(S.bot.rid||S.bot.name)));$('meWho').innerHTML=who(bottomSide());
   // captured
   const capW=[],capB=[];for(const h of S.hist)if(h.m.cap)(isW(h.m.cap)?capW:capB).push(up(h.m.cap));
@@ -3806,6 +3806,7 @@ const chuckRow=()=>({id:'chuck',name:CHUCK.name,col:'#c9a64a',bot:true,chuck:tru
 function chuckBot(){const V=BOTS.find(b=>b.id==='viktor')||BOTS[4],q=[''];
   return {id:'ghost',ghost:true,chuck:true,rid:'chuck',name:CHUCK.name,elo:CHUCK.rating,col:REMOTE.col,tag:'Online player',depth:V.depth,noise:V.noise*.85,rand:0,book:1,aggr:V.aggr,
     think:[900,3600],lines:REMOTE.lines};}
+function chuckIsTop(){try{const t=worldRows(WORLD.real)[0];return!!t&&t.id==='chuck'&&!t.real;}catch(e){return true;}}
 // who's #1: chuck stays on top unless a real player has beaten him AND passed his rating
 function worldRows(real){
   const all=rosterNow().concat((real||[]).filter(x=>!/^Guest[0-9A-Z]{4}$/.test(x.name||'')).map(x=>({...x,real:true,rating:x.rating||800}))); // guests aren't ranked
@@ -4141,7 +4142,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-10j';
+const GAME_VERSION='2026-12-10k';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
