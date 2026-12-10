@@ -235,10 +235,10 @@ let B,turnW,human,hist,sel=null,targets=[],last=null,over=null,flip=false,busy=f
 const LINES={hi:['Kneel before the crown.','In a real war, the king gets no warning. There is no check in my kingdom.','Sixteen ranks, two walls, one rightful king.'],
   cap:['Casualties of war.','History is written by the side with more crossbows.','That one won\'t be coming home.'],shoot:['Crossbowmen, LOOSE!','Thwip. Next.','Range beats bravery.'],
   lost:['A fair trade. War is expensive.','I had more of those anyway.','Noted. Retreat is also a strategy.'],wall:['The wall has fallen! Send in the cavalry!','You knocked on my wall. It knocked back.'],
-  win:['Your king is my prisoner now. Long live the crown!','Victory! Raise the banners and ring the bells!'],lose:['My crown… taken. You fought like a true knight.','Retreat! RETREAT! The kingdom falls.'],think:['Consulting the royal council','Counting crossbows','Sending scouts past the walls']};
+  win:['Your king is my prisoner now. Long live the crown!','Victory! Raise the banners and ring the bells!'],lose:['My crown… taken. You fought like a true knight.','Retreat! RETREAT! The kingdom falls.'],think:['Consulting the royal council','Counting crossbows','Sending scouts past the walls','Studying the map','Stroking his beard'],idle:['Hmm. Yes.','As I planned.','Onward!','The crown sees all.']};
 const pick=k=>LINES[k][Math.floor(Math.random()*LINES[k].length)];
 function say(t){$('chat').textContent=t;}
-function newGame(asWhite){B=setup();turnW=true;human=asWhite?'w':'b';flip=!asWhite;hist=[];sel=null;targets=[];last=null;over=null;moveTexts=[];say(pick('hi'));render();if(!asWhite)setTimeout(botTurn,400);}
+function newGame(asWhite){GID++;busy=false;B=setup();turnW=true;human=asWhite?'w':'b';flip=!asWhite;hist=[];sel=null;targets=[];last=null;over=null;moveTexts=[];say(pick('hi'));render();if(!asWhite)setTimeout(botTurn,400);}
 function mtext(m,p){const t=p[1],nm=t==='P'?'':t;return m.kind==='shoot'?`${t}${sqName(m.f)}↠${sqName(m.t)}`:m.kind==='swap'?`J${sqName(m.f)}⇄${sqName(m.t)}`:`${nm}${sqName(m.f)}${m.cap?'x':'-'}${sqName(m.t)}${m.promo?'=Q':''}`;}
 function play(m){
   const p=B[m.f],cap=m.cap;const u=make(B,m);hist.push({u,last,moveText:mtext(m,p)});moveTexts.push(mtext(m,p));
@@ -284,12 +284,16 @@ $('board').addEventListener('click',e=>{
   if(p&&p[0]===human){sel=sq;targets=gen(B,human==='w').filter(m=>m.f===sq);}else{sel=null;targets=[];}
   render();
 });
+let GID=0;
 function botTurn(){
-  if(over)return;busy=true;say(pick('think')+'…');render();
-  setTimeout(()=>{const mine=hist.length>=2?hist[hist.length-2].u.m:null;const m=botMove(B,turnW,BOT.budget,mine);busy=false;if(!m){over={winner:human};render();return;}
-    const {cap}=play(m);
-    if(over)say(pick('win'));else if(m.kind==='shoot')say(pick('shoot'));else if(cap&&m.kind!=='swap')say(pick('cap'));else say(Math.random()<.5?pick('hi'):$('chat').textContent);
-    render();},60);
+  if(over)return;busy=true;say(pick('think')+'…');render();const gid=GID,t0=performance.now();
+  setTimeout(()=>{if(gid!==GID)return;const mine=hist.length>=2?hist[hist.length-2].u.m:null;const m=botMove(B,turnW,BOT.budget,mine);
+    // think like a person: 1-2.5 s, a bit longer when there are captures to weigh
+    const tense=gen(B,turnW).some(x=>x.cap&&x.kind!=='swap'),think=900+Math.random()*1600+(tense?700:0);
+    setTimeout(()=>{if(gid!==GID)return;busy=false;if(!m){over={winner:human};render();return;}
+      const {cap}=play(m);
+      if(over)say(pick('win'));else if(m.kind==='shoot')say(pick('shoot'));else if(cap&&m.kind!=='swap')say(pick('cap'));else say(Math.random()<.5?pick('hi'):pick('idle'));
+      render();},Math.max(0,think-(performance.now()-t0)));},60);
 }
 $('newW').onclick=()=>newGame(true);$('newB').onclick=()=>newGame(false);
 $('flip').onclick=()=>{flip=!flip;render();};
