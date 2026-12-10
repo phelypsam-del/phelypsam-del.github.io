@@ -1092,7 +1092,7 @@ const SPECIALS=[
  {id:'traitor',name:'Traitor',elo:1200,special:true,traitor:true,col:'#8e2f2a',tag:'Someone in your army is working for him',depth:2,noise:55,rand:0,book:.7,think:[1000,2200],
   lines:{scared:['This wasn\'t the plan…','My spy has failed me!','The crown slips from my grasp…'],confident:['Your army rots from within.','One of these pieces is mine… if only I knew which.','Every kingdom falls from the inside.'],hi:['One of your pieces is poisoned. Even I don\'t know which.','Shall we begin? Mind your poisoned friend.'],cap:['One less loyal soldier.','Into the dungeon with you.'],lost:['A pawn in my game. Nothing more.','Hm. I have others.'],check:['Check. Your guards are asleep.'],win:['The poison always finds its mark.','Your kingdom falls. As planned.'],lose:['Betrayed… by my own plan!'],draw:['A truce. For now.'],
    spread:['The poison spreads…','You can\'t wash it off that easily.','Ha! It just found a new host.'],poison:['Got it! Your poisoned piece is MINE. '+ic('dagger'),'The traitor is unmasked — and so is your defeat.']}},
- {id:'mking',name:'Medieval King',elo:900,special:true,realistic:true,col:'#b8862b',tag:'Plays realistic chess: a 16×16 battlefield with crossbows, ghosts, walls and spike mines.',depth:1,noise:0,rand:0,book:0,think:[500,900],
+ {id:'mking',name:'Medieval King',elo:200,special:true,realistic:true,col:'#b8862b',tag:'Plays realistic chess: a 16×16 battlefield with crossbows, ghosts, walls and spike mines.',depth:1,noise:0,rand:0,book:0,think:[500,900],
   lines:{scared:['Hold the walls!'],confident:['Kneel before the crown.'],hi:['Kneel before the crown.'],cap:['For the kingdom!'],lost:['A mere flesh wound.'],check:['Your king is in danger.'],win:['Long live the crown!'],lose:['The kingdom falls.'],draw:['A truce.']}},
  {id:'nick',name:'Nick Eh 30',elo:1300,special:true,nick:true,col:'#3fae4a',tag:'Keeps it family friendly. If your pieces swear, his car takes care of it.',depth:2,noise:40,rand:0,book:.9,think:[900,2000],
   lines:{scared:['Oh no no no, chat, what is happening?!','Okay okay, we can come back from this. Positive vibes!','Chat, don\'t worry, I have a plan. I think.'],
@@ -4086,7 +4086,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-10d';
+const GAME_VERSION='2026-12-10e';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
