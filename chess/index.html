@@ -689,6 +689,7 @@ body.fourd #board::after{content:'4D CHESS · ' attr(data-fd) ' turns left';posi
 .bgsec.coachsec{color:#9fd14f}.botcard.coachcard{border-color:#4d6b2a;background:linear-gradient(90deg,#1f2a17,#25221d)}.botcard.coachcard.on{border-color:#81b64c;box-shadow:0 0 0 1px #81b64c}
 .botcard.coachcard .e{color:#9fd14f}
 .hic.cimg{overflow:hidden}.hic.cimg img{width:100%;height:100%;object-fit:cover;object-position:top}
+.bubble .cwait{margin-top:6px;font-size:12px;font-weight:700;color:#6c9c3e}
 </style>
 </head>
 <body>
@@ -1701,7 +1702,14 @@ function humanMove(m){
   else if(S.bot.witty&&S.wSacPly===S.hist.length-2);
   else if(capVal>=300&&(S.bot.noah||Math.random()<.6))S.chat={text:pickLine(S.bot,'lost'),played:S.chat&&S.chat.played};   // Noah blunders a piece: 'my gambit yes!!!!'
   if(S.pendingWave){const w=S.pendingWave;S.pendingWave=null;setTimeout(()=>poisonWave(w),60);}
-  if(!checkEnd()){S.busy=true;render();const g=S.gid,t=S.aiTok;setTimeout(()=>{if(S.gid===g&&S.aiTok===t&&!S.over)aiTurn();},S.bot.traitor&&S.pwave&&performance.now()-S.pwave<3000?1800:300);}
+  if(checkEnd())return;
+  // the coach offers a retry: the game waits until you press Retry or Continue
+  if(CO&&!S.net&&!S.ghost&&['inacc','mistake','blunder'].includes(q)&&canUndo()){S.coachPause=true;render();return;}
+  S.busy=true;render();const g=S.gid,t=S.aiTok;setTimeout(()=>{if(S.gid===g&&S.aiTok===t&&!S.over)aiTurn();},S.bot.traitor&&S.pwave&&performance.now()-S.pwave<3000?1800:300);
+}
+function coachContinue(){ // let the game go on after the coach's retry offer
+  if(!S.coachPause||S.over)return;S.coachPause=false;S.arrow=null;S.view=null;S.tickLast=performance.now();
+  S.busy=true;render();const g=S.gid,t=S.aiTok;setTimeout(()=>{if(S.gid===g&&S.aiTok===t&&!S.over)aiTurn();},300);
 }
 function sqCenter(sq){const el=$('board').children[S.flip?63-sq:sq].getBoundingClientRect();return[el.left+el.width/2,el.top+el.height/2];}
 function animateMove(m,dur0,done){
@@ -2282,7 +2290,7 @@ function renderClocks(){
   }
 }
 setInterval(()=>{
-  if(!S.mode||!S.mode.t||S.over||!S.clockOn||$('home').classList.contains('on')){if(S)S.tickLast=performance.now();return;}
+  if(!S.mode||!S.mode.t||S.over||!S.clockOn||S.coachPause||$('home').classList.contains('on')){if(S)S.tickLast=performance.now();return;} // clocks stop while the coach waits for you
   chargeClock();
   const side=G.w?'w':'b';
   if(side===S.human&&S.clock[side]<10000&&S.clock[side]>0){const sec=Math.ceil(S.clock[side]/1000);if(sec!==S.lastTick){S.lastTick=sec;sfx('tick');}}
@@ -2307,7 +2315,7 @@ function undo(){sfx('undo');if(S.tut){if(S.tut.kind==='puz'){puzzleSetup();puzCa
   S.aiTok=(S.aiTok||0)+1;S.busy=false;S.ponder=null;S.dragFrom=null;S.premove=null;
   document.querySelectorAll('.pc.ghost').forEach(g=>g.remove());D=null;document.body.classList.remove('dragging');
   $('promoOv').classList.remove('on');$('endOv').classList.remove('on');
-  const wasOver=!!S.over;S.over=null;
+  const wasOver=!!S.over;S.over=null;S.coachPause=false;
   const popOne=()=>{const h=S.hist.pop();if(h.brl){G.b[h.brl.sq]=h.brl.p;G.cr=h.brl.cr;S.brlUsed=Math.max(0,(S.brlUsed||0)-1);}unmake(h.m);S.keys.pop();if(h.pb!==undefined)S.poison=h.pb;S.poisonTaken=false;return h;};
   if(S.local){popOne();S.human=G.w?'w':'b';if(S.autoFlip)S.flip=S.human==='b';}
   else{while(S.hist.length){const h=popOne();if(h.q)break;}S.takebacks++;}
@@ -2716,14 +2724,16 @@ function coachPanelHTML(c){
   const bad=h&&['inacc','mistake','blunder','good','excellent'].includes(h.q)&&h.best;
   const btns=h&&h.q&&!S.over?[
       bad?`<button class="cbtn" data-coach="show">${S.arrow&&S.view===k-1?'Hide':'Show'} best move</button>`:'',
-      bad&&['inacc','mistake','blunder'].includes(h.q)&&canUndo()&&!S.net&&!S.ghost?`<button class="cbtn pri" data-coach="retry">↺ Retry</button>`:''].join(''):'';
-  let html=coachBubble(C,h&&h.q?`<b>${h.san}</b> is ${qWord(h.q)}`:esc(c.title||''),c.text,btns,h&&h.q);
+      bad&&['inacc','mistake','blunder'].includes(h.q)&&canUndo()&&!S.net&&!S.ghost?`<button class="cbtn pri" data-coach="retry">↺ Retry</button>`:'',
+      S.coachPause?`<button class="cbtn" data-coach="continue">Continue ▶</button>`:''].join(''):'';
+  let html=coachBubble(C,h&&h.q?`<b>${h.san}</b> is ${qWord(h.q)}`:esc(c.title||''),c.text+(S.coachPause?'<div class="cwait">The game is paused. Retry the move, or Continue to keep it.</div>':''),btns,h&&h.q);
   if(S.tip&&humanTurn()&&!S.over&&live)html+=coachBubble(S.tip.coach,'Pointer',S.tip.text,'',null).replace('class="cpanel"','class="cpanel tipp"');
   return html;
 }
 $('card').addEventListener('click',e=>{const b=e.target.closest('[data-coach]');if(!b)return;const a=b.dataset.coach,k=S.hist.length,h=S.hist[k-1];
   if(a==='show'&&h&&h.best){if(S.arrow&&S.view===k-1){S.arrow=null;setView(null);}else{S.arrow={from:h.best.from,to:h.best.to,col:'#4fbf5a'};S.view=k-1;render();}}
-  else if(a==='retry'){S.arrow=null;undo();S.card={q:null,title:'Try again',text:'Let\'s try that one again. Take your time and look for something better.',coach:coachOf()||COACHES[0]};render();}
+  else if(a==='continue'){coachContinue();}
+  else if(a==='retry'){S.arrow=null;S.coachPause=false;undo();S.card={q:null,title:'Try again',text:'Let\'s try that one again. Take your time and look for something better.',coach:coachOf()||COACHES[0]};render();}
   else if(a==='key'){setView(+b.dataset.ply);}
   else if(a==='startrev'){setView(1);}
   else if(a==='retrymist'){startRetryMistakes();}});
@@ -4530,7 +4540,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-10zk';
+const GAME_VERSION='2026-12-10zm';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
