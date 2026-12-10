@@ -262,9 +262,9 @@ function note(msg) {
   document.body.appendChild(n); setTimeout(() => n.remove(), 5000);
 }
 const MSG = {
-  'not-configured': "Google sign-in isn't set up on this site yet. Games still work and save on this device.",
-  offline: "You're offline. Sign in again when you're back online. Games still work and save on this device.",
-  unavailable: "Sign-in couldn't load right now. Games still work and save on this device.",
+  'not-configured': "Google sign-in isn't set up on this site yet. You can still play, but progress only saves when you're signed in.",
+  offline: "You're offline. Sign in again when you're back online. You can still play, but progress only saves when you're signed in.",
+  unavailable: "Sign-in couldn't load right now. You can still play, but progress only saves when you're signed in.",
   'unauthorized-domain': "This website isn't on the sign-in allow list yet (Firebase → Authentication → Settings → Authorized domains).",
   'apple-off': "Sign in with Apple isn't switched on for this site yet. Use Google for now.",
   'other-provider': "That email already uses a different sign-in. Try the other button (Google or Apple).",
@@ -295,7 +295,7 @@ export function mountAccount(el, extra) {
         el.innerHTML = `<button class="hf-gbtn hf-in" type="button" aria-haspopup="true" ${dis}>Sign in</button>
           <form class="hf-menu hf-pick hf-form" ${open ? '' : 'hidden'} autocomplete="on">
             <div class="hf-ftitle">${mode === 'create' ? 'Create an account' : 'Sign in'}</div>
-            <div class="hf-em">${mode === 'create' ? 'Pick a username and password. Remember them: there\'s no email to reset it.' : 'Use your username and password.'}</div>
+            <div class="hf-em">${mode === 'create' ? 'Pick a username and password to save your progress. Remember them: there\'s no email to reset it.' : 'Use your username and password.'}</div>
             <input name="username" placeholder="Username" autocomplete="username" maxlength="16" autocapitalize="off" spellcheck="false" value="${esc(draft.u)}">
             <input name="password" type="password" placeholder="Password (6+ characters)" autocomplete="${mode === 'create' ? 'new-password' : 'current-password'}" value="">
             <div class="hf-err" ${err ? '' : 'hidden'}>${esc(err)}</div>

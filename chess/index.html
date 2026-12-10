@@ -1177,7 +1177,25 @@ window.ChessCoach={setProfile,getRating:()=>store.get('rating',800),setRating:r=
 const meAvatar=()=>PROFILE&&PROFILE.photo?`<span class="av"><img src="${PROFILE.photo}" alt="" referrerpolicy="no-referrer" style="width:100%;height:100%;border-radius:50%;display:block"></span>`:avatar(PROFILE&&PROFILE.name?{id:'me',name:PROFILE.name.split(' ')[0],col:'#8c6a3e'}:ME);
 const meName=()=>PROFILE&&PROFILE.name?PROFILE.name.split(' ')[0]:'You';
 const pickLine=(B,k)=>{const a=B.lines[k];return a[Math.floor(Math.random()*a.length)];};
-const store={get(k,d){try{const v=localStorage.getItem('cc_'+k);return v==null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem('cc_'+k,JSON.stringify(v));}catch(e){}}};
+/* Settings save for everyone. Progress (rating, crowns, history, academy…) only saves for signed-in accounts, per account;
+   a player who isn't signed in starts fresh every visit. */
+const PROGRESS_KEYS=['rating','history','crowns','peak','ratedGames','beatChuck','acad','tutDone'];
+const store={ns:null,mem:{},
+  key(k){return PROGRESS_KEYS.includes(k)?(this.ns?'cc_u_'+this.ns+'_'+k:null):'cc_'+k;},
+  get(k,d){const K=this.key(k);if(K==null)return k in this.mem?this.mem[k]:d;try{const v=localStorage.getItem(K);return v==null?d:JSON.parse(v);}catch(e){return d;}},
+  set(k,v){const K=this.key(k);if(K==null){this.mem[k]=v;return;}try{localStorage.setItem(K,JSON.stringify(v));}catch(e){}},
+  setAccount(uid,restored){ // uid null = not signed in
+    if(uid===this.ns)return false;
+    this.ns=uid||null;this.mem={};
+    try{
+      if(uid&&restored&&!PROGRESS_KEYS.some(k=>localStorage.getItem('cc_u_'+uid+'_'+k)!=null))   // progress saved before accounts were separate
+        PROGRESS_KEYS.forEach(k=>{const v=localStorage.getItem('cc_'+k);if(v!=null)localStorage.setItem('cc_u_'+uid+'_'+k,v);});
+      if(uid)PROGRESS_KEYS.forEach(k=>localStorage.removeItem('cc_'+k));
+    }catch(e){}
+    return true;
+  }};
+window.ChessCoach=window.ChessCoach||{};
+window.ChessCoach.setAccount=(uid,restored)=>{if(store.setAccount(uid,restored)){try{if(typeof S!=='undefined'&&S.mode)render();}catch(e){}window.ChessCoach.refreshHome&&window.ChessCoach.refreshHome();}};
 
 /* ================= MODES ================= */
 const MODES=[{id:'casual',name:'Casual',sub:'no clock',t:0,inc:0},{id:'bullet',name:'Bullet',sub:'1 + 0',t:60,inc:0},
@@ -3956,7 +3974,7 @@ function renderOnline(){
     h=`<div class="nc signgate"><h3>${ic('alert')} You're offline</h3><p>Online play needs internet. You can still play every computer opponent, or Pass &amp; play on this screen. This page will switch back on its own when you reconnect.</p>
       <button class="btn pri full" data-o="bots">Play the computer</button></div>`;
   }else if(st==='idle'&&!signedIn){
-    h=`<p class="lead txt">Play people on <b>any phone, tablet or computer</b>. No account needed. Games without signing in aren't rated.</p>
+    h=`<p class="lead txt">Play people on <b>any phone, tablet or computer</b>. No account needed. Games without signing in aren't rated, and nothing is saved.</p>
     <div class="opt"><div class="lab">Time control</div>${modes}</div>
     <div class="nc"><h3>${ic('bolt')} Quick match</h3><p>Get paired with the next player looking for a ${esc(m.name)}${m.t?' '+m.sub:''} game. Unrated.</p><button class="btn pri full" data-o="quick">Find an opponent</button></div>
     <div class="netchoice">
@@ -4035,7 +4053,12 @@ CC.publishLB=()=>{if(state.user&&!state.user.anon)publish();};
 const rows=()=>[['Chess rating',String(CC.getRating())],['Online games',String(chess&&chess.online||0)],['Wins · Losses · Draws',chess?`${chess.onlineWins||0} · ${chess.onlineLosses||0} · ${chess.onlineDraws||0}`:'0 · 0 · 0'],['Games vs computer',String(chess&&chess.games||0)]];
 const accts=[mountAccount(document.getElementById('account'),rows),mountAccount(document.getElementById('menuAccount'),rows),mountAccount(document.getElementById('homeAccount'),rows)];
 const acct={redraw:()=>accts.forEach(a=>a.redraw())};
+let firstAuth=true;
 onAuth(async st=>{
+  const restored=firstAuth;if(st.ready)firstAuth=false;
+  if(st.ready){let uid=st.user&&!st.user.anon?st.user.uid:null;
+    try{if(uid)localStorage.setItem('cc_lastUid',uid);else if(st.error)uid=localStorage.getItem('cc_lastUid');else localStorage.removeItem('cc_lastUid');}catch(e){} // offline: keep using the last account
+    CC.setAccount&&CC.setAccount(uid,restored||!!st.error);}
   try{if(typeof renderOnline==='function'&&document.getElementById('onlineOv').classList.contains('on'))renderOnline();}catch(e){}
   if(!st.user||st.user.anon){CC.setProfile(null);chess=null;CC.refreshHome&&CC.refreshHome();return;}
   CC.setProfile({name:st.user.name,photo:st.user.photo});
@@ -4060,7 +4083,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-10b';
+const GAME_VERSION='2026-12-10c';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
