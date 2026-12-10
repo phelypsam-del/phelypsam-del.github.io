@@ -51,6 +51,14 @@ header .back{color:var(--muted);text-decoration:none;font-size:14px;border:1px s
 .bot .av svg{width:46px;height:46px}
 .bot b{display:block}.bot small{color:var(--muted)}
 .bubble{margin-top:6px;background:#3a332b;border-radius:8px;padding:7px 10px;font-size:14px}
+.bwrap{display:flex;gap:8px;align-items:stretch}
+.matbar{width:16px;border-radius:8px;overflow:hidden;display:flex;flex-direction:column;background:#f4f1ea;position:relative;box-shadow:inset 0 0 0 1px #0005}
+.matbar .mtop{background:#2b2925;transition:flex-basis .5s ease;flex:0 0 50%}.matbar .mbot{flex:1}
+.matbar .mlab{position:absolute;left:50%;transform:translateX(-50%);font:700 10px system-ui;writing-mode:vertical-rl;padding:4px 0}
+.matbar.wlead .mlab{bottom:2px;color:#2b2925}.matbar.blead .mlab{top:2px;color:#f4f1ea}
+.navrow{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.navrow .btn{padding:7px 2px;font-size:15px}.navrow .btn:disabled{opacity:.35;cursor:default}
+.viewing #board{outline:3px solid #4b93ff;outline-offset:2px}
+.moves .mv{cursor:pointer;padding:0 2px;border-radius:3px}.moves .mv.cur{background:#4b93ff;color:#fff}
 .btns5{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.btns5 .btn{padding:10px 2px;font-size:13px}
 .sq.hintf::before,.sq.hintt::before{content:'';position:absolute;inset:0;box-shadow:inset 0 0 0 3px #4b93ff;background:rgba(75,147,255,.25)}
 .endov{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:150}.endov.on{display:flex}
@@ -74,7 +82,7 @@ h3{margin:4px 0 0;font-size:15px}
 <div class="app">
   <div class="boardcol">
     <div class="pl" id="topPl"></div>
-    <div id="board" aria-label="16 by 16 chess board"></div>
+    <div class="bwrap"><div class="matbar" id="matbar" title="Material balance"><div class="mtop" id="mtop"></div><div class="mbot"></div><span class="mlab" id="mlab">0</span></div><div id="board" aria-label="16 by 16 chess board"></div></div>
     <div class="pl" id="botPl"></div>
   </div>
   <div class="panel">
@@ -93,6 +101,7 @@ h3{margin:4px 0 0;font-size:15px}
     </div>
     <div><b>How to win:</b> capture the enemy <b>King</b>. There's no check or checkmate. If your king can be taken, it will be.</div>
     <div class="moves" id="moves"></div>
+    <div class="navrow" id="navRow"><button class="btn" data-nav="first" title="First move (↑)">⏮</button><button class="btn" data-nav="prev" title="Back (←)">◀</button><button class="btn" data-nav="next" title="Forward (→)">▶</button><button class="btn" data-nav="last" title="Current position (↓)">⏭</button></div>
     <h3>The pieces</h3>
     <div class="legend" id="legend"></div>
   </div>
@@ -243,6 +252,7 @@ function botMove(b,w,ms_budget,prev){
 const $=id=>document.getElementById(id);
 const FILES='abcdefghijklmnop';
 const sqName=i=>FILES[i&15]+(16-(i>>4));
+let view=null,START=null; // view = number of moves shown while browsing (null = live)
 let B,turnW,human,hist,sel=null,targets=[],last=null,over=null,flip=false,busy=false,moveTexts=[];
 const LINES={hi:['Kneel before the crown.','In a real war, the king gets no warning. There is no check in my kingdom.','Sixteen ranks, two walls, one rightful king.'],
   cap:['Casualties of war.','History is written by the side with more crossbows.','That one won\'t be coming home.'],shoot:['Crossbowmen, LOOSE!','Thwip. Next.','Range beats bravery.'],
@@ -250,10 +260,10 @@ const LINES={hi:['Kneel before the crown.','In a real war, the king gets no warn
   win:['Your king is my prisoner now. Long live the crown!','Victory! Raise the banners and ring the bells!'],lose:['My crown… taken. You fought like a true knight.','Retreat! RETREAT! The kingdom falls.'],think:['Consulting the royal council','Counting crossbows','Sending scouts past the walls','Studying the map','Stroking his beard'],idle:['Hmm. Yes.','As I planned.','Onward!','The crown sees all.']};
 const pick=k=>LINES[k][Math.floor(Math.random()*LINES[k].length)];
 function say(t){$('chat').textContent=t;}
-function newGame(asWhite){GID++;busy=false;$('endOv').classList.remove('on');B=setup();turnW=true;human=asWhite?'w':'b';flip=!asWhite;hist=[];sel=null;targets=[];last=null;over=null;moveTexts=[];say(pick('hi'));render();if(!asWhite)setTimeout(botTurn,400);}
+function newGame(asWhite){GID++;busy=false;view=null;START=setup();$('endOv').classList.remove('on');B=setup();turnW=true;human=asWhite?'w':'b';flip=!asWhite;hist=[];sel=null;targets=[];last=null;over=null;moveTexts=[];say(pick('hi'));render();if(!asWhite)setTimeout(botTurn,400);}
 function mtext(m,p){const t=p[1],nm=t==='P'?'':t;return m.kind==='shoot'?`${t}${sqName(m.f)}↠${sqName(m.t)}`:m.kind==='swap'?`J${sqName(m.f)}⇄${sqName(m.t)}`:`${nm}${sqName(m.f)}${m.cap?'x':'-'}${sqName(m.t)}${m.promo?'=Q':''}`;}
 function play(m){
-  const p=B[m.f],cap=m.cap;const u=make(B,m);hist.push({u,last,moveText:mtext(m,p)});moveTexts.push(mtext(m,p));
+  const p=B[m.f],cap=m.cap;const u=make(B,m);hist.push({u,last,moveText:mtext(m,p),snap:B.slice(),m});moveTexts.push(mtext(m,p));view=null;
   last=m;turnW=!turnW;sel=null;targets=[];
   if(m.kind==='shoot')shootFx(m.f,m.t);
   if(cap&&m.kind!=='swap'&&cap[1]==='K'){over={winner:p[0]};}
@@ -264,12 +274,19 @@ function cellCenter(sq){const el=$('board').children[flip?255-sq:sq].getBounding
 function shootFx(f,t){requestAnimationFrame(()=>{const[x0,y0]=cellCenter(f),[x1,y1]=cellCenter(t);const d=document.createElement('div');d.className='bolt';
   Object.assign(d.style,{left:x0+'px',top:y0+'px',width:Math.hypot(x1-x0,y1-y0)+'px',transform:`rotate(${Math.atan2(y1-y0,x1-x0)}rad)`});
   const bm=document.createElement('div');bm.className='boom';Object.assign(bm.style,{left:x1+'px',top:y1+'px'});document.body.append(d,bm);setTimeout(()=>{d.remove();bm.remove();},600);});}
+const shownBoard=()=>view==null?B:view===0?START:hist[view-1].snap;
+const shownLast=()=>view==null?last:view===0?null:hist[view-1].m;
+function matScore(b){let s=0;for(const p of b)if(p&&p[1]!=='K')s+=(p[0]==='w'?1:-1)*VAL[p[1]];return s;}
+function drawMat(b){const d=Math.round(matScore(b)/100),f=50+50*Math.tanh(d/18); // white's share of the bar
+  const bar=$('matbar'),flipBar=flip;$('mtop').style.flexBasis=(flipBar?f:100-f)+'%';bar.style.background=flipBar?'#2b2925':'#f4f1ea';$('mtop').style.background=flipBar?'#f4f1ea':'#2b2925';
+  bar.classList.toggle('wlead',d>=0!==flipBar);bar.classList.toggle('blead',d>=0===flipBar);$('mlab').textContent=d?(d>0?'+':'−')+Math.abs(d):'=';
+  bar.title=d?(d>0?'White':'Black')+' is up '+Math.abs(d)+' points of material':'Material is even';}
 function render(){
-  const bd=$('board');let h='';
-  for(let k=0;k<N*N;k++){const sq=flip?255-k:k,r=sq>>4,c=sq&15,p=B[sq];const cls=['sq',(r+c)%2?'d':'l'];
+  const bd=$('board');let h='';const SB=shownBoard(),SL=shownLast();document.body.classList.toggle('viewing',view!=null);
+  for(let k=0;k<N*N;k++){const sq=flip?255-k:k,r=sq>>4,c=sq&15,p=SB[sq];const cls=['sq',(r+c)%2?'d':'l'];
     if((r===7||r===8)&&(c===7||c===8))cls.push('gate');
-    if(last&&(sq===last.f||sq===last.t))cls.push('last');if(sel===sq)cls.push('sel');
-    const tg=targets.find(m=>m.t===sq);if(tg){cls.push('tgt');if(tg.kind==='shoot')cls.push('shoot');else if(tg.kind==='swap')cls.push('swap');else if(tg.cap)cls.push('cap');}
+    if(SL&&(sq===SL.f||sq===SL.t))cls.push('last');if(view==null&&sel===sq)cls.push('sel');
+    const tg=view==null&&targets.find(m=>m.t===sq);if(tg){cls.push('tgt');if(tg.kind==='shoot')cls.push('shoot');else if(tg.kind==='swap')cls.push('swap');else if(tg.cap)cls.push('cap');}
     const tier=r===0?4:r===1?3:r===14?2:r===15?1:0;if(tier)cls.push('tier');
     let inner=(p?art(p):'')+(tier?`<span class="tnum">${tier}</span>`:'');
     if((flip?r===0:r===15))inner+=`<span class="coord fl">${FILES[c]}</span>`;if((flip?c===15:c===0)&&!tier)inner+=`<span class="coord rk">${16-r}</span>`;
@@ -282,12 +299,25 @@ function render(){
   const mat=side=>B.reduce((s,p)=>s+(p&&p[0]===side&&!'KWV'.includes(p[1])?1:0),0);
   const you=`<span>You</span><small>(${human==='w'?'White':'Black'})</small><span class="caps">${mat(human)} pieces</span>`,him=`<span>Medieval King</span><small>200</small><small>(${human==='w'?'Black':'White'})</small><span class="caps">${mat(human==='w'?'b':'w')} pieces</span>`;
   $('topPl').innerHTML=him;$('botPl').innerHTML=you;
-  $('moves').textContent=moveTexts.map((t,i)=>(i%2?'':((i/2+1)+'. '))+t).join('  ');$('moves').scrollTop=1e6;
+  const cur=view==null?moveTexts.length:view;
+  $('moves').innerHTML=moveTexts.map((t,i)=>(i%2?'':`${i/2+1}. `)+`<span class="mv${i+1===cur?' cur':''}" data-ply="${i+1}">${t}</span>`).join('  ');
+  if(view==null)$('moves').scrollTop=1e6;else{const c=$('moves').querySelector('.cur');c&&c.scrollIntoView({block:'nearest'});}
+  const n=hist.length,nb=$('navRow').querySelectorAll('button');nb[0].disabled=nb[1].disabled=cur===0;nb[2].disabled=nb[3].disabled=view==null;
+  drawMat(SB);
+  if(view!=null)st.textContent=`Viewing move ${view} of ${n} · press ▶ or ⏭ to go back to the game`;
 }
 /* castle gate drawn across the 2x2 gap in the walls */
 function drawGate(){const bd=$('board');let g=bd.querySelector('.gateov');if(!g){g=document.createElement('div');g.className='gateov';g.innerHTML=GATE_SVG;}
   bd.appendChild(g);const s=100/16;Object.assign(g.style,{left:7*s+'%',top:7*s+'%',width:2*s+'%',height:2*s+'%',transform:flip?'rotate(180deg)':''});}
+function setView(v){const n=hist.length;if(v==null||v>=n)v=null;else v=Math.max(0,v);view=v;sel=null;targets=[];render();}
+const stepView=d=>setView((view==null?hist.length:view)+d);
+$('navRow').addEventListener('click',e=>{const b=e.target.closest('[data-nav]');if(!b||b.disabled)return;const a=b.dataset.nav;
+  if(a==='first')setView(0);else if(a==='prev')stepView(-1);else if(a==='next')stepView(1);else setView(null);});
+$('moves').addEventListener('click',e=>{const m=e.target.closest('[data-ply]');if(m)setView(+m.dataset.ply);});
+addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,textarea')||$('endOv').classList.contains('on'))return;
+  const k=e.key;if(k==='ArrowLeft')stepView(-1);else if(k==='ArrowRight')stepView(1);else if(k==='ArrowUp')setView(0);else if(k==='ArrowDown')setView(null);else return;e.preventDefault();});
 $('board').addEventListener('click',e=>{
+  if(view!=null){setView(null);return;}
   const el=e.target.closest('.sq');if(!el||over||busy||(turnW?'w':'b')!==human)return;const sq=+el.dataset.sq,p=B[sq];
   const tg=targets.find(m=>m.t===sq);
   if(sel!=null&&tg){const {cap}=play(tg);
@@ -336,7 +366,7 @@ $('rematch').onclick=()=>{$('endOv').classList.remove('on');newGame(human!=='w')
 $('again').onclick=()=>{$('endOv').classList.remove('on');newGame(human==='w');};
 $('review').onclick=()=>$('endOv').classList.remove('on');
 $('flip').onclick=()=>{flip=!flip;render();};
-$('undo').onclick=()=>{if(busy||!hist.length)return;
+$('undo').onclick=()=>{if(busy||!hist.length)return;view=null;
   const pop=()=>{const h=hist.pop();unmake(B,h.u);last=h.last;turnW=!turnW;moveTexts.pop();};
   pop();while(hist.length&&(turnW?'w':'b')!==human)pop();
   over=null;sel=null;targets=[];render();if((turnW?'w':'b')!==human)setTimeout(botTurn,300);};
@@ -347,7 +377,7 @@ newGame(new URLSearchParams(location.search).get('side')!=='b');
   <span id="updTxt"></span><button id="updBtn" class="btn pri" style="padding:6px 12px">Refresh</button><button id="updX" class="btn" style="padding:6px 10px" aria-label="Close">✕</button></div>
 <script>
 {
-const PAGE_VERSION='2026-12-10g';
+const PAGE_VERSION='2026-12-10h';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.textContent=t;document.getElementById('updBtn').hidden=!btn;bar.style.display='flex';};
 document.getElementById('updBtn').onclick=()=>location.reload();
