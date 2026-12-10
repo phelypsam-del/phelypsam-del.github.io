@@ -631,6 +631,7 @@ body.fourd #board::after{content:'4D CHESS · ' attr(data-fd) ' turns left';posi
 @keyframes socroll{to{transform:translate(var(--dx),var(--dy)) rotate(900deg)}}
 .socghost{pointer-events:none;transition:transform .5s,opacity .5s}
 .socghost.smash{transform:scale(1.5) rotate(25deg);opacity:0}
+.rg{cursor:pointer}.rg:hover{background:rgba(240,195,90,.07)}.rv{color:#f0c35a!important;font-weight:600}
 </style>
 </head>
 <body>
@@ -1143,7 +1144,7 @@ const SPECIALS=[
 ];
 const FRIEND={id:'friend',name:'Friend',elo:null,col:'#8a9a5b',tag:'Two players, one device — no internet needed',lines:{hi:[''],cap:[''],lost:[''],check:[''],win:[''],lose:[''],draw:['']}};
 const botById=id=>id==='ghost'&&typeof GHOST!=='undefined'&&GHOST?GHOST:id==='remote'?REMOTE:id==='friend'?FRIEND:(BOTS.find(b=>b.id===id)||SPECIALS.find(b=>b.id===id)||BOTS.find(b=>b.id==='mira'));
-const sideName=c=>c==='w'?'White':'Black';
+const sideName=c=>(typeof S!=='undefined'&&S&&S.names&&S.names[c])||(c==='w'?'White':'Black');
 const PW={id:'pw',name:'White',col:'#d8d2c4'},PB={id:'pb',name:'Black',col:'#3a3632'};
 /* portraits: scared / normal / confident */
 const FACES={traitor:{scared:'data:image/webp;base64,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',normal:'data:image/webp;base64,UklGRtQJAABXRUJQVlA4IMgJAAAwLQCdASqAAIAAPmEqkUYkIqGhKhM70IAMCWIAwzIm3T6KfqvOLtT+v8knb3Ifsaep7zBud35ivOC9LX+K9QD+09R56FfS3fut6Tt5Rfl/c/ADwAvDG/0gA/N+7K1bleA0/yhfWXsHfrx1wTgf/Lvp+V1cDp2RD/b7blDsZftxP5R6jtz+9GqNTvXdZtdDn4S+HpboFpjZ+WO3tUsYXlvZyehPy+3au/P3fSV/b7fX8D7o9ANq3VL9zPL56kNJVdOf5iLPcUVcVxDr25rrxWTZNGnukT6rPQ563gyAf0s2J9uwWj+/jsAdAQffJ44UnguP4adFM4/pw8SOLgpqK+KIMyqWdp4Ye2LYtiM/qHe9jZrlIxIxX4qofpjz4bUjN1yl0KatzgoKVSHpkWD1K/qHabvIOt6Rm/Kz/N/znxH+S0+UNXj3hReBhzmwXV/LLdUv8vRZNto82Us2CNyGlJWslef0PFyJ4Kd2iYJlypEeQlVAAP7+pgpQQtTHIZHZ1cWdLRnuBAFaHndkLENSMDo6cVK+0erTaRAljm27WkcY1LBACd67NFppFD0dOvBDPyW0jQe01twSsKvoaTxgQDz43LuWyw50m1j5Ad/7KFdknIW4lmlV/8hi+ka/hKoglit0k9mgSTg16P7edNPeiRG52MfW+oKp23EsPPILYBmrWD9U7VNu3k3PcLZGyNK5zVrOuew3g5AyTXK+UT0QvsX9sW3ZTjKefNgLIeuNdKdjFXHSRLWaPHlTdFNSqz99wcTc7G7K4eieecalCnMQR5dd+RjzKK1VccQTqarVr12F2zMbDQfGTH8gBOFwt3y1e6+FfWV/Ub4H5fqJPQwqxONDlE3uN8dNR2Qwohjvm8kRrNHHXIwkRnoeXBIJ1xPh3JxP8bPnLF2HFrOcMKwVq5W6CwBKsIJeMBWpGHKWiLgYGRUXnWyP7xGN8tj9oZsLcp7tEvrl/PaQfmiD19hOzx86uvZEr4TM6rBGKA+j90YK/psx94RHm7csb9uOeJ5ZfBL2UWs2MuaJAmx95m3TBW1bfoZ/wugY1Fopg0ZmOaS688P7+B27MkJxib4h4LYuApvY/qdk0q8z021bnKkz9kNW+Bp893C/fvDL9MbAMM7dTsdn3MtWfd/LGHUYLD6kznPxs+XVs0KJBlXK/h3s+B/icrUbwP5KXOve3Sv91K3tVPzXdOidyN5R70D54pkTj1Cxd0VFcBx1ulfLPgu4lDbSknvHbowxDMuk8sbAOvKBpzbQXQVDU7ek8hWOuh5aHM/pcL2hIX7dnl8l3Cloep0NUK+3tRDmy/KXQwOWNvxI1HENUC/CF7ndhoUo9WnppnDB+3jWagMKCvuv2SmYb5FcMwKi6UMa7srtktAixd9+vHgPlUns/NGiETNx7RDZfqzdbWYDEqgoHTMuNN6FBUzSDMpk+SqUtVkynyIFppVPKlkrM/xdBlMngAQI7zHaPpmETFhFGxt1k/0IDb9RVt9FvXo4gCDaWEknqlaxNq2EAyvExk29HpJvLeDz+T7wpvk1TkhCrs08Ty5YvAM8BnHoTPfhhvUid2DuTaZkhN6mBvEEGrpn6nnC5o57OzRv9a8aqiscRs68fnATmMj6cuXUwqQtflTsdzMzREJoWUvaOxZRT9Txa9dIXY7vwPzsnNsVRxSF84PyhwlDrLCrEEc3zRjTZHCGcOlQ+XBNydsCGpsLC2K+adM9+xRdb0ZctdWHQf6/HOxLI9y7MYfzq/EGqVpML4YGUWPa7c71syQBwMPzMpO3MUEJtTU/xxw4TYrMU9nCJ5JDLozwW/v/yF4lCOUXQFNpaJC2UVcjc1m3QNq+74E30rLrrbkyt0shj/bgDBNZQ+ZkpwryLx9D66SHR7b+yG6IjJhif2JkjARffGEtj0x3IHG9zlSZvX0XKGQ4+pvhshM3/PervARfyOR6A3rXqRGkGzTwUOcrQCWI3vulfp12Cn4jz+/Zch+BltGy10a1+PYUjdJ+ztNOJ3UewlQpxUi+uMB0mHdioyHfbBdRVDr+/CYyyEP0NpkgAJ7kmtsd683Dzbg4Iz71MzSwxGel0sRsMjLbRRzSOAQaJI06Yfwt6z6PjYOk5RRgYRILFMRLY6j1zKkYJLTKAehOx5xqf5h7Ca1SoHeTYOhAbmg6Pxv1gXIV7eE0V839k0RvTr2ve1Num6oC8DpMMHasH+jLvkzAba57dMhEVZQ9ET1sUcelDv4/f+V2Aw+EHOkpjV44tQWrl/H20GZr08/If262hVN6FOaxX9n2Q+q0ROsLp3KwU59kxGqlNnjReIsOxBMN9VaHN1HBBgColhHcl98uuS8EXxmQi04iwI6lbW5zfMVuae4SPcEisaaKO32Qax+SpQTV8Ofz2fTe6kDxgXVVzlna+eDbL2R1+7BBzRall1GkMvHGle0BPDs0vPLdEfCBrOTD5WL9Cv6XRlquYDz9HMOzcipy+64PRud0cCDZXZ8egLySz8LN8S/HOt5J7hCxWl1GB7mngPT9aj7e2rk0N1YHhnq7SI8zTrTJEpEj0iodSSr6uXOJuCS8tzoWOi0o7ykHWeh2IHog2GwtIqrMSxasKEXPOH+0Lj0+lLFShOAfkVrPUAT2POYIDPyayOWC0g3euKnNxDKtbynbLtKm5AfhSY12FfKcgBRSN7+jRBXkOOvTUlnYf/0oIKrYhNZF1QE0jvNiMwg5ua0DvAxDYVa1KO9cCcpTSYfhLfMVBoQ92QEd0wEMvWjcdBlM7J2Z5gU/k35hN0RBqshugHCSYmPMGmzXBDjtQ+oqn009CGWoyOBsrqTUx2cGTa8ViacuD81+NT3wI4VrPmXobMGn3Ql58poCk0NDsQ4iq34p/mD1/OFFgbEoG1EXARIupTyhuN9SGPfhGgfzYvSzuw9Am2W4dQNeqrvCSFtxaqR0GdIeuZW3VbdVIWkvm5cH5gXGXmVFeuQiGR5JUZX3CgW8R59o8WeohGIyWd6gmI4fEyP52V7twCGTq/uI94kY+kxLRo9DjqS45T4XqaGpOJvqIScMCb3pVIbHLgR8QePLCncUsaGuLSzy5cL4z2Dmih3sRejthePbjkJfOimbWScnWIA/sprfSblXPKSK8xRpd3V65W5/mD7m5YCeA6UwMfJwGWQJ5S8gb9YNgeILB9c/t3IJ7PX2vtaBJ9qdqGmv9VQq0q/eTydBb3gLa50HhJXVJVfVH4BQGrsHQ9Zu91l7fzOpzxOqUhdye06hJM15ysPUIcXgnWBFjYHT7bXW0M5hb6+I17AecpMn2RuaXdDbBKIZA+tXem78yLWZdSQRdDiChYzUWBGMcVmNiEpzE3Lfe6AAAA==',confident:'data:image/webp;base64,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'},
@@ -2669,7 +2670,7 @@ function render(){
   $('gameRevBtnEnd').hidden=!(canBrowse()&&!S.tut);
   renderReview();
   $('resignBtn').disabled=!S.human||!!S.over||!!S.tut;
-  $('undoBtn').disabled=!canUndo();
+  $('undoBtn').disabled=!canUndo()||!!(S.over&&S.over.type==='review');
   $('hintBtn').disabled=!S.human||!!S.over||!!S.busy||!humanTurn()||!!(S.net||S.ghost);
   renderClocks();
   musicSync();
@@ -2680,6 +2681,7 @@ function endText(){
   const o=S.over,n=S.bot.name;
   if(S.local){
     const W=o.winner?sideName(o.winner):null,L=o.winner?sideName(o.winner==='w'?'b':'w'):null;
+    if(o.type==='review'){const how={mate:'by checkmate',resign:`— ${L} resigned`,time:'on time',abandon:`— ${L} left`,poison:'by poison'}[o.how]||'';return o.winner?{title:`${W} won ${how}`.trim(),sub:'Replay of a saved game.'}:{title:o.how&&o.how!=='review'?'Draw':'Saved game',sub:'Replay of a saved game.'};}
     if(o.type==='mate')return{title:`Checkmate — ${W} wins!`,icon:'star',sub:'Great game, both of you.'};
     if(o.type==='resign')return{title:`${L} resigned`,sub:`${W} wins.`};
     if(o.type==='time')return{title:`${L} ran out of time`,sub:`${W} wins on the clock.`};
@@ -2773,11 +2775,38 @@ function rankOf(r){
 const rankBadge=(r,big)=>{const k=rankOf(r);return`<span class="rank${k.gm?' gm':''}${big?' big':''}"><span class="rp">${pieceHTML(k.piece)}</span>${k.name}</span>`;};
 const gameHistory=()=>store.get('history',[])||[];
 function accPct(list){return list.length?Math.round(100*list.reduce((a,h)=>a+Math.max(0,1-Math.min(h.loss||0,400)/400),0)/list.length):null;}
+/* ---- saved games: moves are kept with each history entry so any game can be replayed and reviewed ---- */
+const sqn=i=>'abcdefgh'[i%8]+(8-Math.floor(i/8)),sqi=t=>(8-(+t[1]))*8+'abcdefgh'.indexOf(t[0]);
+function encMoves(){try{return S.hist.map(h=>sqn(h.m.from)+sqn(h.m.to)+(h.m.promo?String(h.m.promo).toLowerCase():'')).join(' ');}catch(e){return'';}}
+function encStart(){const s0=S.startState;if(!s0)return null;
+  const std='rnbqkbnrpppppppp'+'.'.repeat(32)+'PPPPPPPPRNBQKBNR',b=s0.b.map(x=>x||'.').join('');
+  return b===std&&s0.w&&!s0.wl?null:{b,w:s0.w,cr:s0.cr,ep:s0.ep,wl:s0.wl||null};}
+function reviewRecord(g,names){
+  if(!g||!g.mv){return;}
+  if(gameInProgress()&&!confirm('Leave your current game to review this one?'))return;
+  startGame('w','friend','casual');
+  S.autoFlip=false;S.names=names||null;S.chat=null;
+  if(g.st&&g.st.b){G.b=g.st.b.split('').map(x=>x==='.'?'':x);G.w=g.st.w!==false;G.cr=g.st.cr|0;G.ep=g.st.ep==null?-1:g.st.ep;G.kw=G.b.indexOf('K');G.kb=G.b.indexOf('k');WALLS=g.st.wl?Uint8Array.from(g.st.wl):null;}
+  S.startState=snapState();S.keys=[posKey()];
+  let n=0;
+  for(const t of String(g.mv).split(' ').filter(Boolean)){
+    const from=sqi(t.slice(0,2)),to=sqi(t.slice(2,4)),pr=t[4]||'';
+    const L=legal(false),m=L.find(x=>x.from===from&&x.to===to&&(!x.promo||String(x.promo).toLowerCase()===(pr||'q')));
+    if(!m)break; // a special-bot effect changed the board here; review up to this point
+    const sn=san(m,L);make(m);S.hist.push({m,san:sn,snap:snapState(),chk:inCheck(G.w)?(G.w?G.kw:G.kb):-1});S.keys.push(posKey());S.last=m;n++;
+  }
+  S.over={type:'review',winner:g.winner||null,how:g.type||''};S.busy=false;S.flip=g.side==='b';
+  S.opening=findOpening(gameSans())||null;
+  S.card={q:null,title:'Game review',text:`${esc(sideName('w'))} vs ${esc(sideName('b'))}${n<String(g.mv).split(' ').filter(Boolean).length?' · the replay stops where a special bot changed the board':''}.`};
+  $('profOv').classList.remove('on');$('home').classList.remove('on');
+  render();if(n)startReview();
+}
+window.ChessCoach.reviewRecord=reviewRecord;
 function recordGame(res,score){
   if(S.hist.length<2)return;
   try{
     const H=gameHistory();
-    const rec={t:S.recordedAt||Date.now(),local:!!(S.local||S.net||S.ghost),net:(S.net||S.ghost)?S.bot.name:null,online:!!(S.online||S.ghost),bot:S.bot.id,score:S.local?null:score,winner:res.winner||null,type:res.type,
+    const rec={mv:encMoves(),st:encStart(),t:S.recordedAt||Date.now(),local:!!(S.local||S.net||S.ghost),net:(S.net||S.ghost)?S.bot.name:null,online:!!(S.online||S.ghost),bot:S.bot.id,score:S.local?null:score,winner:res.winner||null,type:res.type,
       mode:S.mode.id,rated:!!S.ratingChange,r0:S.ratingChange?S.ratingChange[0]:null,r1:S.ratingChange?S.ratingChange[1]:null,
       acc:S.local?null:accPct(S.hist.filter(h=>h.q)),opening:S.opening?S.opening.name:null,moves:Math.ceil(S.hist.length/2),
       side:S.local?null:S.human,crowns:S.crownsEarned||0,hints:S.hints||0,takebacks:S.takebacks||0};
@@ -2918,10 +2947,11 @@ function renderHome(){
     ${H.length?`<ul class="games">${H.slice(0,30).map(g=>{
       const B=g.local?null:botById(g.bot),res=g.net?(g.winner?(g.winner===g.side?'Win':'Loss'):'Draw'):g.local?(g.winner?sideName(g.winner)+' won':'Draw'):g.score===1?'Win':g.score===0?'Loss':'Draw';
       const cls=g.local?'d':g.score===1?'w':g.score===0?'l':'d';
-      return`<li><span class="res ${cls}">${res}</span><span class="g-main"><b>${g.net?(g.online?'Online':'Nearby')+' game vs '+esc(g.net):g.local?'2-player game':'vs '+esc(B.name)+' <span class="e">'+B.elo+'</span>'}</b>
+      const nm=g.local?null:{[g.side||'w']:meName(),[(g.side||'w')==='w'?'b':'w']:g.net||B.name};
+      return`<li${g.mv?` class="rg" data-rg="${H.indexOf(g)}" title="Review this game"`:''}><span class="res ${cls}">${res}</span><span class="g-main"><b>${g.net?(g.online?'Online':'Nearby')+' game vs '+esc(g.net):g.local?'2-player game':'vs '+esc(B.name)+' <span class="e">'+B.elo+'</span>'}</b>
         <small>${esc(modeById(g.mode).name)} · ${g.moves} moves${g.opening?' · '+esc(g.opening):''}</small></span>
         <span class="g-side">${g.crowns?crownsHTML(g.crowns,'sm'):''}${g.acc!=null?`<small>${g.acc}% acc</small>`:''}
-        ${g.rated?`<small class="${g.r1>=g.r0?'up':'dn'}">${g.r1>=g.r0?'+':''}${g.r1-g.r0}</small>`:g.local?'':'<small>unrated</small>'}<small>${ago(g.t)}</small></span></li>`;}).join('')}</ul>`
+        ${g.rated?`<small class="${g.r1>=g.r0?'up':'dn'}">${g.r1>=g.r0?'+':''}${g.r1-g.r0}</small>`:g.local?'':'<small>unrated</small>'}<small>${ago(g.t)}</small>${g.mv?'<small class="rv">Review ›</small>':''}</span></li>`;}).join('')}</ul>`
     :`<div class="empty">No games yet. Finish a game and it'll show up here.</div>`}
     ${H.length?`<button class="btn sm ghost" data-a="clear">Clear history</button>`:''}`;
   }else if(HOME.view==='learn'){
@@ -3029,6 +3059,8 @@ async function loadWorld(force){
 setInterval(()=>{if(homeOpen()&&HOME.view==='board'&&HOME.tab==='world')loadWorld();},12000);
 setTimeout(()=>loadWorld(),1500); // fetch real players early so the board is ready when opened
 $('home').addEventListener('click',e=>{
+  const rg=e.target.closest('[data-rg]');
+  if(rg){const g=gameHistory()[+rg.dataset.rg];if(g){const B=g.local?null:botById(g.bot),sd=g.side||'w';reviewRecord(g,g.local?null:{[sd]:meName(),[sd==='w'?'b':'w']:g.net||B.name});}return;}
   const t=e.target.closest('[data-a],[data-tab],[data-lesson],[data-course],[data-wi]');if(!t)return;
   if(t.dataset.wi!=null){const x=WROWS[+t.dataset.wi];if(x)openProfile(x.real?x:x.id);return;}
   if(t.dataset.lesson!=null){startLesson(+t.dataset.lesson,0);return;}
@@ -3526,19 +3558,25 @@ function sparkSVG(pts){
   return`<svg class="spark" viewBox="0 0 ${W} ${H+4}" preserveAspectRatio="none"><path d="${d} L${W} ${H+4} L0 ${H+4}Z" fill="rgba(240,195,90,.12)"/><path d="${d}" fill="none" stroke="#f0c35a" stroke-width="2.2" vector-effect="non-scaling-stroke"/></svg>`;
 }
 const RESC={W:['Win','w'],L:['Loss','l'],D:['Draw','d']};
+function toMatch(g){return{res:g.score===1||(g.net&&g.winner&&g.winner===g.side)?'W':g.score===0||(g.net&&g.winner&&g.winner!==g.side)?'L':'D',how:{mate:'checkmate',resign:'resignation',time:'time',abandon:'abandoned'}[g.type]||g.type||'',
+    opp:g.net?{name:g.net}:{name:botById(g.bot).name+' (computer)'},oppR:g.net?null:(typeof botById(g.bot).elo==='number'?botById(g.bot).elo:null),mode:g.mode,op:g.opening||'',moves:g.moves||0,t:g.t,chg:g.rated&&g.r1&&g.r0!=null?g.r1-g.r0:null,mv:g.mv||'',st:g.st||null,side:g.side||'w',winner:g.winner||null,type:g.type||''};}
 function myMatches(n){ // your own games in profile form (also what gets published)
-  return gameHistory().filter(g=>g.net||!g.local).slice(0,n).map(g=>({res:g.score===1||(g.net&&g.winner&&g.winner===g.side)?'W':g.score===0||(g.net&&g.winner&&g.winner!==g.side)?'L':'D',how:{mate:'checkmate',resign:'resignation',time:'time',abandon:'abandoned'}[g.type]||g.type||'',
-    opp:g.net?{name:g.net}:{name:botById(g.bot).name+' (computer)'},oppR:g.net?null:(typeof botById(g.bot).elo==='number'?botById(g.bot).elo:null),mode:g.mode,op:g.opening||'',moves:g.moves||0,t:g.t,chg:g.rated&&g.r1&&g.r0!=null?g.r1-g.r0:null}));
+  return gameHistory().filter(g=>g.net||!g.local).slice(0,n).map(toMatch);
 }
 window.ChessCoach.myMatches=myMatches;
+let PMATCH=[];
+function reviewMatch(i,owner){const m=PMATCH[i];if(!m||!m.mv)return;const sd=m.side||'w';reviewRecord(m,{[sd]:owner||'Player',[sd==='w'?'b':'w']:m.opp&&m.opp.name||'Opponent'});}
 function matchRow(m){
   const M=modeById(m.mode),pr=m.opp.id?`data-prof-id="${m.opp.id}"`:m.opp.me?'data-prof-id="me"':'';
-  return`<li class="pm"><span class="rs ${RESC[m.res][1]}">${RESC[m.res][0]}</span>
+  const ri=m.mv?PMATCH.push(m)-1:-1;
+  return`<li class="pm${ri>=0?' rg':''}"${ri>=0?` data-pm="${ri}" title="Review this game"`:''}><span class="rs ${RESC[m.res][1]}">${RESC[m.res][0]}</span>
     <span class="pmo"><b ${pr} class="${pr?'plink':''}">${esc(m.opp.name)}</b> <small>${m.oppR||''}</small><small class="pmd">${esc(m.how)} · ${m.moves} moves · ${esc(M.name)}${M.t?' '+M.sub:''}${m.op?' · '+esc(m.op):''}</small></span>
-    <span class="pmr">${m.chg!=null?`<small class="${m.chg>0?'up':m.chg<0?'dn':''}">${m.chg>0?'+':''}${m.chg}</small>`:''}<small>${ago(m.t)}</small></span></li>`;
+    <span class="pmr">${m.chg!=null?`<small class="${m.chg>0?'up':m.chg<0?'dn':''}">${m.chg>0?'+':''}${m.chg}</small>`:''}<small>${ago(m.t)}</small>${ri>=0?'<small class="rv">Review ›</small>':''}</span></li>`;
 }
 function profBadges(x,isTop){return(x.chuck&&x.ref&&x.ref.id==='chuck'?`<span class="bdg bc" title="The legendary chuckisurmom">${CROWN(true)}</span>`:'')+(isTop?'<span class="bdg gl" title="Global Leader: #1 in the world">GL</span>':'')+(x.beatChuck?`<span class="bdg bt" title="Has beaten chuckisurmom">${ic('swords')} chuck</span>`:'');}
+let PROF_OWNER='';
 function openProfile(key){
+  PMATCH=[];
   // key: roster id, 'chuck', 'me', or {real row}
   const rows=worldRows(WORLD.real),top=rows[0];
   let h='';
@@ -3546,7 +3584,8 @@ function openProfile(key){
     const r=store.get('rating',800),st=stats(),H=gameHistory();
     const isTop=top&&top.uid&&key.uid===top.uid;
     const ms=H.filter(g=>g.net||!g.local).slice(0,12).map(g=>({res:g.score===1||(g.net&&g.winner&&g.winner===g.side)?'W':g.score===0||(g.net&&g.winner&&g.winner!==g.side)?'L':'D',how:{mate:'checkmate',resign:'resignation',time:'time',abandon:'abandoned'}[g.type]||g.type||'',
-      opp:g.net?{name:g.net,id:(findPlayerRef(g.net)||{}).id}:{name:botById(g.bot).name+' (computer)'},oppR:g.net?null:botById(g.bot).elo,mode:g.mode,op:g.opening,moves:g.moves||0,t:g.t,chg:null}));
+      opp:g.net?{name:g.net,id:(findPlayerRef(g.net)||{}).id}:{name:botById(g.bot).name+' (computer)'},oppR:g.net?null:botById(g.bot).elo,mode:g.mode,op:g.opening,moves:g.moves||0,t:g.t,chg:null,mv:g.mv||'',st:g.st||null,side:g.side||'w',winner:g.winner||null,type:g.type||''}));
+    PROF_OWNER=meName();
     h=`<div class="phead">${meAvatar()}<div class="pid"><h2>${esc(meName())}${profBadges({beatChuck:store.get('beatChuck',false)},isTop)}</h2>${rankBadge(r)}<small>This is you</small></div><div class="prt"><b>${r}</b><small>rating</small></div></div>
       <div class="ptiles"><div><b>${st.online}</b><small>Online games</small></div><div><b>${st.ow}·${st.ol}·${st.od}</b><small>W · L · D</small></div><div><b>${st.peak}</b><small>Best</small></div><div><b>${totalCrowns()}</b><small>Crowns</small></div></div>
       <h3>Recent matches</h3>${ms.length?`<ol class="pms">${ms.map(matchRow).join('')}</ol>`:'<div class="empty">No games yet.</div>'}`;
@@ -3556,11 +3595,12 @@ function openProfile(key){
       <div class="pid"><h2>${esc(key.name||'Player')}${profBadges({beatChuck:key.chuck},isTop)}</h2>${rankBadge(key.rating||800)}</div><div class="prt"><b>${key.rating||800}</b><small>rating</small></div></div>
       <div class="ptiles"><div><b>${key.games||0}</b><small>Games</small></div><div><b>${key.crowns||0}</b><small>Crowns</small></div><div><b>#${rows.indexOf(rows.find(x=>x.uid===key.uid))+1}</b><small>World rank</small></div></div>
       <h3>Recent matches</h3><div id="pubHist"><div class="empty searching"><div class="spin"></div><span>Loading match history…</span></div></div>`;
-    const uid=key.uid;
+    const uid=key.uid;PROF_OWNER=key.name||'Player';
     setTimeout(async()=>{
       let html;
       try{const CCx=window.ChessCoach;if(!CCx.fetchHistory)throw 0;
-        const gs=(await CCx.fetchHistory(uid)).filter(m=>m&&RESC[m.res]&&m.opp).map(m=>({...m,opp:{name:String(m.opp.name||'?').slice(0,40)}}));
+        const gs=(await CCx.fetchHistory(uid)).map(m=>m&&m.res==null&&m.t?(m.net||!m.local?toMatch(m):null):m) // username accounts send raw history entries
+          .filter(m=>m&&RESC[m.res]&&m.opp).slice(0,30).map(m=>({...m,opp:{name:String(m.opp.name||'?').slice(0,40)},mv:typeof m.mv==='string'?m.mv.slice(0,4000):''}));
         html=gs.length?`<ol class="pms">${gs.map(matchRow).join('')}</ol>`:'<div class="empty">No games shared yet. Their games show up here after they play.</div>';
       }catch(e){html='<div class="empty">Couldn\'t load this player\'s match history right now.</div>';}
       const el=$('pubHist');if(el&&$('profOv').classList.contains('on'))el.innerHTML=html;
@@ -3583,7 +3623,8 @@ function openProfile(key){
 }
 $('profOv').addEventListener('click',e=>{
   if(e.target===$('profOv')||e.target.closest('[data-p="close"]')){$('profOv').classList.remove('on');return;}
-  const l=e.target.closest('[data-prof-id]');if(l)openProfile(l.dataset.profId);
+  const l=e.target.closest('[data-prof-id]');if(l){openProfile(l.dataset.profId);return;}
+  const pm=e.target.closest('[data-pm]');if(pm)reviewMatch(+pm.dataset.pm,PROF_OWNER);
 });
 
 $('oppWho').addEventListener('click',()=>{if(S.ghost&&S.bot)openProfile(S.bot.rid||{name:S.bot.name,base:S.bot.elo});});
@@ -4088,7 +4129,7 @@ if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.ser
 </script>
 <script type="module">
 // Google sign-in: your rating and game record follow your Google account across devices.
-import {signIn,signInUser,authMsg,saveAccountProgress,mountAccount,onAuth,loadPlayer,savePlayer,recordChessGame,publishLeaderboard,fetchLeaderboard,publishHistory,fetchHistory,state,myUid,onlineCreate,onlineJoin,onlineFindPublic,onlineSend,onlinePing,onlineClose,onlineWatch} from '../auth.js?v=cf2';
+import {signIn,signInUser,authMsg,saveAccountProgress,mountAccount,onAuth,loadPlayer,savePlayer,recordChessGame,publishLeaderboard,fetchLeaderboard,publishHistory,fetchHistory,state,myUid,onlineCreate,onlineJoin,onlineFindPublic,onlineSend,onlinePing,onlineClose,onlineWatch} from '../auth.js?v=cf3';
 const CC=window.ChessCoach;let chess=null;
 CC.authInfo=()=>({configured:state.configured,user:state.user});
 CC.dbReady=()=>state.ready&&!state.error;
@@ -4142,7 +4183,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-10l';
+const GAME_VERSION='2026-12-10n';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();

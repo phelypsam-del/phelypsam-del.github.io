@@ -98,6 +98,15 @@ export default {
         return new Response(JSON.stringify({ rows: results.map(r => ({ uid: 'cf_' + r.user_id, name: r.display, photo: '', rating: r.rating, games: r.games, crowns: r.crowns, chuck: !!r.chuck })) }),
           { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=15', ...cors(req) } });
       }
+      if (path === '/history' && req.method === 'GET') { // public match history of a username account (games only)
+        const id = parseInt(new URL(req.url).searchParams.get('id'));
+        if (!(id > 0)) return err(req, 'bad-id');
+        const p = await env.DB.prepare('SELECT data FROM progress WHERE user_id=?').bind(id).first();
+        const H = p ? (JSON.parse(p.data).history || []) : [];
+        const keep = ['t', 'local', 'net', 'online', 'bot', 'score', 'winner', 'type', 'mode', 'rated', 'r0', 'r1', 'opening', 'moves', 'side', 'mv', 'st'];
+        const games = (Array.isArray(H) ? H : []).filter(g => g && (g.net || !g.local)).slice(0, 30).map(g => Object.fromEntries(keep.filter(k => k in g).map(k => [k, g[k]])));
+        return new Response(JSON.stringify({ games }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=15', ...cors(req) } });
+      }
       if (path === '/logout' && req.method === 'POST') {
         const m = /^Bearer ([0-9a-f]{64})$/.exec(req.headers.get('Authorization') || '');
         if (m) await env.DB.prepare('DELETE FROM sessions WHERE token_hash=?').bind(await sha(m[1])).run();

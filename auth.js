@@ -176,6 +176,11 @@ export async function publishHistory(games) {
   await fb.setDoc(fb.doc(db, 'history', state.user.uid), { games: (games || []).slice(0, 30), updatedAt: fb.serverTimestamp() });
 }
 export async function fetchHistory(uid) {
+  if (/^cf_\d+$/.test(uid)) { // username account: kept on Cloudflare
+    const r = await fetch(`${ACCT_API}/history?id=${uid.slice(3)}`);
+    if (!r.ok) throw new Error('unavailable');
+    return (await r.json()).games || [];
+  }
   if (!db) throw new Error(state.error || 'not-ready');
   const snap = await fb.getDoc(fb.doc(db, 'history', uid));
   return snap.exists() ? (snap.data().games || []) : [];
