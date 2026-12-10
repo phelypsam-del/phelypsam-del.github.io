@@ -705,6 +705,7 @@ body.fourd #board::after{content:'4D CHESS · ' attr(data-fd) ' turns left';posi
 @keyframes evilpulse{50%{box-shadow:0 0 30px #ff2a2a}}
 .sil.gone{background:none!important;border:2px dashed #4a4038}
 .av.levyevil img{box-shadow:0 0 0 2px #ff2a2a,0 0 14px #ff0000}
+.csay{min-height:76px}.csay.empty .bubble{background:#2c2721;color:var(--muted)}.csay.empty .bubble::before{display:none}
 </style>
 </head>
 <body>
@@ -3322,7 +3323,7 @@ function renderHome(){
   }else if(HOME.view==='coaches'){
     const cur=coachOf(),say=HOME.coachSay&&cur?HOME.coachSay:null;
     v.innerHTML=`${vhead('Coaches')}<p class="lead">Tap a coach to pick him. Your coach gives you pointers in games against the computer, shows what you missed, and talks you through every Game Review.</p>
-    ${say?`<div class="csay">${coachBubble(HOME.levyEvil&&HOME.sayBy&&HOME.sayBy.id==='gotham'?Object.assign({},HOME.sayBy,{name:'Levy'}):(HOME.sayBy||cur),say,'','',null).replace(HOME.levyEvil&&HOME.sayBy&&HOME.sayBy.id==='gotham'?FACES.gotham.normal:'@@',FACES.levy.normal)}</div>`:cur?`<div class="csay">${coachBubble(cur,'Ready when you are.','Play me from the top of the bots list, or just play: I\'ll be watching your games.','',null)}</div>`:''}
+    ${say?`<div class="csay">${coachBubble(HOME.levyEvil&&HOME.sayBy&&HOME.sayBy.id==='gotham'?Object.assign({},HOME.sayBy,{name:'Levy'}):(HOME.sayBy||cur),say,'','',null).replace(HOME.levyEvil&&HOME.sayBy&&HOME.sayBy.id==='gotham'?FACES.gotham.normal:'@@',FACES.levy.normal)}</div>`:cur?`<div class="csay">${coachBubble(cur,'Ready when you are.','Play me from the top of the bots list, or just play: I\'ll be watching your games.','',null)}</div>`:`<div class="csay empty"><div class="cpanel"><div class="bubble"><div class="bt"><span class="bh">Tap a coach to pick him.</span></div></div></div></div>`}
     <div class="cgrid">${COACHES.map(C=>{const img=C.id==='gotham'?(HOME.levyEvil?FACES.levy.normal:FACES.gotham.normal):C.id==='miller'?MILLER_CUT:FACES[C.id].normal;
       return`<button class="cpick${cur===C?' on':''}${C.id==='gotham'?' gcard':''}${C.id==='gotham'&&HOME.levyEvil?' evil':''}" data-a="coach-pick" data-coach="${C.id}">${VAPORIZED.has(C.id)?'<span class="sil gone"></span>':`<img class="${C.id==='gotham'?'round':''}" src="${img}" alt="${C.name}">`}<b>${C.id==='gotham'&&HOME.levyEvil?'Levy':C.name}</b><small>${C.title} · ${C.elo}</small><span class="cstate">${cur===C?'✓ Your coach':'Tap to pick'}</span></button>`;}).join('')}
       ${['Strategy coach','Endgame coach','Tactics coach'].map(t=>`<div class="cpick soon"><span class="sil">?</span><b>Coming soon</b><small>${t}</small></div>`).join('')}
@@ -3418,7 +3419,7 @@ $('home').addEventListener('click',e=>{
   if(t.dataset.course){startSession(t.dataset.course);return;}
   if(t.dataset.tab){HOME.tab=t.dataset.tab;renderHome();return;}
   const a=t.dataset.a;
-  if(a==='home')openHome('main');
+  if(a==='home'){if(HOME.view==='coaches'&&Date.now()-(HOME.pickT||0)<700)return;openHome('main');}
   else if(a==='resume')closeHome();
   else if(a==='quick'){closeHome();startGame(pref.side,pref.bot,pref.mode);}
   else if(a==='new')openSetup();
@@ -3428,7 +3429,7 @@ $('home').addEventListener('click',e=>{
   else if(a==='board'||a==='stats'||a==='how'||a==='learn'||a==='basics')openHome(a);
   else if(a==='train')startSession(null);
   else if(a==='coaches'){HOME.view='coaches';HOME.coachSay=null;renderHome();}
-  else if(a==='coach-pick'){const id=t.dataset.coach||null;
+  else if(a==='coach-pick'){const id=t.dataset.coach||null;HOME.pickT=Date.now();
     if(id&&id!=='gotham'&&HOME.levyArmed&&!VAPORIZED.has(id)){ // he told you to pick him... GothamChess gets jealous
       HOME.levyEvil=true;HOME.levyArmed=false;store.set('coach',id);HOME.sayBy=COACHES.find(c=>c.id==='gotham');HOME.coachSay='YOU PICKED THE WRONG COACH.';renderHome();levyZapCard(id);return;}
     store.set('coach',id);const C=coachOf();
@@ -4614,7 +4615,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-10zt';
+const GAME_VERSION='2026-12-10zu';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
