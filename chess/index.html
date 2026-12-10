@@ -656,6 +656,31 @@ body.fourd #board::after{content:'4D CHESS · ' attr(data-fd) ' turns left';posi
 .coachnotes .cnh small{display:block;color:#9fd14f}.coachnotes ul{margin:6px 0;padding-left:18px}.coachnotes li{margin:4px 0}.coachnotes p{margin:6px 0}
 .coachnotes .ctip{color:#d9e8c4}.coachnotes .lnk{background:none;border:0;color:#9fd14f;text-decoration:underline;cursor:pointer;padding:0;font:inherit}
 @media(max-width:520px){.coachbox img{width:72px;height:72px}}
+.cpanel{display:flex;gap:10px;align-items:flex-end;margin:2px 0 6px}
+.cpanel .cbig{width:64px;height:64px;border-radius:12px;object-fit:cover;flex:none;box-shadow:0 0 0 2px #8fbf3f}
+.bubble{position:relative;flex:1;min-width:0;background:#f4f1ea;color:#1d1a15;border-radius:14px;padding:10px 12px 8px;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.bubble::before{content:'';position:absolute;left:-8px;bottom:14px;border:8px solid transparent;border-right-color:#f4f1ea;border-left:0}
+.bubble .bt{display:flex;align-items:center;gap:8px;font-size:15px}.bubble .bh b{font-weight:800}
+.bubble .bx{font-size:14px;line-height:1.45;margin-top:4px;color:#2b2722}.bubble .bx b{color:#000}
+.bubble .bwho{display:block;margin-top:4px;color:#7d7466;font-size:11px;font-weight:700}
+.qico{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:var(--qc);color:#fff;font:900 11px/1 system-ui;flex:none;letter-spacing:-.05em}
+.qico svg{width:15px;height:15px}
+.bbtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.cbtn{background:#e6e0d4;border:1px solid #cfc6b5;color:#1d1a15;border-radius:8px;padding:6px 10px;font:700 13px system-ui;cursor:pointer}.cbtn.pri{background:#81b64c;border-color:#6c9c3e;color:#fff}
+.cbtn:hover{filter:brightness(1.05)}
+.cpanel.tipp .bubble{background:#e9f4d9}.cpanel.tipp .bubble::before{border-right-color:#e9f4d9}
+.coachrev{margin:8px 0 12px}.coachrev .bubble ul{margin:6px 0;padding-left:18px}.coachrev .bubble li{margin:3px 0}.coachrev .bubble p{margin:6px 0}
+.coachrev .lnk{background:none;border:0;color:#4b7f1f;text-decoration:underline;cursor:pointer;padding:0;font:inherit;font-weight:700}
+.keym{margin-top:8px}.keym h4{margin:0 0 6px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.km{display:flex;align-items:center;gap:8px;width:100%;background:var(--panel2,#2a251f);border:1px solid #3a3229;border-radius:8px;padding:6px 8px;margin:4px 0;color:inherit;cursor:pointer;font:inherit;text-align:left}
+.km:hover{border-color:#8fbf3f}.km span:last-child{margin-left:auto;color:var(--muted);font-size:13px}
+.lnkb{float:right;background:none;border:0;color:#9fd14f;font:600 13px inherit;cursor:pointer}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
+.cpick{display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--panel2,#2a251f);border:1px solid #3a3229;border-radius:14px;padding:14px 10px;color:inherit;font:inherit;cursor:pointer;text-align:center}
+.cpick img,.cpick .sil{width:96px;height:96px;border-radius:14px;object-fit:cover;margin-bottom:4px}
+.cpick .sil{display:flex;align-items:center;justify-content:center;background:#3a332b;font-size:40px;color:#7d7466}
+.cpick small{color:var(--muted)}.cpick .cstate{margin-top:6px;font-size:12px;font-weight:700;color:#9fd14f}
+.cpick.on{border-color:#81b64c;box-shadow:0 0 0 2px #81b64c}.cpick.soon{opacity:.55;cursor:default}
 </style>
 </head>
 <body>
@@ -1186,14 +1211,21 @@ const COACH_BOT={id:'coachbot',name:'David Miller',elo:2400,col:'#8fbf3f',tag:'T
     win:['Good game. Let\'s look at it together: press Review.'],lose:['Well played! You earned that. Now let\'s review it.'],draw:['A draw. Let\'s see where it could have gone better.'],
     scared:['You\'re pressing me. Keep going.'],confident:['Look for your opponent\'s threats before your own ideas.'],normal:['Take your time.']}};
 function coachTag(q){const C=coachOf();if(!C)return'';const L=C.say[q]||C.say.good;return L[Math.floor(Math.random()*L.length)]+' ';}
-function hangingNow(forW){ // the most valuable piece of side forW that the other side can win right now (needs G.w = !forW)
+function safeBoard(fn){ // run fn, then put the board back exactly as it was
+  const sv={b:G.b.slice(),w:G.w,cr:G.cr,ep:G.ep,hm:G.hm,kw:G.kw,kb:G.kb,n:G.st.length};
+  try{return fn();}catch(e){console.warn(e);return null;}
+  finally{G.b=sv.b;G.w=sv.w;G.cr=sv.cr;G.ep=sv.ep;G.hm=sv.hm;G.kw=sv.kw;G.kb=sv.kb;G.st.length=sv.n;}
+}
+function hangingNow(forW){return safeBoard(()=>hangingNow_(forW));}
+function hangingNow_(forW){ // the most valuable piece of side forW that the other side can win right now (needs G.w = !forW)
   let worst=null;
-  for(const x of legal(false)){if(!x.cap||isW(x.cap)!==forW)continue;const v=VAL[up(x.cap)]||0;if(v<300)continue;
+  for(const x of legal(false)){if(!x.cap||x.ep||isW(x.cap)!==forW)continue;const v=VAL[up(x.cap)]||0;if(v<300)continue;
     make(x);const re=legal(false).some(y=>y.to===x.to);unmake(x);
     const net=v-(re?VAL[up(G.b[x.from])]||0:0);if(net>=200&&(!worst||net>worst.net))worst={sq:x.to,p:x.cap,net};}
   return worst;
 }
-function missedNote(m,C,bestSan){ // what you missed with the best move
+function missedNote(m,C,bestSan){return safeBoard(()=>missedNote_(m,C,bestSan))||'';}
+function missedNote_(m,C,bestSan){ // what you missed with the best move (call BEFORE your move is played)
   const bm=C.bm;if(!bm||mkey(bm)===mkey(m))return'';
   if(bm.cap&&(VAL[up(bm.cap)]||0)>=300)return`You missed a ${pieceName(bm.cap)} on ${sqName(bm.to)}: <b>${bestSan}</b> takes it.`;
   make(bm);const chk=inCheck(G.w);unmake(bm);
@@ -1201,15 +1233,18 @@ function missedNote(m,C,bestSan){ // what you missed with the best move
   if(bm.promo)return`<b>${bestSan}</b> promotes. Don't forget your pawns!`;
   return'';
 }
-function coachPointer(){ // a nudge at the start of your turn (never in online games)
+function coachPointer(){safeBoard(coachPointer_);}
+function coachPointer_(){ // a nudge at the start of your turn (never in online games)
   const C=coachOf();if(!C||!S.coach||S.net||S.ghost||S.local||S.tut||S.over)return;
   const K=S.coach,vals=Object.values(K.map).sort((a,b)=>b-a);let tip='';
   // your own piece in danger?
-  G.w=!G.w;const h=hangingNow(!G.w);G.w=!G.w;
-  if(h&&K.best>-MATE+200)tip=`Your ${pieceName(h.p)} on ${sqName(h.sq)} is under attack. Deal with it first.`;
+  const ep0=G.ep;G.ep=-1;G.w=!G.w;const h=hangingNow_(!G.w);G.w=!G.w;G.ep=ep0;
+  let arrow=null;
+  if(h&&K.best>-MATE+200){tip=`Your ${pieceName(h.p)} on ${sqName(h.sq)} is under attack. Deal with it first.`;
+    G.ep=-1;G.w=!G.w;const x=legal(false).find(y=>y.to===h.sq&&y.cap);G.w=!G.w;G.ep=ep0;if(x)arrow={from:x.from,to:x.to,col:'#e5463f'};}
   else if(K.best>MATE-200)tip='There\'s a checkmate on the board. Look at every check!';
   else if(vals.length>1&&vals[0]-vals[1]>=250&&K.best>-150){const bm=K.bm;tip=bm.cap?'Something is loose over there. Look at every capture.':'There\'s a strong move here. Checks, captures, threats: in that order.';}
-  S.tip=tip?{coach:C,text:tip}:null;
+  S.tip=tip?{coach:C,text:tip,arrow}:null;
 }
 const botById=id=>id==='coachbot'?coachBotFor():id==='ghost'&&typeof GHOST!=='undefined'&&GHOST?GHOST:id==='remote'?REMOTE:id==='friend'?FRIEND:(BOTS.find(b=>b.id===id)||SPECIALS.find(b=>b.id===id)||BOTS.find(b=>b.id==='mira'));
 const sideName=c=>(typeof S!=='undefined'&&S&&S.names&&S.names[c])||(c==='w'?'White':'Black');
@@ -1309,12 +1344,14 @@ const bottomSide=()=>S.flip?'b':'w',topSide=()=>S.flip?'w':'b';
 const oppName=()=>S.local?sideName(G.w?'w':'b'):S.bot.name;
 
 // a best move can be more: Brilliant = a good piece sacrifice, Great = the only move that holds
-function upgradeBest(m,map,best){
+function upgradeBest(m,map,best,q0){return safeBoard(()=>upgradeBest_(m,map,best,q0))||q0||'best';}
+function upgradeBest_(m,map,best,q0){ // any sound sacrifice is Brilliant; the only good move is Great
+  q0=q0||'best';
   try{
     const ms=Object.entries(map).filter(([k])=>k!==mkey(m)).map(([,v])=>v),second=ms.length?Math.max(...ms):-INF;
     const pv=VAL[up(m.promo||G.b[m.from])]||0,gain=m.cap?VAL[up(m.cap)]||0:(m.ep?100:0);
     let sac=false;
-    if(pv>=300&&best>-150&&(best<1500||best>MATE-500)&&!m.castle){
+    if(pv>=300&&best>-250&&(best<1500||best>MATE-500)&&!m.castle){
       make(m);
       for(const x of legal(false)){if(x.to!==m.to)continue;
         make(x);const re=legal(false).some(y=>y.to===m.to);unmake(x);
@@ -1323,9 +1360,9 @@ function upgradeBest(m,map,best){
       unmake(m);
     }
     if(sac)return'brilliant';
-    if(ms.length&&second<=best-150&&best>-300)return'great';
+    if(q0==='best'&&ms.length&&second<=best-150&&best>-300)return'great';
   }catch(e){}
-  return'best';
+  return q0;
 }
 const QSYM={brilliant:'!!',great:'!',best:'<svg viewBox="0 0 24 24"><path d="M12 2.8l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.7 6.4 19.8l1.3-6.2L3 9.3l6.3-.7z" fill="currentColor"/></svg>',
   excellent:'<svg viewBox="0 0 24 24"><path d="M2 11h4v10H2zM8 21h9.5c.9 0 1.6-.6 1.9-1.4l2.4-6.6c.3-1-.4-2-1.4-2H15l1-4.6c.2-1.1-.6-2.1-1.7-2.1L8 11z" fill="currentColor"/></svg>',
@@ -1615,15 +1652,16 @@ function humanMove(m){
   const sanStr=san(m,S.legal),bestSan=san(C.bm,S.legal);
   const book=inBook(gameSans().concat(plain(sanStr)));
   let loss=book?0:Math.max(0,C.best-s);
-  let q=book?'book':classify(loss,k===mkey(C.bm));if(q==='best')q=upgradeBest(m,C.map,C.best);
+  let q=book?'book':classify(loss,k===mkey(C.bm));if(['best','excellent','good'].includes(q))q=upgradeBest(m,C.map,C.best,q);
   const capVal=m.cap?VAL[up(m.cap)]:0,mover=G.w?'w':'b';
-  doMove(m,sanStr,{q,loss});
+  const missedPre=!['best','brilliant','great','book'].includes(q)&&loss>=60?missedNote(m,C,bestSan):'';
+  doMove(m,sanStr,{q,loss,best:C.bm?{from:C.bm.from,to:C.bm.to}:null,bestSan});S.arrow=null;
   if(!S.local&&!(S.net||S.ghost)&&(q==='mistake'||q==='blunder'))learnFromMistake(m,C);
   let text='';
   if(q==='book')text=S.opening?`A known opening move — you're playing the <b>${S.opening.name}</b>.`:'A known opening move.';
   else if(C.best>MATE-200&&s<MATE-200)text=`You missed a forced checkmate with <b>${bestSan}</b>!`;
   else if(s<-MATE+200&&C.best>-MATE+200)text=`This lets ${S.local?sideName(G.w?'w':'b'):S.bot.name} force checkmate. <b>${bestSan}</b> was needed.`;
-  else if(q==='brilliant')text='Brilliant! You gave up material, and it\'s the strongest move on the board.';
+  else if(q==='brilliant')text='Brilliant! A real sacrifice: you gave up material, and it works.';
   else if(q==='great')text='Great move! It was the only move that keeps things good for you.';
   else if(q==='best')text='That\'s the strongest move the coach found.';
   else if(q==='excellent'||q==='good')text=`Solid choice. <b>${bestSan}</b> was a touch better.`;
@@ -1631,7 +1669,7 @@ function humanMove(m){
   else text=`This costs you about ${(loss/100).toFixed(1)} pawns of value. Better was <b>${bestSan}</b>.`;
   const CO=coachOf()||(S.bot&&S.bot.coachGame?COACHES[0]:null);
   if(CO&&!S.local){text=coachTag(q)+text;
-    if(!['best','brilliant','great','book'].includes(q)&&loss>=60){const mn=missedNote(m,C,bestSan);if(mn&&!/forced checkmate/.test(text))text+=' '+mn;}
+    if(missedPre&&!/forced checkmate/.test(text))text+=' '+missedPre;
     if(loss>=200){const hg=hangingNow(!G.w);if(hg&&hg.sq!==m.to)text+=` Watch your ${pieceName(hg.p)} on ${sqName(hg.sq)}: it's hanging now.`;else if(hg)text+=` Your ${pieceName(hg.p)} on ${sqName(hg.sq)} can be taken for free.`;}}
   S.tip=null;
   const extras=[];
@@ -2595,7 +2633,7 @@ function reviewPly(R,i){
       let q,loss=0;
       if(sp===undefined)q='illegal';
       else if(inBook(S.hist.slice(0,i+1).map(x=>plain(x.san))))q='book';
-      else{loss=Math.max(0,best-sp);q=classify(loss,k===mkey(bm));if(q==='best')q=upgradeBest(h.m,map,best);}
+      else{loss=Math.max(0,best-sp);q=classify(loss,k===mkey(bm));if(['best','excellent','good'].includes(q))q=upgradeBest(h.m,map,best,q);}
       R.data[i]={q,loss,side:st.w?'w':'b',best:(bm&&k!==mkey(bm))?{from:bm.from,to:bm.to}:null,bestSan:bm?san(bm,ms):''};
     }
   }finally{G=save;WALLS=saveW;}
@@ -2644,19 +2682,42 @@ function renderReview(){
   if(!R.done){box.innerHTML=`<h3>${ic('chart')} Reviewing the game…<button id="revExit">Close</button></h3><div class="revprog"><i style="width:${Math.round(R.prog*100)}%"></i></div><div class="revhint">Checking every move — this takes a few seconds.</div>`;
     $('revExit').onclick=exitReview;return;}
   const rows=['brilliant','great','book','best','excellent','good','inacc','mistake','blunder','illegal'].filter(q=>q!=='illegal'||R.cnt.w.illegal||R.cnt.b.illegal);
-  box.innerHTML=`<h3>${ic('chart')} Game Review<button id="revExit">Close review</button></h3>
+  box.innerHTML=`<h3>${ic('chart')} Game Review<button id="revExit">Close review</button></h3>${coachNotesHTML(R)}
     <table class="revtab"><tr><td></td><td><b>${esc(sideLabel('w'))}</b>${sideLabel('w')!=='White'?'<br><small>White</small>':''}</td><td><b>${esc(sideLabel('b'))}</b>${sideLabel('b')!=='Black'?'<br><small>Black</small>':''}</td></tr>
     <tr class="acc"><td>Accuracy</td><td>${R.acc.w==null?'—':R.acc.w+'%'}</td><td>${R.acc.b==null?'—':R.acc.b+'%'}</td></tr>
     ${rows.map(q=>`<tr><td><i class="dotq" style="background:${Q[q].col}"></i>${Q[q].label}</td><td>${R.cnt.w[q]||0}</td><td>${R.cnt.b[q]||0}</td></tr>`).join('')}</table>
-    ${reviewGraph(R)}${coachNotesHTML(R)}
+    ${reviewGraph(R)}
     <div class="revhint">Use ← → (or the buttons under the moves) to step through. The green arrow shows the best move.</div>`;
   $('revExit').onclick=exitReview;
   box.querySelectorAll('[data-show]').forEach(b=>b.onclick=()=>setView(+b.dataset.show));
+  box.querySelectorAll('[data-coach]').forEach(b=>b.onclick=e=>{e.stopPropagation();const a=b.dataset.coach;if(a==='key')setView(+b.dataset.ply);else if(a==='startrev')setView(1);else if(a==='retrymist')startRetryMistakes();});
   $('revGraph').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();setView(Math.round((e.clientX-r.left)/r.width*R.n));};
 }
+function coachBubble(C,head,body,btns,qk){ // Chess.com-style: coach portrait with a speech bubble
+  return`<div class="cpanel"><img class="cbig" src="${FACES[C.id].normal}" alt="${C.name}"><div class="bubble">
+    <div class="bt">${qk&&Q[qk]?`<span class="qico" style="--qc:${Q[qk].col}">${QSYM[qk]||''}</span>`:''}<span class="bh">${head}</span></div>
+    ${body?`<div class="bx">${body}</div>`:''}${btns?`<div class="bbtns">${btns}</div>`:''}<small class="bwho">${C.name}</small></div></div>`;
+}
+const qWord=q=>({brilliant:'brilliant',great:'a great move',best:'the best move',excellent:'excellent',good:'good',book:'a book move',inacc:'an inaccuracy',mistake:'a mistake',blunder:'a blunder'}[q]||'');
+function coachPanelHTML(c){
+  const C=c.coach,k=S.hist.length,h=S.hist[k-1],live=S.view==null;
+  const bad=h&&['inacc','mistake','blunder','good','excellent'].includes(h.q)&&h.best;
+  const btns=h&&h.q&&!S.over?[
+      bad?`<button class="cbtn" data-coach="show">${S.arrow&&S.view===k-1?'Hide':'Show'} best move</button>`:'',
+      bad&&['inacc','mistake','blunder'].includes(h.q)&&canUndo()&&!S.net&&!S.ghost?`<button class="cbtn pri" data-coach="retry">↺ Retry</button>`:''].join(''):'';
+  let html=coachBubble(C,h&&h.q?`<b>${h.san}</b> is ${qWord(h.q)}`:esc(c.title||''),c.text,btns,h&&h.q);
+  if(S.tip&&humanTurn()&&!S.over&&live)html+=coachBubble(S.tip.coach,'Pointer',S.tip.text,'',null).replace('class="cpanel"','class="cpanel tipp"');
+  return html;
+}
+$('card').addEventListener('click',e=>{const b=e.target.closest('[data-coach]');if(!b)return;const a=b.dataset.coach,k=S.hist.length,h=S.hist[k-1];
+  if(a==='show'&&h&&h.best){if(S.arrow&&S.view===k-1){S.arrow=null;setView(null);}else{S.arrow={from:h.best.from,to:h.best.to,col:'#4fbf5a'};S.view=k-1;render();}}
+  else if(a==='retry'){S.arrow=null;undo();S.card={q:null,title:'Try again',text:'Let\'s try that one again. Take your time and look for something better.',coach:coachOf()||COACHES[0]};render();}
+  else if(a==='key'){setView(+b.dataset.ply);}
+  else if(a==='startrev'){setView(1);}
+  else if(a==='retrymist'){startRetryMistakes();}});
 function coachNotesHTML(R){ // the coach talks you through your game
-  const C=coachOf()||(S.bot&&S.bot.coachGame?COACHES[0]:null);if(!C||S.local)return'';
-  const me=S.human||'w',mine=R.data.map((d,i)=>({...d,i})).filter(d=>d.side===me),acc=R.acc[me];
+  const C=coachOf()||(S.bot&&S.bot.coachGame?COACHES[0]:null);if(!C||(S.local&&!S.reviewSide))return'';
+  const me=S.reviewSide||S.human||'w',mine=R.data.map((d,i)=>({...d,i})).filter(d=>d.side===me),acc=R.acc[me];
   if(!mine.length)return'';
   const first=n=>n.split(' ')[0];
   const worst=mine.filter(d=>d.q==='mistake'||d.q==='blunder').sort((a,b)=>b.loss-a.loss)[0];
@@ -2667,14 +2728,17 @@ function coachNotesHTML(R){ // the coach talks you through your game
   const open=acc==null?'Let\'s go through it.':acc>=90?'That was an excellent game. Very clean.':acc>=78?'A solid game. Just a few spots to tidy up.':acc>=62?'Some good ideas in there, but a few moves cost you.':'A tough one. That\'s fine: this is how we learn.';
   const pts=[];
   if(star)pts.push(`<b>Best moment:</b> ${mv(star.i)} was ${Q[star.q].label.toLowerCase()}. <button class="lnk" data-show="${star.i+1}">Show me</button>`);
-  if(worst)pts.push(`<b>Turning point:</b> ${mv(worst.i)} was a ${Q[worst.q].label.toLowerCase()}. ${worst.bestSan.includes('#')||worst.loss>=5000?`<b>${worst.bestSan}</b> was checkmate!`:`<b>${worst.bestSan}</b> was much stronger.`} <button class="lnk" data-show="${worst.i+1}">Show me</button>`);
+  if(worst)pts.push(`<b>Turning point:</b> ${mv(worst.i)} was a ${Q[worst.q].label.toLowerCase()}. ${worst.bestSan.includes('#')?`<b>${worst.bestSan}</b> was checkmate!`:worst.loss>=5000?`The game swung here: <b>${worst.bestSan}</b> was needed to stay safe from checkmate.`:`<b>${worst.bestSan}</b> was much stronger.`} <button class="lnk" data-show="${worst.i+1}">Show me</button>`);
   if(missedCaps)pts.push(`You missed <b>${missedCaps}</b> strong capture${missedCaps>1?'s':''}. Each move, look at every capture you have.`);
   const tip=blunders>=2?'Before every move, ask: <i>what is my opponent threatening?</i> Most of your losses came from pieces left hanging.':
     missedCaps>=2?'Train your eye for tactics. Try my puzzles in the Academy; they focus on what you miss.':
     mistakes+inacc>=5?'Slow down in the middlegame. Make a plan, then pick the move that fits it.':
     'Keep playing like this. Next step: take on a stronger bot.';
-  return`<div class="coachnotes"><div class="cnh"><img src="${FACES[C.id].normal}" alt=""><div><b>${C.name}</b><small>Coach's notes</small></div></div>
-    <p>${open}</p>${pts.length?`<ul>${pts.map(x=>`<li>${x}</li>`).join('')}</ul>`:''}<p class="ctip">${ic('target')} ${tip}</p></div>`;
+  const keys=mine.filter(d=>['brilliant','great','mistake','blunder'].includes(d.q)||(d.q==='inacc'&&d.loss>=150)).slice(0,8);
+  const retry=mine.filter(d=>(d.q==='mistake'||d.q==='blunder')&&d.best).length;
+  return`<div class="coachrev">${coachBubble(C,acc==null?'Game review':`${acc}% accuracy`,`${open}${pts.length?`<ul>${pts.map(x=>`<li>${x}</li>`).join('')}</ul>`:''}<p class="ctip">${ic('target')} ${tip}</p>`,
+      `<button class="cbtn pri" data-coach="startrev">▶ Start review</button>${retry?`<button class="cbtn" data-coach="retrymist">↺ Retry mistakes (${retry})</button>`:''}`,null)}
+    ${keys.length?`<div class="keym"><h4>Key moments</h4>${keys.map(d=>`<button class="km" data-coach="key" data-ply="${d.i+1}"><span class="qico" style="--qc:${Q[d.q].col}">${QSYM[d.q]||''}</span><b>${mv(d.i)}</b><span>${Q[d.q].label}</span></button>`).join('')}</div>`:''}</div>`;
 }
 function reviewCardHTML(){
   const R=S.review,k=curPly();
@@ -2686,9 +2750,10 @@ function reviewCardHTML(){
   else if(d.q==='brilliant')x=`<b>${h.san}</b> is a brilliant sacrifice: material given up for the best move on the board.`;
   else if(d.q==='great')x=`<b>${h.san}</b> was the only good move here.`;
   else if(d.q==='best')x=`<b>${h.san}</b> was the best move here.`;
-  else x=`${esc(who)} played <b>${h.san}</b>. The best move was <b>${d.bestSan}</b>${d.bestSan&&d.bestSan.includes('#')?', checkmate!':d.loss>=5000?', which forced checkmate':d.loss>=100?` (about ${(d.loss/100).toFixed(1)} pawns better)`:''}.${d.bestSan&&d.bestSan.includes('x')&&d.loss>=150?' A capture was there to be found.':d.bestSan&&d.bestSan.includes('+')&&d.loss>=150?' A check was the key.':''}`;
+  else x=`${esc(who)} played <b>${h.san}</b>. The best move was <b>${d.bestSan}</b>${d.bestSan&&d.bestSan.includes('#')?', checkmate!':d.loss>=5000?'. This move decided the game (checkmate came into play)':d.loss>=100?` (about ${(d.loss/100).toFixed(1)} pawns better)`:''}.${d.bestSan&&d.bestSan.includes('x')&&d.loss>=150?' A capture was there to be found.':d.bestSan&&d.bestSan.includes('+')&&d.loss>=150?' A check was the key.':''}`;
   const CO=(coachOf()||(S.bot&&S.bot.coachGame?COACHES[0]:null));
-  if(CO&&!S.local&&d.side===(S.human||'w')&&d.q!=='illegal')return`<div class="card coached" style="--q:${qq.col}"><img class="cav" src="${FACES[CO.id].normal}" alt=""><div class="cbody"><div class="cname">${CO.name}</div><div class="t"><span class="badge">${qq.label}</span>${moveLabel(k)}</div><div class="x">${coachTag(d.q)}${x}</div></div></div>`;
+  if(CO&&(!S.local||S.reviewSide)&&d.q!=='illegal'){const mine=d.side===(S.reviewSide||S.human||'w');
+    return coachBubble(CO,`${moveLabel(k)} is ${qWord(d.q)}`,(mine?coachTag(d.q):'')+x,'',d.q);}
   return`<div class="card" style="--q:${qq.col}"><div class="t"><span class="badge">${qq.label}</span>${moveLabel(k)}</div><div class="x">${x}</div></div>`;
 }
 $('gameRevBtnEnd').onclick=startReview;
@@ -2748,6 +2813,8 @@ function render(){
   }
   const RV=S.review&&S.review.done?S.review:null;
   if(RV){const d=RV.data[curPly()-1];if(d&&d.best&&d.q!=='best'&&d.q!=='book')el.insertAdjacentHTML('beforeend',boardArrow(d.best.from,d.best.to,'#4fbf5a'));}
+  else if(S.arrow&&S.view===S.hist.length-1)el.insertAdjacentHTML('beforeend',boardArrow(S.arrow.from,S.arrow.to,S.arrow.col));
+  else if(S.tip&&S.tip.arrow&&S.view==null&&humanTurn()&&!S.over)el.insertAdjacentHTML('beforeend',boardArrow(S.tip.arrow.from,S.tip.arrow.to,S.tip.arrow.col));
   // eval bar
   const evW=RV?(RV.ev[curPly()]||0):(S.evalW||0);
   const e=Math.max(-2000,Math.min(2000,evW));
@@ -2802,6 +2869,7 @@ function render(){
   // coach card
   const c=S.card;
   if(RV)$('card').innerHTML=reviewCardHTML();
+  else if(c&&c.coach&&!S.tut){$('card').innerHTML=coachPanelHTML(c);}
   else if(c){const qq=c.q?Q[c.q]:null,CC_=c.coach;
     $('card').innerHTML=`<div class="card${CC_?' coached':''}" style="--q:${qq?qq.col:'#6c6457'}">${CC_?`<img class="cav" src="${FACES[CC_.id].normal}" alt=""><div class="cbody"><div class="cname">${CC_.name}</div>`:''}<div class="t">${qq?`<span class="badge">${qq.label}</span>`:''}${c.title}</div><div class="x">${c.text}</div>${CC_?'</div>':''}</div>`+
       (S.tip&&humanTurn()&&!S.over&&!viewing?`<div class="card coached tip" style="--q:#8fbf3f"><img class="cav" src="${FACES[S.tip.coach.id].normal}" alt=""><div class="cbody"><div class="cname">${S.tip.coach.name} · pointer</div><div class="x">${S.tip.text}</div></div></div>`:'');}
@@ -3154,8 +3222,8 @@ function renderHome(){
         <p>${basics?'Start with how the pieces move and the special rules. Then the puzzles will match your level.':esc(rec.why)}</p></div>
       <button class="btn pri" data-a="${basics?'basics-next':'train'}">${basics?'Continue the basics':'Start training · 10 puzzles'}</button>
     </div>
-    <h3>${ic('cap')} Chess coaches</h3>
-    <div class="coaches">${COACHES.map(C=>{const on=coachOf()===C;return`<div class="coachbox${on?' on':''}"><img src="${FACES[C.id].normal}" alt="${C.name}">
+    <h3>${ic('cap')} Chess coaches <button class="lnkb" data-a="coaches">Choose a coach ›</button></h3>
+    <div class="coaches">${COACHES.filter(C=>!coachOf()||coachOf()===C).map(C=>{const on=coachOf()===C;return`<div class="coachbox${on?' on':''}"><img src="${FACES[C.id].normal}" alt="${C.name}">
       <div class="cbx"><b>${C.name}</b><small>${C.title} · Elo ${C.elo}${on?' · <span class="yours">Your coach</span>':''}</small><p>${C.bio}</p>
       <div class="cbtns"><button class="btn${on?'':' pri'}" data-a="coach-pick" data-coach="${C.id}">${on?'Stop coaching':'Choose as my coach'}</button>
       <button class="btn" data-a="train">Train with ${C.name.split(' ')[0]}</button><button class="btn" data-a="coachgame">Training game</button></div>
@@ -3166,6 +3234,12 @@ function renderHome(){
       <button class="course" data-a="basics"><span class="hic">${pieceHTML('K')}</span><span class="cn"><b>The Basics</b><small>${d.length}/${LESSONS.length} lessons</small><span class="bar"><i style="width:${d.length/LESSONS.length*100}%"></i></span></span></button>
       ${THEME_ORDER.filter(t=>themeStats(A,t).total>=5).map(t=>{const st=themeStats(A,t);return`<button class="course${(A.weak[t]||0)>=1?' weak':''}" data-course="${t}"><span class="hic">${pieceHTML(THEMES[t].icon)}</span><span class="cn"><b>${THEMES[t].name}</b><small>${st.solved}/${st.total} puzzles${st.rate!=null&&st.a>=3?` · ${Math.round(st.rate*100)}% clean`:''}${(A.weak[t]||0)>=1?' · needs practice':''}</small><span class="bar"><i style="width:${st.total?st.solved/st.total*100:0}%"></i></span></span></button>`;}).join('')}
     </div>`;
+  }else if(HOME.view==='coaches'){
+    const cur=coachOf();
+    v.innerHTML=`${vhead('Choose your coach','learn')}<p class="lead">Your coach gives you pointers in games against the computer, shows what you missed, and talks you through every Game Review.</p>
+    <div class="cgrid">${COACHES.map(C=>`<button class="cpick${cur===C?' on':''}" data-a="coach-pick" data-coach="${C.id}"><img src="${FACES[C.id].normal}" alt=""><b>${C.name}</b><small>${C.title} · ${C.elo}</small><span class="cstate">${cur===C?'✓ Your coach':'Choose'}</span></button>`).join('')}
+      ${['Strategy coach','Endgame coach','Tactics coach'].map(t=>`<div class="cpick soon"><span class="sil">?</span><b>Coming soon</b><small>${t}</small></div>`).join('')}
+      <button class="cpick nocoach${cur?'':' on'}" data-a="coach-pick" data-coach=""><span class="sil">✕</span><b>No coach</b><small>Just the move ratings</small><span class="cstate">${cur?'Choose':'✓ Selected'}</span></button></div>`;
   }else if(HOME.view==='basics'){
     const d=tutDone(),nextI=LESSONS.findIndex((L,i)=>!d.includes(i));
     v.innerHTML=`${vhead('The Basics','learn')}
@@ -3266,7 +3340,8 @@ $('home').addEventListener('click',e=>{
   else if(a==='worldRetry'){WORLD.err=null;loadWorld(true);}
   else if(a==='board'||a==='stats'||a==='how'||a==='learn'||a==='basics')openHome(a);
   else if(a==='train')startSession(null);
-  else if(a==='coach-pick'){const id=t.dataset.coach;store.set('coach',coachOf()&&coachOf().id===id?null:id);sfx('ui');renderHome();}
+  else if(a==='coaches'){HOME.view='coaches';renderHome();}
+  else if(a==='coach-pick'){const id=t.dataset.coach||null;store.set('coach',HOME.view==='coaches'?id:(coachOf()&&coachOf().id===id?null:id));sfx('ui');renderHome();}
   else if(a==='coachgame'){closeHome&&closeHome();startGame('w','coachbot','casual');}
   else if(a==='basics-next'){const d=tutDone();const i=LESSONS.findIndex((L,k)=>!d.includes(k));startLesson(i<0?0:i,0);}
   else if(a==='online')openOnline();
@@ -3466,6 +3541,8 @@ const THEMES={
   tactic:{name:'Win material',icon:'R',intro:'There\'s a <b>tactic</b> here that wins material.',tip:'Check every check, capture and threat, in that order.'},
   mate2:{name:'Mate in 2',icon:'R',intro:'Force <b>checkmate in two moves</b>.',tip:'Start with a forcing move, a check or a capture, so your opponent has only one answer.'}
 };
+THEMES.retry=THEMES.retry||{name:'Retry your mistakes',intro:'You went wrong here in your game. <b>Find the best move.</b>',tip:'Look at checks, captures and threats.',icon:'n'};
+
 const THEME_ORDER=['mate1','hanging','defense','endgame','promo','fork','tactic','mate2'];
 let PUZ=null; // loaded from puzzles.js
 function loadPuzzles(){
@@ -3546,10 +3623,10 @@ function puzCard(fb,mood){
   const T=S.tut,P=PUZ[T.idx],TH=THEMES[P.theme],A=acad();
   const ses=T.session?`<span class="dots">${T.session.list.map((x,k)=>`<i class="${k<T.session.pos?(T.session.res[k]?'ok':'no'):k===T.session.pos?'cur':''}"></i>`).join('')}</span>`:'';
   const ctrl=T.done?(T.session&&T.session.pos+1>=T.session.list.length?
-      `<div class="tut-ctrl"><button class="go" data-tut="acad">Finish training ✓</button></div>`:
+      (T.session.back?`<div class="tut-ctrl"><button class="go" data-tut="pnext">Back to the review ✓</button></div>`:`<div class="tut-ctrl"><button class="go" data-tut="acad">Finish training ✓</button></div>`):
       `<div class="tut-ctrl"><button class="go" data-tut="pnext">Next puzzle →</button><button data-tut="acad">☰ Academy</button></div>`)
     :`<div class="tut-ctrl"><button data-tut="phint">${HINT_ICO} Hint</button><button data-tut="pskip">Skip</button><button data-tut="acad">☰ Academy</button></div>`;
-  S.card={q:null,title:`${ic('puzzle')} ${TH.name} <small>· puzzle #${T.idx+1} · ${P.r}</small>`,
+  S.card={q:null,title:P.temp?`${ic('puzzle')} Retry your mistake <small>· move ${Math.floor(P.ply/2)+1} of your game</small>`:`${ic('puzzle')} ${TH.name} <small>· puzzle #${T.idx+1} · ${P.r}</small>`,
     text:`${ses}<div class="tut-txt">${T.ply===0?TH.intro:'Good! Now <b>finish it</b>.'} <span class="toplay">${S.human==='w'?'White':'Black'} to play.</span></div>${fb?`<div class="tut-fb ${mood||''}">${fb}</div>`:''}${ctrl}<div class="prt">Puzzle rating <b>${A.pr}</b>${A.streak>1?` · ${ic('flame')} ${A.streak} in a row`:''}</div>`};
 }
 function moveScore(m){make(m);const s=-negamax(2,-INF,INF,1);unmake(m);return s;}
@@ -3594,6 +3671,7 @@ function puzMove(m){
 function puzSolved(){
   sfx('solved');
   const T=S.tut,P=PUZ[T.idx],A=acad();T.done=true;
+  if(P.temp){T.done=true;if(T.session)T.session.res[T.session.pos]=!T.fails&&!T.hints;puzCard(`${ic('check')} <b>${!T.fails&&!T.hints?'That\'s it! That\'s the move.':'Got it, with a little help.'}</b> ${T.session&&T.session.pos+1<T.session.list.length?'On to the next one.':'That was the last one.'}`,'good');render();return;}
   const clean=!T.fails&&!T.hints,score=clean?1:0,expct=1/(1+Math.pow(10,(P.r-A.pr)/400));
   const firstTry=!A.solved[T.idx];
   const d=firstTry?Math.round(24*(score-expct)):0;
@@ -3607,6 +3685,24 @@ function puzSolved(){
   puzCard(`${ic('check')} <b>${msg}</b> ${d?`Puzzle rating ${A.pr} <span class="${d>0?'up':'dn'}">(${d>0?'+':''}${d})</span>`:''}${!clean?' Puzzles solved without hints or mistakes raise your rating.':''}`,'good');
   render();
 }
+function fenOfState(st){
+  let f='';for(let r=0;r<8;r++){let e=0;for(let c=0;c<8;c++){const p=st.b[r*8+c];if(!p)e++;else{if(e){f+=e;e=0;}f+=p;}}if(e)f+=e;if(r<7)f+='/';}
+  const cr=(st.cr&1?'K':'')+(st.cr&2?'Q':'')+(st.cr&4?'k':'')+(st.cr&8?'q':'')||'-';
+  return`${f} ${st.w?'w':'b'} ${cr} ${st.ep>=0?'abcdefgh'[st.ep&7]+(8-(st.ep>>3)):'-'} 0 1`;
+}
+function backToReview(b){PUZ=PUZ.filter(p=>!p.temp);reviewRecord(b.rec,b.names);S.reviewSide=b.rec.side||'w';render();}
+function startRetryMistakes(){loadPuzzles().then(startRetryMistakes_).catch(e=>console.warn(e));}
+function startRetryMistakes_(){
+  const R=S.review;if(!R||!R.done)return;const me=S.reviewSide||S.human||'w';
+  const back={rec:gameHistory()[0]&&gameHistory()[0].mv&&gameHistory()[0].mv.split(' ').length===S.hist.length?gameHistory()[0]:{mv:S.hist.map(h=>uciOf(h.m)).join(' '),side:me,winner:S.over&&S.over.winner,type:S.over&&S.over.type},
+    names:{w:sideLabel('w'),b:sideLabel('b')}};
+  const list=[];
+  R.data.forEach((d,i)=>{if(d.side!==me||!(d.q==='mistake'||d.q==='blunder')||!d.best)return;const st=stateAt(i);if(!st||st.wl)return;
+    const u='abcdefgh'[d.best.from&7]+(8-(d.best.from>>3))+'abcdefgh'[d.best.to&7]+(8-(d.best.to>>3));
+    PUZ.push({fen:fenOfState(st),theme:'retry',r:0,line:[u],alt:[],alt2:[],temp:true,ply:i});list.push(PUZ.length-1);});
+  if(!list.length)return;
+  startPuzzle(list[0],{list,pos:0,res:[],theme:'retry',back});
+}
 function startSession(theme){
   loadPuzzles().then(()=>{
     const A=acad(),list=[];
@@ -3618,6 +3714,7 @@ function startSession(theme){
 function puzNext(){
   const T=S.tut;
   if(T.session&&T.session.pos+1<T.session.list.length){const s=T.session;s.pos++;startPuzzle(s.list[s.pos],s);}
+  else if(T.session&&T.session.back)backToReview(T.session.back);
   else openHome('learn');
 }
 function puzHint(){
@@ -4423,7 +4520,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-10zc';
+const GAME_VERSION='2026-12-10zh';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();

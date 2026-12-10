@@ -313,14 +313,15 @@ function gradeMove(b,w,m){ // grade m (not yet played) in position b for side w
   let best=-1e9,bi=0;sc.forEach((v,i)=>{if(v>best){best=v;bi=i;}});
   const mi=ms.findIndex(x=>sameMove(x,m));const mine=mi>=0?sc[mi]:best,loss=Math.max(0,best-mine);
   let q=classify(loss,mi===bi);
-  if(q==='best'){ // a sacrifice that is still the best move = brilliant; the only move that holds = great
+  if(['best','excellent','good'].includes(q)){ // any sound sacrifice = brilliant; the only move that holds = great
+    const q0=q;
     const pv=VAL[b[m.f][1]]||0,gain=m.cap&&m.kind!=='swap'?VAL[m.cap[1]]:0;let sac=false;
-    if(pv>=300&&best>-150&&m.kind==='move'){const u=make(b,m);
+    if(pv>=300&&best>-250&&m.kind==='move'){const u=make(b,m);
       for(const x of gen(b,!w)){if(x.t!==m.t||!x.cap||x.kind==='swap')continue;const u2=make(b,x);const re=gen(b,w).some(y=>y.t===m.t&&y.cap&&y.kind!=='swap');unmake(b,u2);
         if(pv-gain-(re?VAL[b[x.f][1]]:0)>=200){sac=true;break;}}
       unmake(b,u);}
     const second=Math.max(-1e9,...sc.filter((_,i)=>i!==bi));
-    if(sac)q='brilliant';else if(sc.length>1&&second<=best-150&&best>-300)q='great';
+    if(sac)q='brilliant';else if(q0==='best'&&sc.length>1&&second<=best-150&&best>-300)q='great';
   }
   const bm=ms[bi];return{q,loss,best:bm&&!sameMove(bm,m)?mtext(bm,b[bm.f]):''};
 }
@@ -506,7 +507,7 @@ newGame(new URLSearchParams(location.search).get('side')!=='b');
   <span id="updTxt"></span><button id="updBtn" class="btn pri" style="padding:6px 12px">Refresh</button><button id="updX" class="btn" style="padding:6px 10px" aria-label="Close">✕</button></div>
 <script>
 {
-const PAGE_VERSION='2026-12-10k';
+const PAGE_VERSION='2026-12-10l';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.textContent=t;document.getElementById('updBtn').hidden=!btn;bar.style.display='flex';};
 document.getElementById('updBtn').onclick=()=>location.reload();
