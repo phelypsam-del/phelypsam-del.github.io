@@ -706,6 +706,9 @@ body.fourd #board::after{content:'4D CHESS · ' attr(data-fd) ' turns left';posi
 .sil.gone{background:none!important;border:2px dashed #4a4038}
 .av.levyevil img{box-shadow:0 0 0 2px #ff2a2a,0 0 14px #ff0000}
 .csay{min-height:76px}.csay.empty .bubble{background:#2c2721;color:var(--muted)}.csay.empty .bubble::before{display:none}
+#idleBar{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:400;background:#b3261e;color:#fff;border-radius:12px;padding:12px 18px;font:600 15px/1.4 system-ui;box-shadow:0 10px 30px rgba(0,0,0,.5);text-align:center;max-width:92vw;animation:idlepulse 1s ease-in-out infinite}
+#idleBar span{font-size:22px;font-weight:900;display:inline-block;min-width:1.2em}
+@keyframes idlepulse{50%{transform:translateX(-50%) scale(1.04)}}
 </style>
 </head>
 <body>
@@ -2994,6 +2997,7 @@ function endText(){
     if(o.type==='time')return{title:`${L} ran out of time`,sub:`${W} wins on the clock.`};
   }
   if(o.type==='mate')return o.winner===S.human?{title:`Checkmate — you beat ${n}!`,icon:'star',sub:'Nicely done.'}:{title:`Checkmate — ${n} wins`,sub:'Shake it off and try again.'};
+  if(o.type==='idle')return o.winner===S.human?{title:`${n} was idle too long — you win!`,icon:'star',sub:'They didn\'t move for over 2 minutes, so it counts as a loss for them.'}:{title:'You were idle too long',sub:`You didn't move for over 2 minutes, so ${n} wins.`};
   if(o.type==='abandon'&&o.winner)return o.winner===S.human?{title:`${n} ${o.left?'left the game':'lost connection'} — you win!`,icon:'star',sub:'They lose rating for it, and you gain it.'}:{title:'You lost connection',sub:`${n} wins this one. Dropping out of a rated game counts as a loss.`};
   if(o.type==='abandon')return{title:'Game ended',sub:'The connection was lost.'};
   if(o.type==='poison')return{title:`${n} took your poisoned piece`,icon:'skull',sub:'The traitor in your army has been claimed — you lose.'};
@@ -3845,6 +3849,25 @@ function startNetGame(color,mode){
   S.card={q:null,title:'Online game',text:`You're playing <b>${esc(REMOTE.name)}</b> online. You have ${color==='w'?'White, so you move first':'Black'}.`};
   render();
 }
+/* ---- online games: 2 minutes without moving starts a 10 second countdown; at zero you lose for inactivity ---- */
+const IDLE_MS=120000,IDLE_COUNT=10000;
+setInterval(()=>{
+  const bar=document.getElementById('idleBar');
+  const live=S&&S.mode&&(S.net||S.ghost)&&!S.over&&S.hist&&S.human&&!S.tut;
+  if(!live){if(bar)bar.remove();S&&(S.idlePly=null);return;}
+  const now=Date.now();
+  if(S.idlePly!==S.hist.length){S.idlePly=S.hist.length;S.turnT=now;}
+  const el=now-S.turnT,mine=humanTurn(),opp=S.human==='w'?'b':'w';
+  if(mine&&el>=IDLE_MS){
+    const left=Math.max(0,Math.ceil((IDLE_MS+IDLE_COUNT-el)/1000));
+    let b=bar;if(!b){b=document.createElement('div');b.id='idleBar';document.body.appendChild(b);}
+    if(b.dataset.n!==String(left)){b.dataset.n=left;b.innerHTML=`<b>Are you still there?</b> Make a move in <span>${left}</span> or you lose for inactivity.`;if(left>0)sfx('tick');}
+    if(el>=IDLE_MS+IDLE_COUNT){b.remove();if(S.net)netSend({t:'idle'});endGame({type:'idle',winner:opp});}
+    return;}
+  if(bar)bar.remove();
+  // the other player went quiet for too long (they also see their own countdown)
+  if(S.net&&!mine&&el>=IDLE_MS+IDLE_COUNT+5000)endGame({type:'idle',winner:S.human,them:true});
+},250);
 function netRecv(msg){
   if(msg.t==='hi'){NET.peer=msg.name||NET.peer;if(msg.g){ONLINE.friendly=true;if(S.net)S.friendly=true;} // a guest on either side: not rated
    if(typeof msg.r==='number'){NET.peerRating=msg.r;REMOTE.elo=msg.r;}REMOTE.name=NET.peer;renderNet();if(S.net)render();}
@@ -3859,6 +3882,7 @@ function netRecv(msg){
     if(typeof animateMove==='function'&&!homeOpen())animateMove(m,420,go);else go();
   }
   else if(msg.t==='resign'){if(S.net&&!S.over)endGame({type:'resign',winner:S.human,them:true});}
+  else if(msg.t==='idle'){if(S.net&&!S.over)endGame({type:'idle',winner:S.human,them:true});}
   else if(msg.t==='flag'){if(S.net&&!S.over){S.clock[msg.side]=0;endGame({type:'time',winner:msg.side==='w'?'b':'w',loser:msg.side});}}
   else if(msg.t==='rematch'){NET.theirRematch=true;
     if(NET.myRematch){if(NET.role==='host')netStartFromHost();}
@@ -4615,7 +4639,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-10zu';
+const GAME_VERSION='2026-12-10zv';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
