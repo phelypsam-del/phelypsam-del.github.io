@@ -1265,7 +1265,7 @@ function missedNote_(m,C,bestSan){ // what you missed with the best move (call B
 }
 function coachPointer(){safeBoard(coachPointer_);}
 function coachPointer_(){ // a nudge at the start of your turn: only in training games with your coach
-  if(!(S.bot&&S.bot.coachGame)){S.tip=null;return;}
+  if(!(S.bot&&S.bot.coachGame)||S.bot.levy){S.tip=null;return;}
   const C=coachOf();if(!C||!S.coach||S.net||S.ghost||S.local||S.tut||S.over)return;
   const K=S.coach,vals=Object.values(K.map).sort((a,b)=>b-a);let tip='';
   // your own piece in danger?
@@ -1318,14 +1318,15 @@ return`<span class="av face${evil?' levyevil':''}"><img src="${(evil?FACES.levy:
 }
 const ME={id:'me',name:'You',col:'#8c8172'};
 let PROFILE=null; // {name, photo} when signed in on the website
-const LEVY_BOT={id:'coachbot',name:'GothamChess',elo:2421,col:'#c0392b',levy:true,coachGame:true,tag:'Training game · he lasers your pieces',depth:2,noise:60,rand:.05,book:.8,think:[300,900],
+const LEVY_BOT={id:'coachbot',name:'GothamChess',elo:2421,col:'#c0392b',levy:true,coachGame:true,tag:'Chess coach · IM',depth:2,noise:60,rand:.05,book:.8,think:[300,900],
   lines:{hi:['Let\'s play. I am Levy.','Pick me, you won\'t regret it.'],cap:['this piece is mine it must be mine i am levy'],lost:['the cat i do not like the cat mittens'],
     check:['ROOK ROOK ROOK ROOK ROOK ROOK ROOK'],zap:['this piece is mine it must be mine i am levy','ROOK ROOK ROOK ROOK ROOK ROOK ROOK','I WILL KILL YOU'],
     win:['I WILL KILL YOU'],lose:['I AM LEVY YOU CANT DO THAT'],draw:['the cat i do not like the cat mittens'],
     scared:['the cat i do not like the cat mittens','ROOK ROOK ROOK ROOK ROOK ROOK ROOK'],confident:['I WILL KILL YOU'],normal:['ROOK ROOK ROOK ROOK ROOK ROOK ROOK','the cat i do not like the cat mittens','this piece is mine it must be mine i am levy']}};
 function coachBotFor(){ // your coach plays a little above your rating in training games
   const r=store.get('rating',800)+100,near=BOTS.slice().sort((a,b)=>Math.abs(a.elo-r)-Math.abs(b.elo-r))[0];
-  const C=coachOf();if(C&&C.id==='gotham')return Object.assign({},LEVY_BOT,{depth:near.depth,noise:near.noise,rand:near.rand,book:near.book,aggr:near.aggr});
+  const C=coachOf();if(C&&C.id==='gotham'){const n9=BOTS.slice().sort((a,b)=>Math.abs(a.elo-900)-Math.abs(b.elo-900))[0]; // he plays like a 900
+    return Object.assign({},LEVY_BOT,{depth:n9.depth,noise:n9.noise,rand:n9.rand,book:n9.book,aggr:n9.aggr});}
   return Object.assign({},COACH_BOT,{depth:near.depth,noise:near.noise,rand:near.rand,book:near.book,aggr:near.aggr});
 }
 function setProfile(p){PROFILE=p;if(S&&S.mode)render();if($('setup').classList.contains('on'))buildMenu();}
@@ -1709,7 +1710,7 @@ function humanMove(m){
   else if(q==='excellent'||q==='good')text=`Solid choice. <b>${bestSan}</b> was a touch better.`;
   else if(q==='inacc')text=`A little loose. <b>${bestSan}</b> was stronger.`;
   else text=`This costs you about ${(loss/100).toFixed(1)} pawns of value. Better was <b>${bestSan}</b>.`;
-  const CO=coachOf()||(S.bot&&S.bot.coachGame?COACHES[0]:null);
+  const CO=S.bot&&S.bot.levy?null:(coachOf()||(S.bot&&S.bot.coachGame?COACHES[0]:null)); // no coaching in the Levy game
   if(CO&&!S.local){text=coachTag(q)+text;
     if(missedPre&&!/forced checkmate/.test(text))text+=' '+missedPre;
     if(loss>=200){const hg=hangingNow(!G.w);if(hg&&hg.sq!==m.to)text+=` Watch your ${pieceName(hg.p)} on ${sqName(hg.sq)}: it's hanging now.`;else if(hg)text+=` Your ${pieceName(hg.p)} on ${sqName(hg.sq)} can be taken for free.`;}}
@@ -2803,7 +2804,7 @@ $('card').addEventListener('click',e=>{const b=e.target.closest('[data-coach]');
   else if(a==='startrev'){setView(1);}
   else if(a==='retrymist'){startRetryMistakes();}});
 function coachNotesHTML(R){ // the coach talks you through your game
-  const C=coachOf()||(S.bot&&S.bot.coachGame?COACHES[0]:null);if(!C||(S.local&&!S.reviewSide))return'';
+  const C=S.bot&&S.bot.levy?null:(coachOf()||(S.bot&&S.bot.coachGame?COACHES[0]:null));if(!C||(S.local&&!S.reviewSide))return'';
   const me=S.reviewSide||S.human||'w',mine=R.data.map((d,i)=>({...d,i})).filter(d=>d.side===me),acc=R.acc[me];
   if(!mine.length)return'';
   const first=n=>n.split(' ')[0];
@@ -2838,7 +2839,7 @@ function reviewCardHTML(){
   else if(d.q==='great')x=`<b>${h.san}</b> was the only good move here.`;
   else if(d.q==='best')x=`<b>${h.san}</b> was the best move here.`;
   else x=`${esc(who)} played <b>${h.san}</b>. The best move was <b>${d.bestSan}</b>${d.bestSan&&d.bestSan.includes('#')?', checkmate!':d.loss>=5000?'. This move decided the game (checkmate came into play)':d.loss>=100?` (about ${(d.loss/100).toFixed(1)} pawns better)`:''}.${d.bestSan&&d.bestSan.includes('x')&&d.loss>=150?' A capture was there to be found.':d.bestSan&&d.bestSan.includes('+')&&d.loss>=150?' A check was the key.':''}`;
-  const CO=(coachOf()||(S.bot&&S.bot.coachGame?COACHES[0]:null));
+  const CO=S.bot&&S.bot.levy?null:(coachOf()||(S.bot&&S.bot.coachGame?COACHES[0]:null));
   if(CO&&(!S.local||S.reviewSide)&&d.q!=='illegal'){const mine=d.side===(S.reviewSide||S.human||'w');
     return coachBubble(CO,`${moveLabel(k)} is ${qWord(d.q)}`,(mine?coachTag(d.q):'')+x,'',d.q);}
   return`<div class="card" style="--q:${qq.col}"><div class="t"><span class="badge">${qq.label}</span>${moveLabel(k)}</div><div class="x">${x}</div></div>`;
@@ -3035,7 +3036,7 @@ if(pref.bot!=='friend'&&pref.bot!=='coachbot'&&!BOTS.some(b=>b.id===pref.bot)&&!
 function buildMenu(){
   $('modeSeg').innerHTML=MODES.map(m=>`<button data-v="${m.id}" class="${m.id===pref.mode?'on':''}">${m.name}<small>${m.sub}</small></button>`).join('');
   $('botGrid').innerHTML=`<div class="bgsec coachsec">${ic('cap')} Play your coach<small>A training game: he plays at your level and coaches every move.</small></div>`+
-    `<button class="botcard coachcard${pref.bot==='coachbot'?' on':''}" data-v="coachbot">${avatar(coachBotFor())}<span><b>${(coachOf()||COACHES[0]).name} <span class="e">Coach</span></b><small>${coachOf()&&coachOf().id==='gotham'?'Training game · watch out for lasers':'Training game · coaching on every move'}</small></span></button>`+
+    `<button class="botcard coachcard${pref.bot==='coachbot'?' on':''}" data-v="coachbot">${avatar(coachBotFor())}<span><b>${(coachOf()||COACHES[0]).name} <span class="e">Coach</span></b><small>${coachOf()&&coachOf().id==='gotham'?'Training game':'Training game · coaching on every move'}</small></span></button>`+
     `<div class="bgsec">${ic('swords')} Bots</div><button class="botcard friend${pref.bot==='friend'?' on':''}" data-v="friend">${avatar(FRIEND)}<span><b>Play a friend <span class="e">2P</span></b><small>${FRIEND.tag}</small></span></button>`+
     BOTS.map(B=>`<button class="botcard${B.id===pref.bot?' on':''}" data-v="${B.id}">${avatar(B)}<span><b>${B.name} <span class="e">${B.show||B.elo||''}</span></b><small>${B.tag}</small>${crownsHTML(bestCrowns(B.id),'sm')}</span></button>`).join('')+
     `<div class="bgsec celeb">${ic('star')} Celebrity bots<small>Famous chess players and streamers. These games don't change your rating.</small></div>`+
@@ -4613,7 +4614,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-10zq';
+const GAME_VERSION='2026-12-10zs';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
