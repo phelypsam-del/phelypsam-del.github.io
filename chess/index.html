@@ -684,6 +684,11 @@ body.fourd #board::after{content:'4D CHESS · ' attr(data-fd) ' turns left';posi
 .av.cut{background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;overflow:visible!important;display:inline-flex;align-items:flex-end;justify-content:center}
 .av.cut img{border-radius:0!important;object-fit:contain;object-position:bottom;width:100%!important;height:100%!important;max-width:none;filter:drop-shadow(0 3px 6px rgba(0,0,0,.45));border:0!important;box-shadow:none!important}
 #oppWho .av.cut{width:64px!important;height:64px!important;flex:none}
+.cpick img{object-fit:contain!important;background:none!important;border-radius:0!important;width:120px!important;height:130px!important;filter:drop-shadow(0 4px 8px rgba(0,0,0,.5))}
+.cpick b{font-size:16px}.csay{margin:8px 0 4px;max-width:520px}.csay .bubble .bh{font-size:16px;font-weight:700}
+.bgsec.coachsec{color:#9fd14f}.botcard.coachcard{border-color:#4d6b2a;background:linear-gradient(90deg,#1f2a17,#25221d)}.botcard.coachcard.on{border-color:#81b64c;box-shadow:0 0 0 1px #81b64c}
+.botcard.coachcard .e{color:#9fd14f}
+.hic.cimg{overflow:hidden}.hic.cimg img{width:100%;height:100%;object-fit:cover;object-position:top}
 </style>
 </head>
 <body>
@@ -1205,6 +1210,7 @@ const SPECIALS=[
 const FRIEND={id:'friend',name:'Friend',elo:null,col:'#8a9a5b',tag:'Two players, one device — no internet needed',lines:{hi:[''],cap:[''],lost:[''],check:[''],win:[''],lose:[''],draw:['']}};
 /* ---- chess coaches (Academy): pick one and he coaches your games, trains you and reviews your games ---- */
 const COACHES=[{id:'miller',name:'David Miller',elo:2400,title:'Chess coach',col:'#8fbf3f',
+  picked:['Happy to be coaching you!','You picked the correct choice.','Excellent choice. Let\'s get to work.','Glad to have you. We\'ll make you stronger together.'],
   bio:'Thirty years of teaching at the club. Calm, patient and honest: he points out what you missed, gives you a nudge when something is on the board, and walks you through every game afterwards.',
   say:{best:['Good. That\'s the move I\'d play.','Exactly right.','Nicely found.'],brilliant:['Now <i>that</i> is chess. Beautiful.','A real sacrifice, and it works. Well done.'],great:['The only move, and you found it. Very good.'],
     good:['Reasonable.','Fine, but there was a little more.'],inacc:['Hmm. Not quite.','A bit loose.'],mistake:['That\'s a mistake.','Let\'s look at that again.'],blunder:['Oh dear. Stop and look at the whole board before you move.','Careful! That one hurts.'],book:['Good, that\'s theory.']}}];
@@ -2949,10 +2955,12 @@ function showEnd(gid){
 }
 /* ---- new-game menu ---- */
 const pref={side:store.get('side','w'),bot:store.get('bot','mira'),mode:store.get('mode','blitz3'),autoFlip:store.get('autoFlip',true)};
-if(pref.bot!=='friend'&&!BOTS.some(b=>b.id===pref.bot)&&!SPECIALS.some(b=>b.id===pref.bot))pref.bot='mira'; // e.g. a removed opponent
+if(pref.bot!=='friend'&&pref.bot!=='coachbot'&&!BOTS.some(b=>b.id===pref.bot)&&!SPECIALS.some(b=>b.id===pref.bot))pref.bot='mira'; // e.g. a removed opponent
 function buildMenu(){
   $('modeSeg').innerHTML=MODES.map(m=>`<button data-v="${m.id}" class="${m.id===pref.mode?'on':''}">${m.name}<small>${m.sub}</small></button>`).join('');
-  $('botGrid').innerHTML=`<button class="botcard friend${pref.bot==='friend'?' on':''}" data-v="friend">${avatar(FRIEND)}<span><b>Play a friend <span class="e">2P</span></b><small>${FRIEND.tag}</small></span></button>`+
+  $('botGrid').innerHTML=`<div class="bgsec coachsec">${ic('cap')} Play your coach<small>A training game: he plays at your level and coaches every move.</small></div>`+
+    `<button class="botcard coachcard${pref.bot==='coachbot'?' on':''}" data-v="coachbot">${avatar(COACH_BOT)}<span><b>${(coachOf()||COACHES[0]).name} <span class="e">Coach</span></b><small>Training game · coaching on every move</small></span></button>`+
+    `<div class="bgsec">${ic('swords')} Bots</div><button class="botcard friend${pref.bot==='friend'?' on':''}" data-v="friend">${avatar(FRIEND)}<span><b>Play a friend <span class="e">2P</span></b><small>${FRIEND.tag}</small></span></button>`+
     BOTS.map(B=>`<button class="botcard${B.id===pref.bot?' on':''}" data-v="${B.id}">${avatar(B)}<span><b>${B.name} <span class="e">${B.show||B.elo||''}</span></b><small>${B.tag}</small>${crownsHTML(bestCrowns(B.id),'sm')}</span></button>`).join('')+
     `<div class="bgsec celeb">${ic('star')} Celebrity bots<small>Famous chess players and streamers. These games don't change your rating.</small></div>`+
     SPECIALS.filter(B=>B.celeb).map(B=>`<button class="botcard special celeb${B.id===pref.bot?' on':''}" data-v="${B.id}">${avatar(B)}<span><b>${B.name} <span class="e">${B.elo}</span></b><small>${B.tag}</small>${crownsHTML(bestCrowns(B.id),'sm')}</span></button>`).join('')+
@@ -3152,6 +3160,7 @@ function renderHome(){
         <h4 class="mhead">Learn</h4>
         <div class="hpair">
           <button class="hbtn sm${!tutDone().length&&!stats().all?' learnhi':''}" data-a="learn"><span class="hic lt">${pieceHTML('n')}</span><span><b>Academy</b><small>${(()=>{const A=acad(),n=Object.keys(A.solved).length+tutDone().length;return n?`${n} done · puzzles ${A.pr}`:'Lessons &amp; puzzles';})()}</small></span></button>
+          <button class="hbtn sm" data-a="coaches"><span class="hic lt cimg"><img src="${MILLER_CUT}" alt=""></span><span><b>Coaches</b><small>${coachOf()?'Your coach: '+coachOf().name:'Pick a coach'}</small></span></button>
           <button class="hbtn sm" data-a="how"><span class="hic lt">${pieceHTML('p')}</span><span><b>How to play</b><small>Coach, crowns, ranks</small></span></button>
         </div>
         <h4 class="mhead">Progress</h4>
@@ -3227,12 +3236,6 @@ function renderHome(){
         <p>${basics?'Start with how the pieces move and the special rules. Then the puzzles will match your level.':esc(rec.why)}</p></div>
       <button class="btn pri" data-a="${basics?'basics-next':'train'}">${basics?'Continue the basics':'Start training · 10 puzzles'}</button>
     </div>
-    <h3>${ic('cap')} Chess coaches <button class="lnkb" data-a="coaches">Choose a coach ›</button></h3>
-    <div class="coaches">${COACHES.filter(C=>!coachOf()||coachOf()===C).map(C=>{const on=coachOf()===C;return`<div class="coachbox${on?' on':''}"><img src="${FACES[C.id].normal}" alt="${C.name}">
-      <div class="cbx"><b>${C.name}</b><small>${C.title} · Elo ${C.elo}${on?' · <span class="yours">Your coach</span>':''}</small><p>${C.bio}</p>
-      <div class="cbtns"><button class="btn${on?'':' pri'}" data-a="coach-pick" data-coach="${C.id}">${on?'Stop coaching':'Choose as my coach'}</button>
-      <button class="btn" data-a="train">Train with ${C.name.split(' ')[0]}</button><button class="btn" data-a="coachgame">Training game</button></div>
-      <small class="cwhat">${on?'He gives you pointers in your games (not online), tells you what you missed, and reviews your games.':'Pick him and he\'ll give you pointers in your games, tell you what you missed, and review your games.'}</small></div></div>`;}).join('')}</div>
     <p class="lead small">Every puzzle adapts to your <b>puzzle rating</b>, and themes you struggle with, or slip up on in your games, come up more often.</p>
     <h3>Courses</h3>
     <div class="courses">
@@ -3240,9 +3243,10 @@ function renderHome(){
       ${THEME_ORDER.filter(t=>themeStats(A,t).total>=5).map(t=>{const st=themeStats(A,t);return`<button class="course${(A.weak[t]||0)>=1?' weak':''}" data-course="${t}"><span class="hic">${pieceHTML(THEMES[t].icon)}</span><span class="cn"><b>${THEMES[t].name}</b><small>${st.solved}/${st.total} puzzles${st.rate!=null&&st.a>=3?` · ${Math.round(st.rate*100)}% clean`:''}${(A.weak[t]||0)>=1?' · needs practice':''}</small><span class="bar"><i style="width:${st.total?st.solved/st.total*100:0}%"></i></span></span></button>`;}).join('')}
     </div>`;
   }else if(HOME.view==='coaches'){
-    const cur=coachOf();
-    v.innerHTML=`${vhead('Choose your coach','learn')}<p class="lead">Your coach gives you pointers in games against the computer, shows what you missed, and talks you through every Game Review.</p>
-    <div class="cgrid">${COACHES.map(C=>`<button class="cpick${cur===C?' on':''}" data-a="coach-pick" data-coach="${C.id}"><img src="${FACES[C.id].normal}" alt=""><b>${C.name}</b><small>${C.title} · ${C.elo}</small><span class="cstate">${cur===C?'✓ Your coach':'Choose'}</span></button>`).join('')}
+    const cur=coachOf(),say=HOME.coachSay&&cur?HOME.coachSay:null;
+    v.innerHTML=`${vhead('Coaches')}<p class="lead">Tap a coach to pick him. Your coach gives you pointers in games against the computer, shows what you missed, and talks you through every Game Review.</p>
+    ${say?`<div class="csay">${coachBubble(cur,say,'','',null)}</div>`:cur?`<div class="csay">${coachBubble(cur,'Ready when you are.','Play me from the top of the bots list, or just play: I\'ll be watching your games.','',null)}</div>`:''}
+    <div class="cgrid">${COACHES.map(C=>`<button class="cpick${cur===C?' on':''}" data-a="coach-pick" data-coach="${C.id}"><img src="${MILLER_CUT}" alt="${C.name}"><b>${C.name}</b><small>${C.title} · ${C.elo}</small><span class="cstate">${cur===C?'✓ Your coach':'Tap to pick'}</span></button>`).join('')}
       ${['Strategy coach','Endgame coach','Tactics coach'].map(t=>`<div class="cpick soon"><span class="sil">?</span><b>Coming soon</b><small>${t}</small></div>`).join('')}
       <button class="cpick nocoach${cur?'':' on'}" data-a="coach-pick" data-coach=""><span class="sil">✕</span><b>No coach</b><small>Just the move ratings</small><span class="cstate">${cur?'Choose':'✓ Selected'}</span></button></div>`;
   }else if(HOME.view==='basics'){
@@ -3345,8 +3349,8 @@ $('home').addEventListener('click',e=>{
   else if(a==='worldRetry'){WORLD.err=null;loadWorld(true);}
   else if(a==='board'||a==='stats'||a==='how'||a==='learn'||a==='basics')openHome(a);
   else if(a==='train')startSession(null);
-  else if(a==='coaches'){HOME.view='coaches';renderHome();}
-  else if(a==='coach-pick'){const id=t.dataset.coach||null;store.set('coach',HOME.view==='coaches'?id:(coachOf()&&coachOf().id===id?null:id));sfx('ui');renderHome();}
+  else if(a==='coaches'){HOME.view='coaches';HOME.coachSay=null;renderHome();}
+  else if(a==='coach-pick'){const id=t.dataset.coach||null;store.set('coach',id);const C=coachOf();HOME.coachSay=C?C.picked[Math.floor(Math.random()*C.picked.length)]:null;sfx(C?'good':'ui');renderHome();}
   else if(a==='coachgame'){closeHome&&closeHome();startGame('w','coachbot','casual');}
   else if(a==='basics-next'){const d=tutDone();const i=LESSONS.findIndex((L,k)=>!d.includes(k));startLesson(i<0?0:i,0);}
   else if(a==='online')openOnline();
@@ -4525,7 +4529,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-10zi';
+const GAME_VERSION='2026-12-10zj';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
