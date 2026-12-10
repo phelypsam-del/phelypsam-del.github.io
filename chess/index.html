@@ -1079,7 +1079,7 @@ const HINT_ICO='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d=
 /* ================= OPPONENTS (original NPC characters) ================= */
 const BOTS=[
  {id:'emmett',name:'Emmett Russel Davis',elo:200,show:1,col:'#8d8d8d',tag:'Sits on the floor and thinks about it',depth:1,noise:420,rand:.4,book:0,think:[900,2200],
-  lines:{scared:['Hmm.','Okay. That\'s not great.','Wait, what just happened?'],confident:['Huh. Am I winning?','This is going… okay?','Look at that.'],hi:['Hey. Let\'s play.','Alright, one game.'],cap:['Got one.','Mine.'],lost:['Oh.','I needed that piece.'],check:['Check?'],win:['Wait. I actually won?'],lose:['Good game.'],draw:['A draw. Fine by me.']}},
+  lines:{scared:['i hate chess','Bro','i beat magnus without hints'],confident:['i hate chess','Bro','i beat magnus without hints'],hi:['i hate chess','Bro','i beat magnus without hints'],cap:['i hate chess','Bro','i beat magnus without hints'],lost:['i hate chess','Bro','i beat magnus without hints'],check:['i hate chess','Bro','i beat magnus without hints'],win:['i hate chess','Bro','i beat magnus without hints'],lose:['i hate chess','Bro','i beat magnus without hints'],draw:['i hate chess','Bro','i beat magnus without hints']}},
  {id:'pip',name:'Pip',elo:400,col:'#5fbf9a',tag:'Just learned the rules',depth:1,noise:320,rand:.3,book:0,think:[700,1400],
   lines:{scared:['Uh oh… uh oh uh oh.','Wait, where did all my pieces go?!','Is it too late to say I\'m new?'],confident:['I think I\'m actually winning! '+ic('smile'),'Look at me go!','Am I… good at this?'],hi:['Hi! The horsey is the one that jumps, right?','I just learned this game. Be nice!'],cap:['Ooh, I got one!','Yoink!'],lost:['Hey! I needed that…','Wait, it could go there?!'],check:['Check! …I think?'],win:['I WON?! No way!!'],lose:['Good game! Teach me that trick sometime.'],draw:['A tie! That counts as half a win, right?']}},
  {id:'rosa',name:'Rosa',elo:750,col:'#e07fa8',tag:'Plays on her lunch break',depth:1,noise:150,rand:.08,book:.3,think:[800,1600],
@@ -4295,7 +4295,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-10u';
+const GAME_VERSION='2026-12-10v';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
