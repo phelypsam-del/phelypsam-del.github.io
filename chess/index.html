@@ -1198,6 +1198,11 @@ const store={ns:null,mem:{},
     return true;
   }};
 window.ChessCoach=window.ChessCoach||{};
+window.ChessCoach.applyPendingCrowns=()=>{ // crowns won on the Medieval King's board
+  try{const P=JSON.parse(localStorage.getItem('cc_pendingCrowns')||'null');if(!P)return;localStorage.removeItem('cc_pendingCrowns');
+    if(!store.ns)return; // not signed in: progress isn't kept
+    const all=store.get('crowns',{})||{};let ch=false;for(const id in P)if(P[id]>(all[id]||0)){all[id]=P[id];ch=true;}
+    if(ch){store.set('crowns',all);window.ChessCoach.refreshHome&&window.ChessCoach.refreshHome();}}catch(e){}};
 window.ChessCoach.setAccount=(uid,restored)=>{if(store.setAccount(uid,restored)){try{if(typeof S!=='undefined'&&S.mode)render();}catch(e){}window.ChessCoach.refreshHome&&window.ChessCoach.refreshHome();}};
 
 /* ================= MODES ================= */
@@ -4069,7 +4074,7 @@ onAuth(async st=>{
   const restored=firstAuth;if(st.ready)firstAuth=false;
   if(st.ready){let uid=st.user&&!st.user.anon?st.user.uid:null;
     try{if(uid)localStorage.setItem('cc_lastUid',uid);else if(st.error){uid=localStorage.getItem('cc_lastUid');if(uid&&uid.startsWith('cf_'))uid=null;}else localStorage.removeItem('cc_lastUid');}catch(e){} // offline: keep using the last account
-    CC.setAccount&&CC.setAccount(uid,restored||!!st.error);}
+    CC.setAccount&&CC.setAccount(uid,restored||!!st.error);if(!st.user||!st.user.cf)CC.applyPendingCrowns();}
   try{if(typeof renderOnline==='function'&&document.getElementById('onlineOv').classList.contains('on'))renderOnline();}catch(e){}
   if(!st.user||st.user.anon){CC.setProfile(null);chess=null;CC.refreshHome&&CC.refreshHome();return;}
   if(st.user.cf){ // username account on our own server: progress syncs there
@@ -4078,6 +4083,7 @@ onAuth(async st=>{
     if(P&&P.data&&P.updated!==cfApplied){cfApplied=P.updated;PROGRESS_KEYS.forEach(k=>{if(k in P.data)try{localStorage.setItem('cc_u_'+st.user.uid+'_'+k,JSON.stringify(P.data[k]));}catch(e){}});
       try{if(typeof S!=='undefined'&&S.mode)render();}catch(e){}}
     else if(st.cfOnline&&!P&&!cfPushed){cfPushed=true;cfSave();} // brand-new account: save its starting point
+    if(st.cfOnline||!navigator.onLine)CC.applyPendingCrowns();
     acct.redraw();CC.refreshHome&&CC.refreshHome();return;}
   CC.setProfile({name:st.user.name,photo:st.user.photo});
   try{
@@ -4101,7 +4107,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-10h';
+const GAME_VERSION='2026-12-10i';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();

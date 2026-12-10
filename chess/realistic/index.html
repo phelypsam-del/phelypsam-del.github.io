@@ -252,7 +252,7 @@ function botMove(b,w,ms_budget,prev){
 const $=id=>document.getElementById(id);
 const FILES='abcdefghijklmnop';
 const sqName=i=>FILES[i&15]+(16-(i>>4));
-let view=null,START=null; // view = number of moves shown while browsing (null = live)
+let view=null,START=null,assists=0,crownsWon=0; // view = number of moves shown while browsing (null = live)
 let B,turnW,human,hist,sel=null,targets=[],last=null,over=null,flip=false,busy=false,moveTexts=[];
 const LINES={hi:['Kneel before the crown.','In a real war, the king gets no warning. There is no check in my kingdom.','Sixteen ranks, two walls, one rightful king.'],
   cap:['Casualties of war.','History is written by the side with more crossbows.','That one won\'t be coming home.'],shoot:['Crossbowmen, LOOSE!','Thwip. Next.','Range beats bravery.'],
@@ -260,7 +260,7 @@ const LINES={hi:['Kneel before the crown.','In a real war, the king gets no warn
   win:['Your king is my prisoner now. Long live the crown!','Victory! Raise the banners and ring the bells!'],lose:['My crown… taken. You fought like a true knight.','Retreat! RETREAT! The kingdom falls.'],think:['Consulting the royal council','Counting crossbows','Sending scouts past the walls','Studying the map','Stroking his beard'],idle:['Hmm. Yes.','As I planned.','Onward!','The crown sees all.']};
 const pick=k=>LINES[k][Math.floor(Math.random()*LINES[k].length)];
 function say(t){$('chat').textContent=t;}
-function newGame(asWhite){GID++;busy=false;view=null;START=setup();$('endOv').classList.remove('on');B=setup();turnW=true;human=asWhite?'w':'b';flip=!asWhite;hist=[];sel=null;targets=[];last=null;over=null;moveTexts=[];say(pick('hi'));render();if(!asWhite)setTimeout(botTurn,400);}
+function newGame(asWhite){GID++;busy=false;assists=0;crownsWon=0;view=null;START=setup();$('endOv').classList.remove('on');B=setup();turnW=true;human=asWhite?'w':'b';flip=!asWhite;hist=[];sel=null;targets=[];last=null;over=null;moveTexts=[];say(pick('hi'));render();if(!asWhite)setTimeout(botTurn,400);}
 function mtext(m,p){const t=p[1],nm=t==='P'?'':t;return m.kind==='shoot'?`${t}${sqName(m.f)}↠${sqName(m.t)}`:m.kind==='swap'?`J${sqName(m.f)}⇄${sqName(m.t)}`:`${nm}${sqName(m.f)}${m.cap?'x':'-'}${sqName(m.t)}${m.promo?'=Q':''}`;}
 function play(m){
   const p=B[m.f],cap=m.cap;const u=make(B,m);hist.push({u,last,moveText:mtext(m,p),snap:B.slice(),m});moveTexts.push(mtext(m,p));view=null;
@@ -305,6 +305,7 @@ function render(){
   const n=hist.length,nb=$('navRow').querySelectorAll('button');nb[0].disabled=nb[1].disabled=cur===0;nb[2].disabled=nb[3].disabled=view==null;
   drawMat(SB);
   if(view!=null)st.textContent=`Viewing move ${view} of ${n} · press ▶ or ⏭ to go back to the game`;
+  else if(!over)st.innerHTML+=` <span title="Crowns for winning (each hint or takeback costs one)" style="float:right;display:inline-flex;transform:scale(.8)">${crownsHTML(Math.max(1,3-assists))}</span>`;
 }
 /* castle gate drawn across the 2x2 gap in the walls */
 function drawGate(){const bd=$('board');let g=bd.querySelector('.gateov');if(!g){g=document.createElement('div');g.className='gateov';g.innerHTML=GATE_SVG;}
@@ -327,18 +328,24 @@ $('board').addEventListener('click',e=>{
   render();
 });
 let GID=0;
+const crownSVG='<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z" fill="#e9b949" stroke="#8a6512" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+const crownsHTML=n=>[0,1,2].map(i=>`<span style="opacity:${i<n?1:.25}">${crownSVG}</span>`).join('');
+function recordWin(){ // hand the crowns to Knightfall: it saves them to your account when you go back
+  crownsWon=Math.max(1,3-assists);
+  try{const k='cc_pendingCrowns',P=JSON.parse(localStorage.getItem(k)||'{}');P.mking=Math.max(P.mking||0,crownsWon);localStorage.setItem(k,JSON.stringify(P));}catch(e){}
+}
 function showEnd(){
-  if(!over)return;const won=over.winner===human;
+  if(!over)return;const won=over.winner===human;if(won&&!crownsWon)recordWin();
   $('endAv').src=$('botAv').querySelector('img').src;
   $('endT').textContent=over.resign?(won?'The Medieval King resigns!':'You resigned'):won?'You captured the king!':'Your king was captured';
-  $('endS').textContent=won?'Victory! The kingdom is yours.':'The Medieval King wins this battle.';
+  $('endS').innerHTML=won?`Victory! The kingdom is yours.<div style="margin-top:8px">${crownsHTML(crownsWon)}</div><small>${crownsWon} crown${crownsWon>1?'s':''}${assists?` (hints and takebacks cost one each)`:''}. Saved when you go back to the menu${''}.</small>`:'The Medieval King wins this battle.';
   setTimeout(()=>$('endOv').classList.add('on'),over.resign?100:900);
 }
 let hintT=null;
 function showHint(){
   if(over||busy||(turnW?'w':'b')!==human)return;
   const keep={...BOT};Object.assign(BOT,{depth:3,noise:0,miss:0});
-  const m=botMove(B,turnW,900,null);Object.assign(BOT,keep);if(!m)return;
+  const m=botMove(B,turnW,900,null);Object.assign(BOT,keep);if(!m)return;assists++;render();
   sel=null;targets=[];render();
   const els=$('board').children,at=sq=>els[flip?255-sq:sq];at(m.f).classList.add('hintf');at(m.t).classList.add('hintt');
   say('A wise general would move the '+INFO[B[m.f][1]][0]+' from '+sqName(m.f)+'… but you didn\'t hear it from me.');
@@ -366,7 +373,7 @@ $('rematch').onclick=()=>{$('endOv').classList.remove('on');newGame(human!=='w')
 $('again').onclick=()=>{$('endOv').classList.remove('on');newGame(human==='w');};
 $('review').onclick=()=>$('endOv').classList.remove('on');
 $('flip').onclick=()=>{flip=!flip;render();};
-$('undo').onclick=()=>{if(busy||!hist.length)return;view=null;
+$('undo').onclick=()=>{if(busy||!hist.length)return;view=null;if(!over)assists++;
   const pop=()=>{const h=hist.pop();unmake(B,h.u);last=h.last;turnW=!turnW;moveTexts.pop();};
   pop();while(hist.length&&(turnW?'w':'b')!==human)pop();
   over=null;sel=null;targets=[];render();if((turnW?'w':'b')!==human)setTimeout(botTurn,300);};
@@ -377,7 +384,7 @@ newGame(new URLSearchParams(location.search).get('side')!=='b');
   <span id="updTxt"></span><button id="updBtn" class="btn pri" style="padding:6px 12px">Refresh</button><button id="updX" class="btn" style="padding:6px 10px" aria-label="Close">✕</button></div>
 <script>
 {
-const PAGE_VERSION='2026-12-10h';
+const PAGE_VERSION='2026-12-10i';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.textContent=t;document.getElementById('updBtn').hidden=!btn;bar.style.display='flex';};
 document.getElementById('updBtn').onclick=()=>location.reload();
