@@ -102,3 +102,12 @@ Players who sign in with Apple can choose to hide their email; their leaderboard
 Knightfall's "Invite a friend" and "Have a code?" connect the two devices directly (WebRTC), using the free PeerJS service only to find each other.
 They don't use Firebase at all, so they work even if the Firestore rules are missing. Games where either player isn't signed in with Google aren't rated.
 Quick match and ratings still use Firebase and need the `games` rule above.
+
+
+## Username + password accounts
+
+Players can create an account with just a username and password (no email). Behind the scenes it's a Firebase Email/Password account
+with a made-up address like `knightkid_7@players.hammerfall.games` (nothing is ever emailed).
+Turn it on in **Firebase console → Authentication → Sign-in method → Add new provider → Email/Password → Enable** (leave "Email link" off).
+Until then, the form says "Username sign-in isn't switched on for this site yet." Google sign-in still works as a backup ("Use Google instead").
+There's no password reset, since there's no email: players need to remember their password.

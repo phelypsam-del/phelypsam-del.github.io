@@ -9,10 +9,43 @@ export const state = { ready: false, configured: !!firebaseConfig, user: null, e
 const listeners = new Set();
 let auth = null, db = null, fb = {};
 
+// Username + password accounts are Firebase email/password accounts with a made-up address (no email is ever sent).
+const USER_DOMAIN = '@players.hammerfall.games';
+const userEmail = n => String(n).trim().toLowerCase() + USER_DOMAIN;
 function setUser(u) {
   const g = u && ((u.providerData || []).find(p => p.providerId === 'google.com') || (u.providerData || []).find(p => p.providerId === 'apple.com'));
-  state.user = u ? { uid: u.uid, name: u.displayName || (g && g.displayName) || 'Player', photo: u.photoURL || (g && g.photoURL) || '',
-    email: u.email || (g && g.email) || '', anon: !!u.isAnonymous } : null;
+  const uname = u && u.email && u.email.endsWith(USER_DOMAIN) ? u.email.slice(0, -USER_DOMAIN.length) : null;
+  state.user = u ? { uid: u.uid, name: u.displayName || (g && g.displayName) || uname || 'Player', photo: u.photoURL || (g && g.photoURL) || '',
+    email: uname ? '@' + (u.displayName || uname) : (u.email || (g && g.email) || ''), username: uname, anon: !!u.isAnonymous } : null;
+}
+// Create an account or sign in with just a username and password.
+export async function signInUser(username, password, create) {
+  username = String(username || '').trim();
+  if (!/^[A-Za-z0-9_]{3,16}$/.test(username)) return 'bad-name';
+  if (String(password || '').length < 6) return 'short-pass';
+  if (!state.configured) return 'not-configured';
+  if (!auth) return state.error || 'unavailable';
+  const email = userEmail(username);
+  try {
+    if (create) {
+      const cur = auth.currentUser;
+      if (cur && cur.isAnonymous) await fb.linkWithCredential(cur, fb.EmailAuthProvider.credential(email, password)); // a guest keeps their progress
+      else await fb.createUserWithEmailAndPassword(auth, email, password);
+      await fb.updateProfile(auth.currentUser, { displayName: username }).catch(() => {});
+    } else {
+      await fb.signInWithEmailAndPassword(auth, email, password);
+    }
+    setUser(auth.currentUser); emit(); return 'ok';
+  } catch (e) {
+    const c = e.code || '';
+    if (c === 'auth/email-already-in-use' || c === 'auth/credential-already-in-use') return 'name-taken';
+    if (c === 'auth/invalid-credential' || c === 'auth/wrong-password' || c === 'auth/user-not-found' || c === 'auth/invalid-login-credentials') return 'bad-login';
+    if (c === 'auth/weak-password') return 'short-pass';
+    if (c === 'auth/too-many-requests') return 'too-many';
+    if (c === 'auth/operation-not-allowed' || c === 'auth/admin-restricted-operation') return 'password-off';
+    if (c === 'auth/network-request-failed') return 'offline';
+    console.error(e); return 'error';
+  }
 }
 export function onAuth(cb) { listeners.add(cb); cb(state); return () => listeners.delete(cb); }
 function emit() { listeners.forEach(cb => { try { cb(state); } catch (e) { console.error(e); } }); }
@@ -193,6 +226,17 @@ export const onlineWatch = (code, cb) => fb.onSnapshot(fb.doc(db, 'games', code)
 const G_LOGO = '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
 const A_LOGO = '<svg width="16" height="18" viewBox="0 0 384 512" aria-hidden="true"><path fill="currentColor" d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></svg>';
 const CSS = `
+.hf-form{display:flex;flex-direction:column;gap:8px;min-width:250px}
+.hf-form .hf-ftitle{font-weight:700;font-size:15px}
+.hf-form input{font:inherit;font-size:14px;padding:9px 11px;border-radius:9px;border:1px solid #4a4238;background:#16130f;color:#f1e9dc;outline:none}
+.hf-form input:focus{border-color:#e9b949}
+.hf-form .hf-go{font:inherit;font-weight:700;padding:9px;border-radius:9px;border:0;background:#e9b949;color:#1d1a15;cursor:pointer}
+.hf-form .hf-go:disabled{opacity:.6}
+.hf-form .hf-link{font:inherit;font-size:13px;background:none;border:0;color:#cfc4b2;cursor:pointer;text-decoration:underline;padding:2px}
+.hf-form .hf-g{display:flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;opacity:.85}
+.hf-form .hf-g svg{width:14px;height:14px}
+.hf-form .hf-err{color:#ffb4a6;font-size:13px}
+.hf-form .hf-em{word-break:normal;overflow-wrap:break-word}
 .hf-abtn{display:inline-flex;align-items:center;gap:10px;background:#000;color:#fff;border:1px solid #000;border-radius:20px;padding:7px 14px 7px 12px;font:500 14px -apple-system,Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
 .hf-abtn:hover{background:#1a1a1a}
 .hf-menu .hf-wide{width:100%;justify-content:center;margin-top:8px;border-radius:20px;padding:9px 14px}
@@ -224,8 +268,15 @@ const MSG = {
   'unauthorized-domain': "This website isn't on the sign-in allow list yet (Firebase → Authentication → Settings → Authorized domains).",
   'apple-off': "Sign in with Apple isn't switched on for this site yet. Use Google for now.",
   'other-provider': "That email already uses a different sign-in. Try the other button (Google or Apple).",
+  'bad-name': "Usernames are 3–16 letters, numbers or _ (no spaces).",
+  'short-pass': "Passwords need at least 6 characters.",
+  'name-taken': "That username is taken. Try another one, or sign in if it's yours.",
+  'bad-login': "Wrong username or password.",
+  'too-many': "Too many tries. Wait a minute and try again.",
+  'password-off': "Username sign-in isn't switched on for this site yet (Firebase → Authentication → Sign-in method → Email/Password).",
   error: "Sign-in didn't work. Please try again."
 };
+export const authMsg = r => MSG[r] || MSG.error;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // Mount the account button into `el`. `extra()` can return [label, value] rows for the menu.
@@ -234,13 +285,37 @@ export function mountAccount(el, extra) {
     const st = document.createElement('style'); st.id = 'hf-acct-css'; st.textContent = CSS; document.head.appendChild(st);
   }
   el.classList.add('hf-acct');
-  let open = false;
+  let open = false, mode = 'in', err = '', busy = false;
+  const draft = { u: '' };
+  document.addEventListener('hf:signin', () => { if (!el.offsetParent || el.getBoundingClientRect().width === 0) return; open = true; err = ''; draw(); });
   const draw = () => {
     if (!state.user || state.user.anon) {
       const dis = state.ready ? '' : 'disabled';
       if (!APPLE_SIGNIN) {
-        el.innerHTML = `<button class="hf-gbtn" type="button" ${dis}>${G_LOGO}<span>Sign in with Google</span></button>`;
-        el.querySelector('button').onclick = async () => { const r = await signIn('google'); if (MSG[r]) note(MSG[r]); };
+        el.innerHTML = `<button class="hf-gbtn hf-in" type="button" aria-haspopup="true" ${dis}>Sign in</button>
+          <form class="hf-menu hf-pick hf-form" ${open ? '' : 'hidden'} autocomplete="on">
+            <div class="hf-ftitle">${mode === 'create' ? 'Create an account' : 'Sign in'}</div>
+            <div class="hf-em">${mode === 'create' ? 'Pick a username and password. Remember them: there\'s no email to reset it.' : 'Use your username and password.'}</div>
+            <input name="username" placeholder="Username" autocomplete="username" maxlength="16" autocapitalize="off" spellcheck="false" value="${esc(draft.u)}">
+            <input name="password" type="password" placeholder="Password (6+ characters)" autocomplete="${mode === 'create' ? 'new-password' : 'current-password'}" value="">
+            <div class="hf-err" ${err ? '' : 'hidden'}>${esc(err)}</div>
+            <button type="submit" class="hf-go" ${busy ? 'disabled' : ''}>${busy ? 'One moment…' : mode === 'create' ? 'Create account' : 'Sign in'}</button>
+            <button type="button" class="hf-link" data-sw>${mode === 'create' ? 'Already have an account? Sign in' : 'New here? Create an account'}</button>
+            <button type="button" class="hf-link hf-g" data-g>${G_LOGO}<span>Use Google instead</span></button>
+          </form>`;
+        el.querySelector('.hf-in').onclick = e => { e.stopPropagation(); open = !open; err = ''; draw(); if (open) setTimeout(() => el.querySelector('input[name=username]')?.focus(), 0); };
+        const f = el.querySelector('form');
+        f.onclick = e => e.stopPropagation();
+        f.querySelector('[data-sw]').onclick = () => { draft.u = f.username.value; mode = mode === 'create' ? 'in' : 'create'; err = ''; draw(); };
+        f.querySelector('[data-g]').onclick = async () => { open = false; draw(); const r = await signIn('google'); if (MSG[r]) note(MSG[r]); };
+        f.onsubmit = async e => {
+          e.preventDefault(); if (busy) return;
+          draft.u = f.username.value; busy = true; err = ''; draw();
+          const r = await signInUser(f.username.value || draft.u, e.target.password ? e.target.password.value : '', mode === 'create').catch(() => 'error');
+          busy = false;
+          if (r === 'ok') { open = false; err = ''; draft.u = ''; } else err = MSG[r] || MSG.error;
+          draw();
+        };
         return;
       }
       el.innerHTML = `<button class="hf-gbtn hf-in" type="button" aria-haspopup="true" ${dis}>Sign in</button>

@@ -2948,7 +2948,7 @@ function drawWorld(){
   const rows=WROWS=worldRows(WORLD.real),LBN=WORLD.n||25,shown=rows.slice(0,LBN); // up to the top 100, real and regulars together
   const myPos=myId?rows.findIndex(x=>x.uid===myId):-1;
   const badge=(x,i)=>(x.chuck?`<span class="bdg bc" title="The legendary chuckisurmom">${CROWN(true)}</span>`:'')+(i===0?'<span class="bdg gl" title="Global Leader: #1 in the world">GL</span>':'');
-  el.innerHTML=(myId?'':'<p class="lead txt"><b>Sign in with Google</b> and play rated online games to get your name on the board.</p>')+
+  el.innerHTML=(myId?'':'<p class="lead txt"><b>Sign in</b> (username and password) and play rated online games to get your name on the board.</p>')+
     (myPos>=100?`<p class="lead small txt">You're <b>#${myPos+1}</b>. Reach the top 100 to appear on the board.</p>`:myPos>=LBN?`<p class="lead small txt">You're <b>#${myPos+1}</b>. Tap <b>Show more</b> to find yourself.</p>`:'')+`<p class="lead small txt">Top ${Math.min(LBN,rows.length)} players. Updates live. ${rows[0].chuck?'To take the <b>GL</b> badge you\'ll have to beat <b>chuckisurmom</b> and pass his 1550 rating. Find him in quick match, if you\'re lucky.':''}</p>`+
     `<ol class="lb">${shown.map(x=>{const i=rows.indexOf(x),d=x.delta||0;
       const av=x.photo?`<span class="av"><img src="${esc(x.photo)}" alt="" referrerpolicy="no-referrer"></span>`:avatar({id:'w'+(x.id||x.uid||i),name:x.name||'?',col:x.col||'#6b5a3e'});
@@ -3677,8 +3677,8 @@ const inviteLink=code=>`${location.origin}${location.pathname}?join=${code}`;
 function onlineMsg(e){
   const m=String(e&&e.message||e||'');
   if(m==='not-configured'||m==='unavailable')return'Online play couldn\'t load. Check your internet connection.';
-  if(m==='need-signin')return'Sign in with Google (button at the top) to play online.';
-  if(m==='guest-off')return'Guest play isn\'t switched on for this site yet. Sign in with Google to play online for now.';
+  if(m==='need-signin')return'Sign in (button at the top) to play online.';
+  if(m==='guest-off')return'Guest play isn\'t switched on for this site yet. Sign in to play online for now.';
   if(/offline|network|unavailable/i.test(m)||!navigator.onLine)return'You\'re offline. Online play needs internet. You can still play the computer or Pass &amp; play.';
   if(/permission/i.test(m))return'The game server refused that request. Please try again.';
   return m;
@@ -3965,8 +3965,9 @@ function renderOnline(){
         <button class="btn pri full" data-o="invite">Create invite</button></div>
       <div class="nc joinrow"><h3>${ic('key')} Have a code?</h3><p>Type the code shown on the other device.</p><div class="jr"><input id="olCode" maxlength="7" placeholder="ABC123" value="${esc(ONLINE.prefill||'')}" autocapitalize="characters"><button class="btn pri" data-o="join">Join</button></div></div>
     </div>
-    <div class="nc signgate"><h3>${ic('trophy')} Want a rating?</h3><p>Sign in with Google to play rated games, earn Elo and climb the worldwide leaderboard.</p>
-      <button class="btn full" data-o="signin" data-m="google">Sign in with Google</button></div>
+    <div class="nc signgate"><h3>${ic('trophy')} Want a rating?</h3><p>Sign in with a username and password to play rated games, earn Elo and climb the worldwide leaderboard. Remember them: there's no email to reset it.</p>
+      <div class="jr" style="flex-direction:column;gap:6px"><input id="olUser" style="text-transform:none;letter-spacing:normal;font-family:inherit;text-align:left" maxlength="16" placeholder="Username" autocomplete="username" autocapitalize="off" spellcheck="false" value="${esc(ONLINE.u||'')}"><input id="olPass" style="text-transform:none;letter-spacing:normal;font-family:inherit;text-align:left" type="password" placeholder="Password (6+ characters)" autocomplete="current-password"></div>
+      <div class="btns" style="grid-template-columns:1fr 1fr;margin-top:6px"><button class="btn pri" data-o="login">Sign in</button><button class="btn" data-o="register">Create account</button></div></div>
     ${ONLINE.err?`<div class="neterr">${ic('alert')} ${esc(ONLINE.err)}</div>`:''}`;
   }else if(st==='idle'){
     h=`<p class="lead txt">Play someone on <b>any device, anywhere in the world</b>. You're playing as <b>${esc(myNetName())}</b>.</p>
@@ -3995,12 +3996,11 @@ function renderOnline(){
 }
 $('onlineOv').addEventListener('click',e=>{
   const b=e.target.closest('[data-o],[data-n]');if(!b)return;const a=b.dataset.o||b.dataset.n;
-  if(a==='signin'){b.disabled=true;b.textContent='Signing in…';ONLINE.err=null;
-    Promise.resolve(window.ChessCoach.signIn?window.ChessCoach.signIn(b.dataset.m||'google'):'unavailable').then(r=>{
-      if(r!=='ok'&&r!=='redirect'&&r!=='cancelled')ONLINE.err=r==='unauthorized-domain'?'Sign-in isn\'t allowed on this address yet.':r==='apple-off'?'Sign in with Apple isn\'t switched on yet. Use Google for now.':r==='other-provider'?'That email already uses the other sign-in button.':'Couldn\'t sign in. Check your connection and try again.';
-      renderOnline();
-      const A=window.ChessCoach.authInfo();if(r==='ok'&&ONLINE.prefill&&A.user&&!A.user.anon&&ONLINE.stage==='idle')onlineJoinCode(ONLINE.prefill);
-    });}
+  if(a==='signin'){setTimeout(()=>document.dispatchEvent(new Event('hf:signin')),0);}
+  else if(a==='login'||a==='register'){const u=$('olUser').value,pw=$('olPass').value;ONLINE.u=u;b.disabled=true;b.textContent='One moment…';ONLINE.err=null;
+    Promise.resolve(window.ChessCoach.signInUser?window.ChessCoach.signInUser(u,pw,a==='register'):'unavailable').then(r=>{
+      if(r!=='ok')ONLINE.err=window.ChessCoach.authMsg?window.ChessCoach.authMsg(r):'Couldn\'t sign in.';renderOnline();
+      const A=window.ChessCoach.authInfo();if(r==='ok'&&ONLINE.prefill&&A.user&&!A.user.anon&&ONLINE.stage==='idle')onlineJoinCode(ONLINE.prefill);});}
   else if(a==='quick')onlineHost(true);
   else if(a==='casualq')p2pQuick();
   else if(a==='bots'){$('onlineOv').classList.remove('on');openSetup();}
@@ -4023,11 +4023,11 @@ if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.ser
 </script>
 <script type="module">
 // Google sign-in: your rating and game record follow your Google account across devices.
-import {signIn,mountAccount,onAuth,loadPlayer,savePlayer,recordChessGame,publishLeaderboard,fetchLeaderboard,publishHistory,fetchHistory,state,myUid,onlineCreate,onlineJoin,onlineFindPublic,onlineSend,onlinePing,onlineClose,onlineWatch} from '../auth.js?v=guest1';
+import {signIn,signInUser,authMsg,mountAccount,onAuth,loadPlayer,savePlayer,recordChessGame,publishLeaderboard,fetchLeaderboard,publishHistory,fetchHistory,state,myUid,onlineCreate,onlineJoin,onlineFindPublic,onlineSend,onlinePing,onlineClose,onlineWatch} from '../auth.js?v=user1';
 const CC=window.ChessCoach;let chess=null;
 CC.authInfo=()=>({configured:state.configured,user:state.user});
 CC.dbReady=()=>state.ready&&!state.error;
-CC.fetchLeaderboard=fetchLeaderboard;CC.fetchHistory=fetchHistory;
+CC.signInUser=signInUser;CC.authMsg=authMsg;CC.fetchLeaderboard=fetchLeaderboard;CC.fetchHistory=fetchHistory;
 const pubHist=()=>{if(state.user&&!state.user.anon&&CC.myMatches)publishHistory(CC.myMatches(30)).catch(e=>console.warn('history',e));};
 CC.signIn=signIn;CC.online={create:onlineCreate,join:onlineJoin,findPublic:onlineFindPublic,send:onlineSend,ping:onlinePing,close:onlineClose,watch:onlineWatch,uid:myUid};
 const publish=()=>publishLeaderboard({guestName:CC.netName?CC.netName():'',rating:CC.getRating(),games:chess?(chess.games||0)+(chess.online||0):(CC.onlineCount?CC.onlineCount():0),crowns:CC.totalCrowns?CC.totalCrowns():0,chuck:CC.beatChuck?CC.beatChuck():false}).catch(e=>console.warn('leaderboard',e));
@@ -4060,7 +4060,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-10a';
+const GAME_VERSION='2026-12-10b';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
