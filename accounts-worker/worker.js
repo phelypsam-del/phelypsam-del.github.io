@@ -31,6 +31,18 @@ async function authed(req, env) {
   if (!m) return null;
   return env.DB.prepare('SELECT u.id,u.display FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires>?').bind(await sha(m[1]), Date.now()).first();
 }
+// Public leaderboard row for a username account, taken from its saved progress (name, rating, games, crowns only)
+function lbRow(data) {
+  const n = (v, lo, hi, d) => (Number.isFinite(+v) ? Math.max(lo, Math.min(hi, Math.round(+v))) : d);
+  const cr = data.crowns && typeof data.crowns === 'object' ? Object.values(data.crowns).reduce((a, v) => a + n(v, 0, 3, 0), 0) : 0;
+  const games = Array.isArray(data.history) ? data.history.length : 0;
+  return { rating: n(data.rating, 100, 3500, 800), games: Math.max(n(data.ratedGames, 0, 1e6, 0), games), crowns: n(cr, 0, 1e4, 0), chuck: data.beatChuck ? 1 : 0 };
+}
+async function saveLb(env, userId, data) {
+  const r = lbRow(data);
+  await env.DB.prepare('INSERT INTO lb(user_id,rating,games,crowns,chuck,updated) VALUES(?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET rating=excluded.rating,games=excluded.games,crowns=excluded.crowns,chuck=excluded.chuck,updated=excluded.updated')
+    .bind(userId, r.rating, r.games, r.crowns, r.chuck, Date.now()).run();
+}
 const validName = n => typeof n === 'string' && /^[A-Za-z0-9_]{3,16}$/.test(n);
 const validPass = p => typeof p === 'string' && p.length >= 6 && p.length <= 128;
 
@@ -77,7 +89,14 @@ export default {
         const data = JSON.parse(text).data; if (!data || typeof data !== 'object' || Array.isArray(data)) return err(req, 'bad-data');
         const now = Date.now();
         await env.DB.prepare('INSERT INTO progress(user_id,data,updated) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET data=excluded.data, updated=excluded.updated').bind(u.id, JSON.stringify(data), now).run();
+        await saveLb(env, u.id, data).catch(e => console.error('lb', e));
         return json(req, { ok: true, updated: now });
+      }
+      if (path === '/leaderboard' && req.method === 'GET') {
+        const n = Math.max(1, Math.min(200, parseInt(new URL(req.url).searchParams.get('n')) || 100));
+        const { results } = await env.DB.prepare('SELECT l.user_id,u.display,l.rating,l.games,l.crowns,l.chuck FROM lb l JOIN users u ON u.id=l.user_id ORDER BY l.rating DESC, l.updated ASC LIMIT ?').bind(n).all();
+        return new Response(JSON.stringify({ rows: results.map(r => ({ uid: 'cf_' + r.user_id, name: r.display, photo: '', rating: r.rating, games: r.games, crowns: r.crowns, chuck: !!r.chuck })) }),
+          { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=15', ...cors(req) } });
       }
       if (path === '/logout' && req.method === 'POST') {
         const m = /^Bearer ([0-9a-f]{64})$/.exec(req.headers.get('Authorization') || '');

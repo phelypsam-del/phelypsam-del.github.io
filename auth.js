@@ -180,11 +180,24 @@ export async function fetchHistory(uid) {
   const snap = await fb.getDoc(fb.doc(db, 'history', uid));
   return snap.exists() ? (snap.data().games || []) : [];
 }
-export async function fetchLeaderboard(n = 50) {
+async function fetchFirebaseLeaderboard(n) {
   if (!db) throw new Error(state.error || 'not-ready');
   const q = fb.query(fb.collection(db, 'leaderboard'), fb.orderBy('rating', 'desc'), fb.limit(n));
   const snap = await fb.getDocs(q);
   return snap.docs.map(d => ({ uid: d.id, ...d.data() }));
+}
+async function fetchAccountLeaderboard(n) { // username (non-Google) accounts, kept on Cloudflare
+  const r = await fetch(`${ACCT_API}/leaderboard?n=${n}`);
+  if (!r.ok) throw new Error('unavailable');
+  return (await r.json()).rows || [];
+}
+// Both kinds of account on one board: Google players (Firebase) and username players (Cloudflare)
+export async function fetchLeaderboard(n = 50) {
+  const [a, b] = await Promise.allSettled([fetchFirebaseLeaderboard(n), fetchAccountLeaderboard(n)]);
+  if (a.status === 'rejected' && b.status === 'rejected') throw a.reason;
+  const rows = [...(a.value || []), ...(b.value || [])];
+  rows.sort((x, y) => (y.rating || 0) - (x.rating || 0));
+  return rows.slice(0, n);
 }
 
 
