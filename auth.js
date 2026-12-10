@@ -16,8 +16,10 @@ let cfUser = null, fbUser = null;
 const cfMake = u => ({ uid: 'cf_' + u.id, name: u.name, username: u.name, photo: '', email: '@' + u.name, anon: false, cf: true });
 function setUser(u) {
   const g = u && ((u.providerData || []).find(p => p.providerId === 'google.com') || (u.providerData || []).find(p => p.providerId === 'apple.com'));
-  fbUser = u ? { uid: u.uid, name: u.displayName || (g && g.displayName) || 'Player', photo: u.photoURL || (g && g.photoURL) || '',
-    email: u.email || (g && g.email) || '', anon: !!u.isAnonymous } : null;
+  const pw = u && (u.providerData || []).some(p => p.providerId === 'password');
+  const uname = pw ? (u.displayName || String(u.email || '').split('@')[0]) : null;
+  fbUser = u ? { uid: u.uid, name: uname || u.displayName || (g && g.displayName) || 'Player', photo: u.photoURL || (g && g.photoURL) || '',
+    email: pw ? '@' + uname : (u.email || (g && g.email) || ''), anon: !!u.isAnonymous, username: uname || undefined } : null;
   state.user = cfUser || fbUser;
 }
 const tok = () => { try { return localStorage.getItem('hf_tok'); } catch (e) { return null; } };
@@ -33,8 +35,11 @@ function cfSet(u, progress) {
   try { if (u) localStorage.setItem('hf_cfuser', JSON.stringify(u)); else { localStorage.removeItem('hf_cfuser'); localStorage.removeItem('hf_tok'); } } catch (e) {}
   state.user = cfUser || fbUser;
 }
-async function cfRestore() {
+async function cfRestore() { // old username sessions (Cloudflare): sign in again once to move the account to Firebase
   if (!tok()) return;
+  api('/logout', 'POST').catch(() => {}); cfSet(null); state.needResignin = true; emit();
+  setTimeout(() => note('Accounts got an upgrade! Sign in again with your username and password. Your progress comes with you.'), 1200);
+  return;
   let cached = null; try { cached = JSON.parse(localStorage.getItem('hf_cfuser') || 'null'); } catch (e) {}
   if (cached) { cfSet(cached, null); emit(); } // show the account right away (also works offline)
   try { const d = await api('/me'); cfSet(d.user, d.progress); state.cfOnline = true; emit(); }
@@ -51,15 +56,55 @@ export async function signInUser(username, password, create) {
   username = String(username || '').trim();
   if (!/^[A-Za-z0-9_]{3,16}$/.test(username)) return 'bad-name';
   if (String(password || '').length < 6) return 'short-pass';
+  if (!auth) return state.error || (state.ready ? 'unavailable' : 'offline');
+  const ph = await prehash(username, password), email = nameEmail(username);
+  const done = async (u, extra) => { // display name = username; first save carries any moved-over progress
+    if (u.displayName !== username) await fb.updateProfile(u, { displayName: username }).catch(() => {});
+    if (extra) await fb.setDoc(fb.doc(db, 'players', u.uid), { name: username, ...extra, updatedAt: fb.serverTimestamp() }, { merge: true });
+    setUser(auth.currentUser); emit(); return 'ok'; };
   try {
-    const d = await api(create ? '/register' : '/login', 'POST', { username, password: await prehash(username, password) });
-    try { localStorage.setItem('hf_tok', d.token); } catch (e) {}
-    cfSet(d.user, d.progress); state.cfOnline = true; emit(); return 'ok';
+    if (create) {
+      // a username still waiting to move over from the old system is taken too
+      const ex = await fetch(`${ACCT_API}/exists?name=${encodeURIComponent(username)}`).then(r => r.json()).catch(() => ({}));
+      if (ex.exists) return 'name-taken';
+      const r = await fb.createUserWithEmailAndPassword(auth, email, ph);
+      return await done(r.user, { chess: { rating: 800, games: 0 } });
+    }
+    try { return await done((await fb.signInWithEmailAndPassword(auth, email, ph)).user); }
+    catch (e) {
+      if (!['auth/invalid-credential', 'auth/user-not-found', 'auth/wrong-password', 'auth/invalid-login-credentials'].includes(e.code)) throw e;
+      // not on Firebase yet? an account from the old system moves over now, with all its progress
+      let old;
+      try { old = await api('/login', 'POST', { username, password: ph }); }
+      catch (e2) { return e2.code === 'too-many' ? 'too-many' : 'bad-login'; }
+      let r;
+      try { r = await fb.createUserWithEmailAndPassword(auth, email, ph); }
+      catch (e3) { if (e3.code === 'auth/email-already-in-use') return 'bad-login'; throw e3; }
+      const P = old.progress && old.progress.data;
+      await done(r.user, { chess: { rating: P && typeof P.rating === 'number' ? P.rating : 800 }, progress: P ? { data: P, updated: Date.now() } : null, movedFrom: 'cf_' + old.user.id });
+      fetch(`${ACCT_API}/moved`, { method: 'POST', headers: { Authorization: 'Bearer ' + old.token } }).catch(() => {}); // off the old leaderboard
+      return 'ok';
+    }
   } catch (e) {
-    if (['name-taken', 'bad-login', 'too-many', 'bad-name', 'short-pass'].includes(e.code)) return e.code;
-    if (e instanceof TypeError || !navigator.onLine) return 'offline';
+    if (e.code === 'auth/email-already-in-use') return 'name-taken';
+    if (e.code === 'auth/too-many-requests') return 'too-many';
+    if (e.code === 'auth/network-request-failed' || !navigator.onLine) return 'offline';
+    if (e.code === 'auth/operation-not-allowed') return 'error';
     console.error(e); return 'error';
   }
+}
+const nameEmail = n => n.toLowerCase() + '@players.hammerfall-games.firebaseapp.com'; // usernames are stored as a made-up email
+// Full progress (rating, history, crowns…) for a signed-in account: players/{uid}.progress
+export async function loadProgress() {
+  if (!state.user || state.user.anon || state.user.cf || !db) return null;
+  const snap = await fb.getDoc(ref());
+  return snap.exists() ? snap.data().progress || null : null;
+}
+export async function saveProgress(data) {
+  if (!state.user || state.user.anon || state.user.cf || !db) return;
+  const updated = Date.now();
+  await fb.setDoc(ref(), { progress: { data, updated }, name: state.user.name, updatedAt: fb.serverTimestamp() }, { merge: true });
+  return updated;
 }
 // Save the signed-in account's progress (an object of key -> value) to the server.
 export async function saveAccountProgress(data) {
@@ -213,7 +258,6 @@ export async function ensurePlayer(guest = false) {
   if (!auth) throw new Error(state.error || 'unavailable');
   // rated online play needs a Google account; friend games can use a quick anonymous guest sign-in
   if (auth.currentUser && !auth.currentUser.isAnonymous) return auth.currentUser;
-  if (cfUser && !guest) throw new Error('need-google');
   if (guest) {
     if (auth.currentUser) return auth.currentUser;
     try { return (await fb.signInAnonymously(auth)).user; }

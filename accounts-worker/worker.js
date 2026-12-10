@@ -107,6 +107,17 @@ export default {
         const games = (Array.isArray(H) ? H : []).filter(g => g && (g.net || !g.local)).slice(0, 30).map(g => Object.fromEntries(keep.filter(k => k in g).map(k => [k, g[k]])));
         return new Response(JSON.stringify({ games }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=15', ...cors(req) } });
       }
+      if (path === '/exists' && req.method === 'GET') { // is this username used by an account that hasn't moved to Firebase yet?
+        const name = String(new URL(req.url).searchParams.get('name') || '');
+        if (!validName(name)) return json(req, { exists: false });
+        return json(req, { exists: !!(await env.DB.prepare('SELECT 1 FROM users WHERE name=?').bind(name).first()) });
+      }
+      if (path === '/moved' && req.method === 'POST') { // the account now lives on Firebase: take it off this leaderboard
+        const u = await authed(req, env); if (!u) return err(req, 'signed-out', 401);
+        await env.DB.prepare('DELETE FROM lb WHERE user_id=?').bind(u.id).run();
+        await env.DB.prepare('DELETE FROM sessions WHERE user_id=?').bind(u.id).run();
+        return json(req, { ok: true });
+      }
       if (path === '/logout' && req.method === 'POST') {
         const m = /^Bearer ([0-9a-f]{64})$/.exec(req.headers.get('Authorization') || '');
         if (m) await env.DB.prepare('DELETE FROM sessions WHERE token_hash=?').bind(await sha(m[1])).run();
