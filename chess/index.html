@@ -1186,7 +1186,7 @@ const PROGRESS_KEYS=['rating','history','crowns','peak','ratedGames','beatChuck'
 const store={ns:null,mem:{},
   key(k){return PROGRESS_KEYS.includes(k)?(this.ns?'cc_u_'+this.ns+'_'+k:null):'cc_'+k;},
   get(k,d){const K=this.key(k);if(K==null)return k in this.mem?this.mem[k]:d;try{const v=localStorage.getItem(K);return v==null?d:JSON.parse(v);}catch(e){return d;}},
-  set(k,v){const K=this.key(k);if(K==null){this.mem[k]=v;return;}try{localStorage.setItem(K,JSON.stringify(v));}catch(e){}},
+  set(k,v){const K=this.key(k);if(K==null){this.mem[k]=v;return;}try{localStorage.setItem(K,JSON.stringify(v));}catch(e){}if(PROGRESS_KEYS.includes(k)&&window.ChessCoach&&window.ChessCoach.onProgress)window.ChessCoach.onProgress();},
   setAccount(uid,restored){ // uid null = not signed in
     if(uid===this.ns)return false;
     this.ns=uid||null;this.mem={};
@@ -3823,7 +3823,7 @@ function ghostRematch(){
   if(Math.random()<.2){setTimeout(()=>{if(S.gid===g)ghostLeave();},3000+Math.random()*5000);return;}
   setTimeout(()=>{if(S.gid!==g||S.ghostLeft)return;$('endOv').classList.remove('on');ghostStart(side,mode);},900+Math.random()*2200);
 }
-const onlineGuest=()=>{const A=window.ChessCoach.authInfo?window.ChessCoach.authInfo():null;return!(A&&A.user&&!A.user.anon);};
+const onlineGuest=()=>{const A=window.ChessCoach.authInfo?window.ChessCoach.authInfo():null;return!(A&&A.user&&!A.user.anon&&!A.user.cf);};
 /* ---- friend games: the two devices connect directly (WebRTC), found through the free PeerJS service. No Firebase rules or account needed. ---- */
 const P2P={peer:null,conn:null},P2P_PRE='knightfall-hf-',P2P_CH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 function p2pLib(){return window.Peer?Promise.resolve():new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';sc.onload=()=>res();sc.onerror=()=>rej(new Error('unavailable'));document.head.appendChild(sc);});}
@@ -3972,7 +3972,7 @@ function renderOnline(){
   const v=$('onlineBody');if(!v)return;const st=ONLINE.stage,m=modeById(ONLINE.mode);
   const modes=`<div class="seg sm wrap" id="olMode">${MODES.map(x=>`<button data-v="${x.id}" class="${ONLINE.mode===x.id?'on':''}">${x.name}<small>${x.sub}</small></button>`).join('')}</div>`;
   let h='';
-  const A=window.ChessCoach.authInfo?window.ChessCoach.authInfo():null,signedIn=!!(A&&A.user&&!A.user.anon);
+  const A=window.ChessCoach.authInfo?window.ChessCoach.authInfo():null,signedIn=!!(A&&A.user&&!A.user.anon&&!A.user.cf),cfName=A&&A.user&&A.user.cf?A.user.name:null;
   if(st==='idle'&&!navigator.onLine){
     h=`<div class="nc signgate"><h3>${ic('alert')} You're offline</h3><p>Online play needs internet. You can still play every computer opponent, or Pass &amp; play on this screen. This page will switch back on its own when you reconnect.</p>
       <button class="btn pri full" data-o="bots">Play the computer</button></div>`;
@@ -3986,9 +3986,9 @@ function renderOnline(){
         <button class="btn pri full" data-o="invite">Create invite</button></div>
       <div class="nc joinrow"><h3>${ic('key')} Have a code?</h3><p>Type the code shown on the other device.</p><div class="jr"><input id="olCode" maxlength="7" placeholder="ABC123" value="${esc(ONLINE.prefill||'')}" autocapitalize="characters"><button class="btn pri" data-o="join">Join</button></div></div>
     </div>
-    <div class="nc signgate"><h3>${ic('trophy')} Want a rating?</h3><p>Sign in with a username and password to play rated games, earn Elo and climb the worldwide leaderboard. Remember them: there's no email to reset it.</p>
+    ${cfName?`<div class="nc signgate"><h3>${ic('trophy')} Signed in as ${esc(cfName)}</h3><p>Your progress saves to your account. Online games here are unrated.</p></div>`:`<div class="nc signgate"><h3>${ic('trophy')} Want a rating?</h3><p>Sign in with a username and password to play rated games, earn Elo and climb the worldwide leaderboard. Remember them: there's no email to reset it.</p>
       <div class="jr" style="flex-direction:column;gap:6px"><input id="olUser" style="text-transform:none;letter-spacing:normal;font-family:inherit;text-align:left" maxlength="16" placeholder="Username" autocomplete="username" autocapitalize="off" spellcheck="false" value="${esc(ONLINE.u||'')}"><input id="olPass" style="text-transform:none;letter-spacing:normal;font-family:inherit;text-align:left" type="password" placeholder="Password (6+ characters)" autocomplete="current-password"></div>
-      <div class="btns" style="grid-template-columns:1fr 1fr;margin-top:6px"><button class="btn pri" data-o="login">Sign in</button><button class="btn" data-o="register">Create account</button></div></div>
+      <div class="btns" style="grid-template-columns:1fr 1fr;margin-top:6px"><button class="btn pri" data-o="login">Sign in</button><button class="btn" data-o="register">Create account</button></div></div>`}
     ${ONLINE.err?`<div class="neterr">${ic('alert')} ${esc(ONLINE.err)}</div>`:''}`;
   }else if(st==='idle'){
     h=`<p class="lead txt">Play someone on <b>any device, anywhere in the world</b>. You're playing as <b>${esc(myNetName())}</b>.</p>
@@ -4044,7 +4044,7 @@ if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.ser
 </script>
 <script type="module">
 // Google sign-in: your rating and game record follow your Google account across devices.
-import {signIn,signInUser,authMsg,mountAccount,onAuth,loadPlayer,savePlayer,recordChessGame,publishLeaderboard,fetchLeaderboard,publishHistory,fetchHistory,state,myUid,onlineCreate,onlineJoin,onlineFindPublic,onlineSend,onlinePing,onlineClose,onlineWatch} from '../auth.js?v=user1';
+import {signIn,signInUser,authMsg,saveAccountProgress,mountAccount,onAuth,loadPlayer,savePlayer,recordChessGame,publishLeaderboard,fetchLeaderboard,publishHistory,fetchHistory,state,myUid,onlineCreate,onlineJoin,onlineFindPublic,onlineSend,onlinePing,onlineClose,onlineWatch} from '../auth.js?v=cf1';
 const CC=window.ChessCoach;let chess=null;
 CC.authInfo=()=>({configured:state.configured,user:state.user});
 CC.dbReady=()=>state.ready&&!state.error;
@@ -4056,14 +4056,25 @@ CC.publishLB=()=>{if(state.user&&!state.user.anon)publish();};
 const rows=()=>[['Chess rating',String(CC.getRating())],['Online games',String(chess&&chess.online||0)],['Wins · Losses · Draws',chess?`${chess.onlineWins||0} · ${chess.onlineLosses||0} · ${chess.onlineDraws||0}`:'0 · 0 · 0'],['Games vs computer',String(chess&&chess.games||0)]];
 const accts=[mountAccount(document.getElementById('account'),rows),mountAccount(document.getElementById('menuAccount'),rows),mountAccount(document.getElementById('homeAccount'),rows)];
 const acct={redraw:()=>accts.forEach(a=>a.redraw())};
-let firstAuth=true;
+let firstAuth=true,cfApplied=null,cfPushed=false,cfTimer=null;
+const cfSave=()=>{const A=state.user;if(!A||!A.cf)return;const data={};PROGRESS_KEYS.forEach(k=>{const v=store.get(k,undefined);if(v!==undefined)data[k]=v;});
+  saveAccountProgress(data).catch(e=>console.warn('Could not save progress',e));};
+CC.onProgress=()=>{if(!state.user||!state.user.cf)return;clearTimeout(cfTimer);cfTimer=setTimeout(cfSave,1500);};
+addEventListener('pagehide',()=>{if(cfTimer){clearTimeout(cfTimer);cfSave();}});
 onAuth(async st=>{
   const restored=firstAuth;if(st.ready)firstAuth=false;
   if(st.ready){let uid=st.user&&!st.user.anon?st.user.uid:null;
-    try{if(uid)localStorage.setItem('cc_lastUid',uid);else if(st.error)uid=localStorage.getItem('cc_lastUid');else localStorage.removeItem('cc_lastUid');}catch(e){} // offline: keep using the last account
+    try{if(uid)localStorage.setItem('cc_lastUid',uid);else if(st.error){uid=localStorage.getItem('cc_lastUid');if(uid&&uid.startsWith('cf_'))uid=null;}else localStorage.removeItem('cc_lastUid');}catch(e){} // offline: keep using the last account
     CC.setAccount&&CC.setAccount(uid,restored||!!st.error);}
   try{if(typeof renderOnline==='function'&&document.getElementById('onlineOv').classList.contains('on'))renderOnline();}catch(e){}
   if(!st.user||st.user.anon){CC.setProfile(null);chess=null;CC.refreshHome&&CC.refreshHome();return;}
+  if(st.user.cf){ // username account on our own server: progress syncs there
+    CC.setProfile({name:st.user.name,photo:''});chess=null;
+    const P=st.cfProgress;
+    if(P&&P.data&&P.updated!==cfApplied){cfApplied=P.updated;PROGRESS_KEYS.forEach(k=>{if(k in P.data)try{localStorage.setItem('cc_u_'+st.user.uid+'_'+k,JSON.stringify(P.data[k]));}catch(e){}});
+      try{if(typeof S!=='undefined'&&S.mode)render();}catch(e){}}
+    else if(st.cfOnline&&!P&&!cfPushed){cfPushed=true;cfSave();} // brand-new account: save its starting point
+    acct.redraw();CC.refreshHome&&CC.refreshHome();return;}
   CC.setProfile({name:st.user.name,photo:st.user.photo});
   try{
     const d=await loadPlayer();chess=d&&d.chess||null;
@@ -4086,7 +4097,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-10e';
+const GAME_VERSION='2026-12-10f';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();

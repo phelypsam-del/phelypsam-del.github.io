@@ -1,0 +1,94 @@
+// Hammerfall Games accounts: username + password sign-in and saved progress, on Cloudflare Workers + D1.
+// Passwords are never stored: the browser sends a 100k-round PBKDF2 of the password (salted with the username), and the server stores a salted PBKDF2 of that. Sessions are random tokens; only their SHA-256 is stored.
+const ALLOWED = [/^https:\/\/phelypsam-del\.github\.io$/, /^https:\/\/([a-z0-9-]+\.)?kfal\.pages\.dev$/, /^https:\/\/([a-z0-9-]+\.)?gambits\.pages\.dev$/, /^http:\/\/localhost(:\d+)?$/];
+const ITERS = 2000, SESSION_DAYS = 120, MAX_PROGRESS = 300_000;
+const enc = new TextEncoder();
+const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+const rand = n => hex(crypto.getRandomValues(new Uint8Array(n)));
+const sha = async s => hex(await crypto.subtle.digest('SHA-256', enc.encode(s)));
+async function pbkdf2(password, salt, iters) {
+  const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+  return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(salt), iterations: iters }, key, 256));
+}
+const same = (a, b) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
+
+function cors(req) {
+  const o = req.headers.get('Origin') || '';
+  const ok = ALLOWED.some(r => r.test(o));
+  return { 'Access-Control-Allow-Origin': ok ? o : 'https://phelypsam-del.github.io', 'Access-Control-Allow-Methods': 'GET,POST,PUT,OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type,Authorization', 'Access-Control-Max-Age': '86400', Vary: 'Origin' };
+}
+const json = (req, data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', ...cors(req) } });
+const err = (req, code, status = 400) => json(req, { error: code }, status);
+
+async function newSession(env, userId) {
+  const token = rand(32), now = Date.now();
+  await env.DB.prepare('INSERT INTO sessions(token_hash,user_id,created,expires) VALUES(?,?,?,?)').bind(await sha(token), userId, now, now + SESSION_DAYS * 864e5).run();
+  return token;
+}
+async function authed(req, env) {
+  const m = /^Bearer ([0-9a-f]{64})$/.exec(req.headers.get('Authorization') || '');
+  if (!m) return null;
+  return env.DB.prepare('SELECT u.id,u.display FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires>?').bind(await sha(m[1]), Date.now()).first();
+}
+const validName = n => typeof n === 'string' && /^[A-Za-z0-9_]{3,16}$/.test(n);
+const validPass = p => typeof p === 'string' && p.length >= 6 && p.length <= 128;
+
+export default {
+  async fetch(req, env) {
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
+    const path = new URL(req.url).pathname;
+    try {
+      if (req.method === 'POST' && (path === '/register' || path === '/login')) {
+        const body = await req.json().catch(() => ({}));
+        const name = String(body.username || '').trim(), pass = body.password;
+        if (!validName(name)) return err(req, 'bad-name');
+        if (!validPass(pass)) return err(req, 'short-pass');
+        if (path === '/register') {
+          if (await env.DB.prepare('SELECT 1 FROM users WHERE name=?').bind(name).first()) return err(req, 'name-taken', 409);
+          const salt = rand(16), hash = await pbkdf2(pass, salt, ITERS);
+          const r = await env.DB.prepare('INSERT INTO users(name,display,salt,hash,iters,created) VALUES(?,?,?,?,?,?)').bind(name, name, salt, hash, ITERS, Date.now()).run()
+            .catch(e => (String(e).includes('UNIQUE') ? null : Promise.reject(e)));
+          if (!r) return err(req, 'name-taken', 409);
+          const id = r.meta.last_row_id;
+          return json(req, { token: await newSession(env, id), user: { id, name }, progress: null });
+        }
+        const u = await env.DB.prepare('SELECT * FROM users WHERE name=?').bind(name).first();
+        const now = Date.now();
+        if (u && u.fails >= 8 && now - u.fail_at < 10 * 60e3) return err(req, 'too-many', 429);
+        const okPass = u ? same(await pbkdf2(pass, u.salt, u.iters), u.hash) : (await pbkdf2(pass, 'x', ITERS), false);
+        if (!okPass) {
+          if (u) await env.DB.prepare('UPDATE users SET fails=CASE WHEN ?-fail_at>600000 THEN 1 ELSE fails+1 END, fail_at=? WHERE id=?').bind(now, now, u.id).run();
+          return err(req, 'bad-login', 401);
+        }
+        if (u.fails) await env.DB.prepare('UPDATE users SET fails=0 WHERE id=?').bind(u.id).run();
+        const p = await env.DB.prepare('SELECT data,updated FROM progress WHERE user_id=?').bind(u.id).first();
+        return json(req, { token: await newSession(env, u.id), user: { id: u.id, name: u.display }, progress: p ? { data: JSON.parse(p.data), updated: p.updated } : null });
+      }
+      if (path === '/me' && req.method === 'GET') {
+        const u = await authed(req, env); if (!u) return err(req, 'signed-out', 401);
+        const p = await env.DB.prepare('SELECT data,updated FROM progress WHERE user_id=?').bind(u.id).first();
+        return json(req, { user: { id: u.id, name: u.display }, progress: p ? { data: JSON.parse(p.data), updated: p.updated } : null });
+      }
+      if (path === '/progress' && req.method === 'PUT') {
+        const u = await authed(req, env); if (!u) return err(req, 'signed-out', 401);
+        const text = await req.text();
+        if (text.length > MAX_PROGRESS) return err(req, 'too-big', 413);
+        const data = JSON.parse(text).data; if (!data || typeof data !== 'object' || Array.isArray(data)) return err(req, 'bad-data');
+        const now = Date.now();
+        await env.DB.prepare('INSERT INTO progress(user_id,data,updated) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET data=excluded.data, updated=excluded.updated').bind(u.id, JSON.stringify(data), now).run();
+        return json(req, { ok: true, updated: now });
+      }
+      if (path === '/logout' && req.method === 'POST') {
+        const m = /^Bearer ([0-9a-f]{64})$/.exec(req.headers.get('Authorization') || '');
+        if (m) await env.DB.prepare('DELETE FROM sessions WHERE token_hash=?').bind(await sha(m[1])).run();
+        return json(req, { ok: true });
+      }
+      if (path === '/' ) return json(req, { ok: true, service: 'Hammerfall Games accounts' });
+      return err(req, 'not-found', 404);
+    } catch (e) {
+      console.error(e);
+      return err(req, 'server', 500);
+    }
+  }
+};

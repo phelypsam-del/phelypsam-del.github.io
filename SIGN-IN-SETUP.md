@@ -104,10 +104,14 @@ They don't use Firebase at all, so they work even if the Firestore rules are mis
 Quick match and ratings still use Firebase and need the `games` rule above.
 
 
-## Username + password accounts
+## Username + password accounts (Cloudflare, not Firebase)
 
-Players can create an account with just a username and password (no email). Behind the scenes it's a Firebase Email/Password account
-with a made-up address like `knightkid_7@players.hammerfall.games` (nothing is ever emailed).
-Turn it on in **Firebase console → Authentication → Sign-in method → Add new provider → Email/Password → Enable** (leave "Email link" off).
-Until then, the form says "Username sign-in isn't switched on for this site yet." Google sign-in still works as a backup ("Use Google instead").
-There's no password reset, since there's no email: players need to remember their password.
+Players can create an account with just a username and password. These accounts don't use Firebase at all:
+they live on a Cloudflare Worker called `knightfall-accounts` (https://knightfall-accounts.phelypsam.workers.dev) with a D1 database
+`knightfall-accounts` on the Hammerfall Cloudflare account. The Worker's source is in `accounts-worker/worker.js`.
+
+- The browser scrambles the password (100,000 rounds of PBKDF2, salted with the username) before sending it; the server scrambles that again with its own random salt. Real passwords are never sent or stored.
+- 8 wrong passwords in a row locks that username for 10 minutes.
+- Knightfall progress (rating, crowns, history, academy, tutorials) saves to the account, so it follows the player to any device.
+- There's no email, so there's no password reset.
+- Username accounts play online games unrated. Rated online play and the worldwide leaderboard still use Google sign-in (Firebase).

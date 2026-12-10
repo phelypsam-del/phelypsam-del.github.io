@@ -9,43 +9,63 @@ export const state = { ready: false, configured: !!firebaseConfig, user: null, e
 const listeners = new Set();
 let auth = null, db = null, fb = {};
 
-// Username + password accounts are Firebase email/password accounts with a made-up address (no email is ever sent).
-const USER_DOMAIN = '@players.hammerfall.games';
-const userEmail = n => String(n).trim().toLowerCase() + USER_DOMAIN;
+// Username + password accounts live on our own server (Cloudflare Worker + D1), not Firebase.
+// The browser scrambles the password (100k rounds of PBKDF2, salted with the username) before sending it.
+const ACCT_API = 'https://knightfall-accounts.phelypsam.workers.dev';
+let cfUser = null, fbUser = null;
+const cfMake = u => ({ uid: 'cf_' + u.id, name: u.name, username: u.name, photo: '', email: '@' + u.name, anon: false, cf: true });
 function setUser(u) {
   const g = u && ((u.providerData || []).find(p => p.providerId === 'google.com') || (u.providerData || []).find(p => p.providerId === 'apple.com'));
-  const uname = u && u.email && u.email.endsWith(USER_DOMAIN) ? u.email.slice(0, -USER_DOMAIN.length) : null;
-  state.user = u ? { uid: u.uid, name: u.displayName || (g && g.displayName) || uname || 'Player', photo: u.photoURL || (g && g.photoURL) || '',
-    email: uname ? '@' + (u.displayName || uname) : (u.email || (g && g.email) || ''), username: uname, anon: !!u.isAnonymous } : null;
+  fbUser = u ? { uid: u.uid, name: u.displayName || (g && g.displayName) || 'Player', photo: u.photoURL || (g && g.photoURL) || '',
+    email: u.email || (g && g.email) || '', anon: !!u.isAnonymous } : null;
+  state.user = cfUser || fbUser;
+}
+const tok = () => { try { return localStorage.getItem('hf_tok'); } catch (e) { return null; } };
+async function api(path, method = 'GET', body) {
+  const t = tok();
+  const r = await fetch(ACCT_API + path, { method, headers: { 'Content-Type': 'application/json', ...(t ? { Authorization: 'Bearer ' + t } : {}) }, body: body == null ? undefined : JSON.stringify(body) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(d.error || 'error'), { code: d.error || 'error', status: r.status });
+  return d;
+}
+function cfSet(u, progress) {
+  cfUser = u ? cfMake(u) : null; state.cfProgress = progress || null;
+  try { if (u) localStorage.setItem('hf_cfuser', JSON.stringify(u)); else { localStorage.removeItem('hf_cfuser'); localStorage.removeItem('hf_tok'); } } catch (e) {}
+  state.user = cfUser || fbUser;
+}
+async function cfRestore() {
+  if (!tok()) return;
+  let cached = null; try { cached = JSON.parse(localStorage.getItem('hf_cfuser') || 'null'); } catch (e) {}
+  if (cached) { cfSet(cached, null); emit(); } // show the account right away (also works offline)
+  try { const d = await api('/me'); cfSet(d.user, d.progress); state.cfOnline = true; emit(); }
+  catch (e) { if (e.status === 401) { cfSet(null); emit(); } }
+}
+async function prehash(username, password) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('hammerfall:' + username.toLowerCase()), iterations: 100000 }, key, 256);
+  return [...new Uint8Array(bits)].map(x => x.toString(16).padStart(2, '0')).join('');
 }
 // Create an account or sign in with just a username and password.
 export async function signInUser(username, password, create) {
   username = String(username || '').trim();
   if (!/^[A-Za-z0-9_]{3,16}$/.test(username)) return 'bad-name';
   if (String(password || '').length < 6) return 'short-pass';
-  if (!state.configured) return 'not-configured';
-  if (!auth) return state.error || 'unavailable';
-  const email = userEmail(username);
   try {
-    if (create) {
-      const cur = auth.currentUser;
-      if (cur && cur.isAnonymous) await fb.linkWithCredential(cur, fb.EmailAuthProvider.credential(email, password)); // a guest keeps their progress
-      else await fb.createUserWithEmailAndPassword(auth, email, password);
-      await fb.updateProfile(auth.currentUser, { displayName: username }).catch(() => {});
-    } else {
-      await fb.signInWithEmailAndPassword(auth, email, password);
-    }
-    setUser(auth.currentUser); emit(); return 'ok';
+    const d = await api(create ? '/register' : '/login', 'POST', { username, password: await prehash(username, password) });
+    try { localStorage.setItem('hf_tok', d.token); } catch (e) {}
+    cfSet(d.user, d.progress); state.cfOnline = true; emit(); return 'ok';
   } catch (e) {
-    const c = e.code || '';
-    if (c === 'auth/email-already-in-use' || c === 'auth/credential-already-in-use') return 'name-taken';
-    if (c === 'auth/invalid-credential' || c === 'auth/wrong-password' || c === 'auth/user-not-found' || c === 'auth/invalid-login-credentials') return 'bad-login';
-    if (c === 'auth/weak-password') return 'short-pass';
-    if (c === 'auth/too-many-requests') return 'too-many';
-    if (c === 'auth/operation-not-allowed' || c === 'auth/admin-restricted-operation') return 'password-off';
-    if (c === 'auth/network-request-failed') return 'offline';
+    if (['name-taken', 'bad-login', 'too-many', 'bad-name', 'short-pass'].includes(e.code)) return e.code;
+    if (e instanceof TypeError || !navigator.onLine) return 'offline';
     console.error(e); return 'error';
   }
+}
+// Save the signed-in account's progress (an object of key -> value) to the server.
+export async function saveAccountProgress(data) {
+  if (!cfUser || !tok()) return;
+  const d = await api('/progress', 'PUT', { data });
+  state.cfProgress = { data, updated: d.updated };
 }
 export function onAuth(cb) { listeners.add(cb); cb(state); return () => listeners.delete(cb); }
 function emit() { listeners.forEach(cb => { try { cb(state); } catch (e) { console.error(e); } }); }
@@ -70,6 +90,7 @@ async function init() {
 
 // method: 'google' (default) or 'apple'
 export async function signIn(method = 'google') {
+  if (cfUser) { api('/logout', 'POST').catch(() => {}); cfSet(null); emit(); }
   if (!state.configured) return 'not-configured';
   if (!auth) return state.error || 'unavailable';
   const apple = method === 'apple', PID = apple ? 'apple.com' : 'google.com';
@@ -108,21 +129,25 @@ export async function signIn(method = 'google') {
     console.error(e); return 'error';
   }
 }
-export async function signOut() { if (auth) await fb.signOut(auth); }
+export async function signOut() {
+  try { localStorage.removeItem('cc_lastUid'); } catch (e) {} // signing out means really signed out, even offline
+  if (cfUser) { api('/logout', 'POST').catch(() => {}); cfSet(null); emit(); }
+  if (auth && auth.currentUser) await fb.signOut(auth);
+}
 
 const ref = () => fb.doc(db, 'players', state.user.uid);
 export async function loadPlayer() {
-  if (!state.user || !db) return null;
+  if (!state.user || state.user.cf || !db) return null;
   const snap = await fb.getDoc(ref());
   return snap.exists() ? snap.data() : null;
 }
 export async function savePlayer(data) {
-  if (!state.user || !db) return;
+  if (!state.user || state.user.cf || !db) return;
   await fb.setDoc(ref(), { ...data, name: state.user.name, updatedAt: fb.serverTimestamp() }, { merge: true });
 }
 // Record a finished chess game: new rating + win/loss/draw counters.
 export async function recordChessGame({ rating, score, online }) {
-  if (!state.user || !db) return;
+  if (!state.user || state.user.cf || !db) return;
   const inc = fb.increment(1);
   const result = online
     ? (score === 1 ? { 'chess.onlineWins': inc } : score === 0 ? { 'chess.onlineLosses': inc } : { 'chess.onlineDraws': inc })
@@ -140,14 +165,14 @@ const guestLabel = n => {
   return !n || n === 'Player' || /chuckisurmom/i.test(n) ? 'Guest' + state.user.uid.slice(-4).toUpperCase() : n;
 };
 export async function publishLeaderboard({ rating, games, crowns, chuck, guestName }) {
-  if (!state.user || !db) return;
+  if (!state.user || state.user.cf || !db) return;
   await fb.setDoc(fb.doc(db, 'leaderboard', state.user.uid), {
     name: state.user.anon ? guestLabel(guestName) : shortName(state.user.name), photo: state.user.photo || '', rating, games: games || 0, crowns: crowns || 0, chuck: !!chuck,
     updatedAt: fb.serverTimestamp() }, { merge: true });
 }
 // Public match history: history/{uid} holds that player's most recent games (anyone can read it).
 export async function publishHistory(games) {
-  if (!state.user || state.user.anon || !db) return;
+  if (!state.user || state.user.anon || state.user.cf || !db) return;
   await fb.setDoc(fb.doc(db, 'history', state.user.uid), { games: (games || []).slice(0, 30), updatedAt: fb.serverTimestamp() });
 }
 export async function fetchHistory(uid) {
@@ -170,6 +195,7 @@ export async function ensurePlayer(guest = false) {
   if (!auth) throw new Error(state.error || 'unavailable');
   // rated online play needs a Google account; friend games can use a quick anonymous guest sign-in
   if (auth.currentUser && !auth.currentUser.isAnonymous) return auth.currentUser;
+  if (cfUser && !guest) throw new Error('need-google');
   if (guest) {
     if (auth.currentUser) return auth.currentUser;
     try { return (await fb.signInAnonymously(auth)).user; }
@@ -263,7 +289,7 @@ function note(msg) {
 }
 const MSG = {
   'not-configured': "Google sign-in isn't set up on this site yet. You can still play, but progress only saves when you're signed in.",
-  offline: "You're offline. Sign in again when you're back online. You can still play, but progress only saves when you're signed in.",
+  offline: "You're offline. Sign in when you're back online.",
   unavailable: "Sign-in couldn't load right now. You can still play, but progress only saves when you're signed in.",
   'unauthorized-domain': "This website isn't on the sign-in allow list yet (Firebase → Authentication → Settings → Authorized domains).",
   'apple-off': "Sign in with Apple isn't switched on for this site yet. Use Google for now.",
@@ -273,7 +299,6 @@ const MSG = {
   'name-taken': "That username is taken. Try another one, or sign in if it's yours.",
   'bad-login': "Wrong username or password.",
   'too-many': "Too many tries. Wait a minute and try again.",
-  'password-off': "Username sign-in isn't switched on for this site yet (Firebase → Authentication → Sign-in method → Email/Password).",
   error: "Sign-in didn't work. Please try again."
 };
 export const authMsg = r => MSG[r] || MSG.error;
@@ -341,3 +366,4 @@ export function mountAccount(el, extra) {
 }
 
 init();
+cfRestore();
