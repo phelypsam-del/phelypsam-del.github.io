@@ -3705,7 +3705,7 @@ function onlineMsg(e){
   return m;
 }
 function onlineStop(sendBye){
-  if(ONLINE.p2p){if(sendBye&&ONLINE.started)netSend({t:'bye'});setTimeout(p2pClose,300);
+  if(ONLINE.p2p){clearTimeout(ONLINE.ghostT);if(sendBye&&ONLINE.started)netSend({t:'bye'});setTimeout(p2pClose,300);
     Object.assign(ONLINE,{code:null,role:null,stage:'idle',started:false,p2p:false});return;}
   const O=OL();
   if(sendBye&&ONLINE.code&&O){if(ONLINE.started)O.send(ONLINE.code,{t:'bye',from:O.uid(),id:Math.random().toString(36).slice(2)}).catch(()=>{});else O.close(ONLINE.code).catch(()=>{});}
@@ -3797,11 +3797,11 @@ function ghostStart(side,mode){
 }
 function ghostMatch(){
   if(ONLINE.stage!=='searching'||ONLINE.started)return;
-  const mode=ONLINE.mode;
+  const mode=ONLINE.mode,unrated=!!ONLINE.p2p&&onlineGuest();
   onlineStop(true);ONLINE.stage='idle';
   GHOST=ghostMake();
   $('onlineOv').classList.remove('on');
-  ghostStart(Math.random()<.5?'w':'b',mode);
+  ghostStart(Math.random()<.5?'w':'b',mode);if(unrated){S.friendly=true;S.ghostUnrated=true;}
 }
 function ghostLeave(){
   if(!S.ghost||S.ghostLeft)return;S.ghostLeft=true;
@@ -3818,10 +3818,11 @@ function ghostAfterGame(){ // what the other "player" does once the game is over
 function ghostRematch(){
   const side=S.human==='w'?'b':'w',mode=S.mode.id,b=$('rematchBtn');
   if(S.ghostLeft){openOnline();return;}
-  if(S.ghostAsk){$('endOv').classList.remove('on');ghostStart(side,mode);return;}
+  const ur=S.ghostUnrated;
+  if(S.ghostAsk){$('endOv').classList.remove('on');ghostStart(side,mode);if(ur){S.friendly=true;S.ghostUnrated=true;}return;}
   b.textContent='Waiting…';const g=S.gid;
   if(Math.random()<.2){setTimeout(()=>{if(S.gid===g)ghostLeave();},3000+Math.random()*5000);return;}
-  setTimeout(()=>{if(S.gid!==g||S.ghostLeft)return;$('endOv').classList.remove('on');ghostStart(side,mode);},900+Math.random()*2200);
+  setTimeout(()=>{if(S.gid!==g||S.ghostLeft)return;$('endOv').classList.remove('on');ghostStart(side,mode);if(ur){S.friendly=true;S.ghostUnrated=true;}},900+Math.random()*2200);
 }
 const onlineGuest=()=>{const A=window.ChessCoach.authInfo?window.ChessCoach.authInfo():null;return!(A&&A.user&&!A.user.anon&&!A.user.cf);};
 /* ---- friend games: the two devices connect directly (WebRTC), found through the free PeerJS service. No Firebase rules or account needed. ---- */
@@ -3882,6 +3883,7 @@ function p2pBeginHostOn(pr,color){
 }
 async function p2pQuick(){
   ONLINE.err=null;ONLINE.stage='searching';const tok=ONLINE.qtok=(ONLINE.qtok||0)+1;renderOnline();
+  clearTimeout(ONLINE.ghostT);ONLINE.ghostT=setTimeout(ghostMatch,7000+Math.random()*9000); // nobody around? play an online bot
   const live=()=>ONLINE.qtok===tok&&ONLINE.stage==='searching'&&!ONLINE.started;
   try{
     await p2pLib();p2pClose();
@@ -3940,7 +3942,9 @@ async function onlineHost(pub){
     ONLINE.ping=setInterval(()=>{if(ONLINE.code&&!ONLINE.started)O.ping(ONLINE.code).catch(()=>{});},25000);
     if(pub){clearTimeout(ONLINE.ghostT);ONLINE.ghostT=setTimeout(ghostMatch,7000+Math.random()*9000);}
     onlineWatchGame();renderOnline();
-  }catch(e){ONLINE.err=onlineMsg(e);ONLINE.stage='idle';renderOnline();}
+  }catch(e){
+    if(pub&&navigator.onLine){console.warn('Rated matchmaking unavailable, using direct matchmaking',e);ONLINE.stage='idle';return p2pQuick();}
+    ONLINE.err=onlineMsg(e);ONLINE.stage='idle';renderOnline();}
 }
 async function onlineJoinCode(code){
   code=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
@@ -4097,7 +4101,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-10g';
+const GAME_VERSION='2026-12-10h';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
