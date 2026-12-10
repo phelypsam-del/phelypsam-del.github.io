@@ -1182,7 +1182,7 @@ const meName=()=>PROFILE&&PROFILE.name?PROFILE.name.split(' ')[0]:'You';
 const pickLine=(B,k)=>{const a=B.lines[k];return a[Math.floor(Math.random()*a.length)];};
 /* Settings save for everyone. Progress (rating, crowns, history, academy…) only saves for signed-in accounts, per account;
    a player who isn't signed in starts fresh every visit. */
-const PROGRESS_KEYS=['rating','history','crowns','peak','ratedGames','beatChuck','acad','tutDone'];
+const PROGRESS_KEYS=['rating','history','crowns','peak','ratedGames','beatChuck','acad','tutDone','netPending'];
 const store={ns:null,mem:{},
   key(k){return PROGRESS_KEYS.includes(k)?(this.ns?'cc_u_'+this.ns+'_'+k:null):'cc_'+k;},
   get(k,d){const K=this.key(k);if(K==null)return k in this.mem?this.mem[k]:d;try{const v=localStorage.getItem(K);return v==null?d:JSON.parse(v);}catch(e){return d;}},
@@ -1198,6 +1198,10 @@ const store={ns:null,mem:{},
     return true;
   }};
 window.ChessCoach=window.ChessCoach||{};
+window.ChessCoach.applyNetPending=()=>{ // a rated online game was left open when the page closed
+  try{const P=store.ns&&store.get('netPending',null);if(!P||!P.oppR||(S.net||S.ghost)&&!S.over)return;
+    rateOnline(0,1,P.oppR);
+    S.card={q:null,title:'Online game counted as a loss',text:`You left your rated game against <b>${esc(P.opp||'your opponent')}</b> before it finished, so it counted as a loss.`};render();}catch(e){}};
 window.ChessCoach.applyPendingCrowns=()=>{ // crowns won on the Medieval King's board
   try{const P=JSON.parse(localStorage.getItem('cc_pendingCrowns')||'null');if(!P)return;localStorage.removeItem('cc_pendingCrowns');
     if(!store.ns)return; // not signed in: progress isn't kept
@@ -1236,10 +1240,27 @@ function insufficient(){
   const rest=G.b.filter(p=>p&&up(p)!=='K');
   return rest.length===0||(rest.length===1&&'NB'.includes(up(rest[0])));
 }
+/* rated online games: a resignation costs double; leaving or dropping the connection counts as a loss */
+function onlineOppR(){return S.ghost?S.bot.elo:(NET.peerRating||store.get('rating',800));}
+function rateOnline(score,mult,oppR){
+  const r0=store.get('rating',800);oppR=oppR||onlineOppR();
+  const n=store.get('ratedGames',0),K=n<20?32:24,exp=1/(1+Math.pow(10,(oppR-r0)/400));
+  const r1=Math.max(100,Math.min(3500,Math.round(r0+K*(mult||1)*(score-exp))));
+  store.set('rating',r1);store.set('ratedGames',n+1);store.set('netPending',null);
+  try{document.dispatchEvent(new CustomEvent('cc:rated',{detail:{rating:r1,before:r0,score,bot:S.ghost?'online':'online-real',botElo:oppR,mode:S.mode?S.mode.id:'blitz'}}));}catch(e){}
+  return[r0,r1];
+}
+const ratedOnlineLive=()=>(S.net||S.ghost)&&!S.friendly&&!S.over&&!S.rated&&S.hist.length>=2;
+function markOnlinePending(){ // if the page is closed mid-game, the loss is applied next time
+  if(ratedOnlineLive()&&!S.netPend){S.netPend=true;store.set('netPending',{oppR:onlineOppR(),opp:S.ghost?S.bot.name:(NET.peer||'opponent'),t:Date.now()});}
+}
+function forfeitOnline(){ // you left a rated game that was still going
+  if(!ratedOnlineLive())return;S.rated=true;rateOnline(0,1);
+}
 function endGame(res){
   S.over=res;
   if(res.type==='poison')sfx('poison');
-  setTimeout(()=>sfx(res.type==='abandon'?'nope':S.local&&!(S.net||S.ghost)?(res.winner?'win':'draw'):res.winner?(res.winner===S.human?'win':'lose'):'draw'),res.type==='poison'?700:250);S.busy=false;S.ponder=null;S.dragFrom=null;S.premove=null;
+  setTimeout(()=>sfx(res.type==='abandon'&&!res.winner?'nope':S.local&&!(S.net||S.ghost)?(res.winner?'win':'draw'):res.winner?(res.winner===S.human?'win':'lose'):'draw'),res.type==='poison'?700:250);S.busy=false;S.ponder=null;S.dragFrom=null;S.premove=null;
   document.querySelectorAll('.pc.ghost').forEach(g=>g.remove());D=null;document.body.classList.remove('dragging');
   $('promoOv').classList.remove('on');
   // bot reaction + rating
@@ -1250,13 +1271,10 @@ function endGame(res){
   if(S.ghost&&S.bot.chuck&&res.winner===S.human&&!store.get('beatChuck',false)){store.set('beatChuck',true);try{window.ChessCoach.publishLB&&window.ChessCoach.publishLB();}catch(e){}
     setTimeout(()=>{S.card={q:null,title:ic('crown')+' You beat chuckisurmom!',text:`That's half the job. Get your rating past <b>${CHUCK.rating}</b> and the <b>GL</b> badge and the #1 spot are yours.`};render();},400);}
   // online games (real or quick-match) are the rated ones
-  if((S.net||S.ghost)&&!S.friendly&&res.type!=='abandon'&&S.hist.length>=2&&!S.rated){
-    S.rated=true;const r0=store.get('rating',800),oppR=S.ghost?S.bot.elo:(NET.peerRating||r0);
-    const n=store.get('ratedGames',0),K=n<20?32:24,exp=1/(1+Math.pow(10,(oppR-r0)/400));
-    const r1=Math.max(100,Math.min(3500,Math.round(r0+K*(score-exp))));
-    store.set('rating',r1);store.set('ratedGames',n+1);S.ratingChange=[r0,r1];
-    try{document.dispatchEvent(new CustomEvent('cc:rated',{detail:{rating:r1,before:r0,score,bot:S.ghost?'online':'online-real',botElo:oppR,mode:S.mode.id}}));}catch(e){}
+  if((S.net||S.ghost)&&!S.friendly&&(res.type!=='abandon'||res.winner)&&S.hist.length>=2&&!S.rated){
+    S.rated=true;S.ratingChange=rateOnline(score,res.type==='resign'&&score===0?2:1); // resigning costs double
   }
+  if(S.netPend){S.netPend=false;store.set('netPending',null);}
   if(!S.local&&!(S.net||S.ghost)&&!B.special&&S.hist.length>=2&&!S.rated){
     S.rated=true;const r0=store.get('rating',800); // counted once for your win/loss record only
     try{document.dispatchEvent(new CustomEvent('cc:rated',{detail:{rating:r0,before:r0,score,bot:B.id,botElo:B.elo,mode:S.mode.id}}));}catch(e){}
@@ -1409,6 +1427,7 @@ function psychicFogCheck(botScore){
 }
 function startGame(side,botId,modeId){
   if(botId==='mking'){location.href='realistic/?side='+(side==='r'?(Math.random()<.5?'w':'b'):side==='b'?'b':'w');return;} // the Medieval King plays realistic chess (16×16)
+  forfeitOnline();if(S.netPend)store.set('netPending',null);
   if(botId!=='remote'&&typeof ONLINE!=='undefined'&&ONLINE.code)onlineStop(true);
   resetPos();
   document.querySelectorAll('.pc.ghost').forEach(g=>g.remove());
@@ -1416,7 +1435,7 @@ function startGame(side,botId,modeId){
   const B=botById(botId),M=modeById(modeId),local=B.id==='friend';
   if(local)side='w';
   S={gid:(S.gid||0)+1,aiTok:0,takebacks:0,human:side,bot:B,mode:M,local,autoFlip:local&&pref.autoFlip!==false,hist:[],keys:[posKey()],over:null,busy:false,flip:side==='b',sel:null,targets:[],
-     coach:null,evalW:0,moods:{w:'normal',b:'normal'},last:null,note:null,legal:[],ponder:null,opening:null,rated:false,
+     coach:null,evalW:0,moods:{w:'normal',b:'normal'},last:null,note:null,legal:[],ponder:null,opening:null,rated:false,netPend:false,
      clock:{w:M.t*1000,b:M.t*1000},clockOn:false,tickLast:performance.now(),
      card:{q:null,title:'Good luck!',text:local?'Two-player game on this device. White moves first — pass the device after each move. The coach rates both players.':side==='w'?'You have White — drag a piece to move it, or click it to see where it can go.':`You have Black. ${B.name} moves first.`},
      chat:local?null:{text:pickLine(B,'hi')}};
@@ -1470,6 +1489,7 @@ function chargeClock(){
   S.tickLast=now;
 }
 function doMove(m,sanStr,rec){
+  setTimeout(markOnlinePending,0);
   chargeClock();
   const side=G.w?'w':'b',pb=S.poison;
   if(!S.hist.length)S.startState=snapState();
@@ -2665,6 +2685,7 @@ function endText(){
     if(o.type==='time')return{title:`${L} ran out of time`,sub:`${W} wins on the clock.`};
   }
   if(o.type==='mate')return o.winner===S.human?{title:`Checkmate — you beat ${n}!`,icon:'star',sub:'Nicely done.'}:{title:`Checkmate — ${n} wins`,sub:'Shake it off and try again.'};
+  if(o.type==='abandon'&&o.winner)return o.winner===S.human?{title:`${n} ${o.left?'left the game':'lost connection'} — you win!`,icon:'star',sub:'They lose rating for it, and you gain it.'}:{title:'You lost connection',sub:`${n} wins this one. Dropping out of a rated game counts as a loss.`};
   if(o.type==='abandon')return{title:'Game ended',sub:'The connection was lost.'};
   if(o.type==='poison')return{title:`${n} took your poisoned piece`,icon:'skull',sub:'The traitor in your army has been claimed — you lose.'};
   if(o.type==='resign')return o.them?{title:`${n} resigned — you win!`,icon:'star',sub:'Well played.'}:{title:'You resigned',sub:`${n} wins this one.`};
@@ -3428,11 +3449,24 @@ function netRecv(msg){
     if(NET.myRematch){if(NET.role==='host')netStartFromHost();}
     else{S.chat={text:`${esc(NET.peer)} wants a rematch! Press Rematch to play again.`};render();}
     if($('endOv').classList.contains('on'))$('rematchBtn').textContent='Accept rematch';}
-  else if(msg.t==='bye'){netLost(true);}
+  else if(msg.t==='bye'){netLost('bye');}
+}
+function netReachable(){ // is this device still online? (navigator.onLine alone can say yes on dead Wi-Fi)
+  if(!navigator.onLine)return Promise.resolve(false);
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),5000);
+  return fetch('https://knightfall-accounts.phelypsam.workers.dev/?ping='+Date.now(),{cache:'no-store',signal:c.signal})
+    .then(r=>r.ok,()=>fetch('/robots.txt?ping='+Date.now(),{cache:'no-store',signal:c.signal}).then(r=>r.ok,()=>false)).finally(()=>clearTimeout(t));
 }
 function netLost(bye){
   if(!NET.open&&!bye)return;
   NET.open=false;
+  if(S.net&&!S.over&&!S.friendly&&S.hist.length>=2){ // rated: whoever lost their connection loses
+    const gid=S.gid,left=bye==='bye';S.busy=true;
+    S.card={q:null,title:'Connection lost',text:'Checking which side dropped…'};render();
+    netReachable().then(ok=>{if(S.gid!==gid||S.over)return;
+      const meDropped=!left&&!ok,winner=meDropped?(S.human==='w'?'b':'w'):S.human;
+      endGame({type:'abandon',winner,them:!meDropped,left});renderNet();});
+    return;}
   if(S.net&&!S.over){S.card={q:null,title:'Connection lost',text:`The connection to ${esc(NET.peer)} dropped${bye?' (they left the game)':''}. You can start a new game from the menu: Play online.`};S.busy=false;S.over={type:'abandon'};render();}
   renderNet();
 }
@@ -4074,7 +4108,7 @@ onAuth(async st=>{
   const restored=firstAuth;if(st.ready)firstAuth=false;
   if(st.ready){let uid=st.user&&!st.user.anon?st.user.uid:null;
     try{if(uid)localStorage.setItem('cc_lastUid',uid);else if(st.error){uid=localStorage.getItem('cc_lastUid');if(uid&&uid.startsWith('cf_'))uid=null;}else localStorage.removeItem('cc_lastUid');}catch(e){} // offline: keep using the last account
-    CC.setAccount&&CC.setAccount(uid,restored||!!st.error);if(!st.user||!st.user.cf)CC.applyPendingCrowns();}
+    CC.setAccount&&CC.setAccount(uid,restored||!!st.error);if(!st.user||!st.user.cf){CC.applyPendingCrowns();CC.applyNetPending();}}
   try{if(typeof renderOnline==='function'&&document.getElementById('onlineOv').classList.contains('on'))renderOnline();}catch(e){}
   if(!st.user||st.user.anon){CC.setProfile(null);chess=null;CC.refreshHome&&CC.refreshHome();return;}
   if(st.user.cf){ // username account on our own server: progress syncs there
@@ -4083,7 +4117,7 @@ onAuth(async st=>{
     if(P&&P.data&&P.updated!==cfApplied){cfApplied=P.updated;PROGRESS_KEYS.forEach(k=>{if(k in P.data)try{localStorage.setItem('cc_u_'+st.user.uid+'_'+k,JSON.stringify(P.data[k]));}catch(e){}});
       try{if(typeof S!=='undefined'&&S.mode)render();}catch(e){}}
     else if(st.cfOnline&&!P&&!cfPushed){cfPushed=true;cfSave();} // brand-new account: save its starting point
-    if(st.cfOnline||!navigator.onLine)CC.applyPendingCrowns();
+    if(st.cfOnline||!navigator.onLine){CC.applyPendingCrowns();CC.applyNetPending();}
     acct.redraw();CC.refreshHome&&CC.refreshHome();return;}
   CC.setProfile({name:st.user.name,photo:st.user.photo});
   try{
@@ -4107,7 +4141,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-10i';
+const GAME_VERSION='2026-12-10j';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
