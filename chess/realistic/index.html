@@ -304,5 +304,24 @@ $('undo').onclick=()=>{if(busy||!hist.length)return;
 $('legend').innerHTML='KMQDFHRBNSUGLAZEOIJYTXPVW'.split('').map(t=>`<div>${art('w'+t)}<span><b>${INFO[t][0]}</b> · ${INFO[t][1]}</span></div>`).join('');
 newGame(new URLSearchParams(location.search).get('side')!=='b');
 </script>
+<div id="updBar" style="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:200;background:#2c2721;border:1px solid #e9b949;border-radius:12px;padding:10px 14px;display:none;align-items:center;gap:10px;box-shadow:0 10px 30px #000a;font-weight:600">
+  <span id="updTxt"></span><button id="updBtn" class="btn pri" style="padding:6px 12px">Refresh</button><button id="updX" class="btn" style="padding:6px 10px" aria-label="Close">✕</button></div>
+<script>
+{
+const PAGE_VERSION='2026-12-10f';
+const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
+const show=(t,btn)=>{txt.textContent=t;document.getElementById('updBtn').hidden=!btn;bar.style.display='flex';};
+document.getElementById('updBtn').onclick=()=>location.reload();
+document.getElementById('updX').onclick=()=>bar.style.display='none';
+try{const seen=localStorage.getItem('rc_ver');localStorage.setItem('rc_ver',PAGE_VERSION);
+  if(seen&&seen!==PAGE_VERSION){show('Updated: small fixes and improvements.',false);setTimeout(()=>bar.style.display='none',6000);}}catch(e){}
+let found=false;
+async function check(){if(found)return;
+  try{const r=await fetch(location.pathname,{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/PAGE_VERSION='([^']+)'/);
+    if(m&&m[1]!==PAGE_VERSION){found=true;show('The Medieval King has been updated! Refresh to play the new version.',true);}}catch(e){}}
+setInterval(check,60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)check();});
+}
+</script>
 </body>
 </html>
