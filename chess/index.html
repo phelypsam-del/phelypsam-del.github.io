@@ -2191,7 +2191,6 @@ function levyPowers(){
   S.levyZaps=(S.levyZaps||0)+1;S.levyGlowT=performance.now()+1400;setTimeout(()=>{try{render();}catch(e){}},1500);
   hh.snap=snapState();hh.chk=inCheck(G.w)?(G.w?G.kw:G.kb):-1;S.keys[S.keys.length-1]=posKey();
   setTimeout(()=>laserFx(sq),60);
-  S.card={q:null,title:ic('bolt')+' LASER!',text:`GothamChess lasered your <b>${pieceName(pc)}</b> on ${sqName(sq)}. (${S.levyZaps}/6)`};
   S.chatHold=n;return pickLine(S.bot,'zap');
 }
 function socPowers(){
@@ -4614,7 +4613,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-10zo';
+const GAME_VERSION='2026-12-10zp';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
