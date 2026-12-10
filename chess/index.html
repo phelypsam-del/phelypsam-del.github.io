@@ -1243,7 +1243,8 @@ function missedNote_(m,C,bestSan){ // what you missed with the best move (call B
   return'';
 }
 function coachPointer(){safeBoard(coachPointer_);}
-function coachPointer_(){ // a nudge at the start of your turn (never in online games)
+function coachPointer_(){ // a nudge at the start of your turn: only in training games with your coach
+  if(!(S.bot&&S.bot.coachGame)){S.tip=null;return;}
   const C=coachOf();if(!C||!S.coach||S.net||S.ghost||S.local||S.tut||S.over)return;
   const K=S.coach,vals=Object.values(K.map).sort((a,b)=>b-a);let tip='';
   // your own piece in danger?
@@ -4529,7 +4530,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-10zj';
+const GAME_VERSION='2026-12-10zk';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
