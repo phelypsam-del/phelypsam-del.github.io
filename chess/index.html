@@ -1348,6 +1348,7 @@ FACES.chatgpt=(()=>{const u='data:image/webp;base64,UklGRh4MAABXRUJQVlA4IBIMAACQ
 function avatar(B,mood){
   if(B.levy){const evil=!!(S&&S.levyEvil); // the normal GothamChess bot until his first laser, then evil Levy for the rest of the game
 return`<span class="av face${evil?' levyevil':''}"><img src="${(evil?FACES.levy:FACES.gotham).normal}" alt="${B.name}"></span>`;}
+  if(B.gothamCoach)return`<span class="av face"><img src="${FACES.gotham.normal}" alt="${B.name}"></span>`;
   if(B.coachGame)return`<span class="av cut"><img src="${MILLER_CUT}" alt="${B.name}"></span>`;
   const F=FACES[B.id]||((B.id==='pw'||B.id==='pb')&&FACES.friend);
   if(F){const m=F[mood]?mood:'normal';return`<span class="av face ${m}"><img src="${F[m]}" alt="${B.name} (${m})"></span>`;}
@@ -1361,9 +1362,16 @@ const LEVY_BOT={id:'coachbot',name:'GothamChess',elo:2421,col:'#c0392b',levy:tru
     check:['ROOK ROOK ROOK ROOK ROOK ROOK ROOK'],zap:['this piece is mine it must be mine i am levy','ROOK ROOK ROOK ROOK ROOK ROOK ROOK','I WILL KILL YOU'],
     win:['I WILL KILL YOU'],lose:['I AM LEVY YOU CANT DO THAT'],draw:['the cat i do not like the cat mittens'],
     scared:['the cat i do not like the cat mittens','ROOK ROOK ROOK ROOK ROOK ROOK ROOK'],confident:['I WILL KILL YOU'],normal:['ROOK ROOK ROOK ROOK ROOK ROOK ROOK','the cat i do not like the cat mittens','this piece is mine it must be mine i am levy']}};
+// GothamChess as a normal coach: only turns into Levy (lasers and all) after he has zapped another coach
+const GOTHAM_COACH_BOT={id:'coachbot',name:'GothamChess',elo:2421,col:'#3d7fd6',gothamCoach:true,coachGame:true,tag:'Training game · he plays at your level and coaches every move',depth:2,noise:60,rand:.05,book:.8,think:[600,1500],
+  lines:{hi:['Alright, training game! I\'ll play at your level and tell you what I see.'],cap:['I\'ll take that, thank you very much.'],lost:['Okay, you got me there. Nice.'],check:['Check! What are your options here?'],
+    win:['Good game! Let\'s go through it together: press Review.'],lose:['Well played! You earned that one. Let\'s review it.'],draw:['A draw! Let\'s see where it could have gone differently.'],
+    scared:['You\'re putting real pressure on me. Keep going.'],confident:['Always check what your opponent is threatening first.'],normal:['Take your time.']}};
 function coachBotFor(){ // your coach plays a little above your rating in training games
   const r=store.get('rating',800)+100,near=BOTS.slice().sort((a,b)=>Math.abs(a.elo-r)-Math.abs(b.elo-r))[0];
-  const C=coachOf();if(C&&C.id==='gotham'){const n9=BOTS.slice().sort((a,b)=>Math.abs(a.elo-900)-Math.abs(b.elo-900))[0]; // he plays like a 900
+  const C=coachOf();
+  if(C&&C.id==='gotham'&&!(typeof VAPORIZED!=='undefined'&&VAPORIZED.size))return Object.assign({},GOTHAM_COACH_BOT,{depth:near.depth,noise:near.noise,rand:near.rand,book:near.book,aggr:near.aggr});
+  if(C&&C.id==='gotham'){const n9=BOTS.slice().sort((a,b)=>Math.abs(a.elo-900)-Math.abs(b.elo-900))[0]; // he plays like a 900
     return Object.assign({},LEVY_BOT,{depth:n9.depth,noise:n9.noise,rand:n9.rand,book:n9.book,aggr:n9.aggr});}
   return Object.assign({},COACH_BOT,{depth:near.depth,noise:near.noise,rand:near.rand,book:near.book,aggr:near.aggr});
 }
@@ -5035,7 +5043,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-11f';
+const GAME_VERSION='2026-12-11g';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
