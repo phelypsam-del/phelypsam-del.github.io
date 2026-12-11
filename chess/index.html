@@ -4368,7 +4368,7 @@ setInterval(()=>{
 let LIVE_PUSH={key:'',t:0,busy:false};
 setInterval(()=>{
   const CCx=window.ChessCoach,A=CCx.authInfo?CCx.authInfo():null;
-  const vsCpu=!!(S&&S.bot&&!S.net&&!S.ghost&&!S.local&&!S.tut&&!S.spectate&&S.bot.id!=='friend'&&!(S.over&&S.over.type==='review'));
+  const vsCpu=!!(S&&S.bot&&!S.net&&!S.ghost&&!S.local&&!S.tut&&!S.spectate&&S.bot.id!=='friend'&&!S.bot.levy&&!(S.over&&S.over.type==='review'));
   if(!CCx.livePost||!A||!A.user||A.user.anon||!S||!S.mode||!(S.net||S.ghost||vsCpu)||!S.hist||LIVE_PUSH.busy)return;
   if(!S.liveT0||S.liveGid!==S.gid){S.liveGid=S.gid;S.liveT0=Date.now();}
   const over=S.over&&S.over.type!=='review'?{winner:S.over.winner||null,type:S.over.type}:null;
@@ -5035,7 +5035,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-11e';
+const GAME_VERSION='2026-12-11f';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
