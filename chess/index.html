@@ -4958,6 +4958,21 @@ function mergeOldProgress(o){ // keep the best of both: more crowns, every game,
   if(o.acad&&typeof o.acad==='object')store.set('acad',Object.assign({},o.acad,g('acad',{})||{}));
   try{window.ChessCoach.refreshHome&&window.ChessCoach.refreshHome();render();}catch(e){}
 }
+function mergeProgress(uid,R){ // this device's saved progress + the account's saved copy: keep the best of both
+  const L={};PROGRESS_KEYS.forEach(k=>{try{const v=localStorage.getItem('cc_u_'+uid+'_'+k);if(v!=null)L[k]=JSON.parse(v);}catch(e){}});
+  const out={...R},num=(v,d)=>typeof v==='number'&&isFinite(v)?v:d;
+  if(L.crowns&&typeof L.crowns==='object'){const c={...(R.crowns||{})};for(const k in L.crowns)c[k]=Math.max(c[k]||0,L.crowns[k]||0);out.crowns=c;}
+  if(Array.isArray(L.history)){const H=(Array.isArray(R.history)?R.history:[]).slice(),seen=new Set(H.map(x=>x&&x.t));for(const x of L.history)if(x&&!seen.has(x.t))H.push(x);H.sort((a,b)=>b.t-a.t);out.history=H.slice(0,200);}
+  const lr=num(L.ratedGames,0),rr=num(R.ratedGames,0);
+  if(lr>rr&&typeof L.rating==='number'){out.rating=L.rating;} // this device played rated games the saved copy doesn't have yet
+  if(lr||rr)out.ratedGames=Math.max(lr,rr);
+  if(L.peak!=null||R.peak!=null)out.peak=Math.max(num(L.peak,0),num(R.peak,0));
+  if(L.beatChuck)out.beatChuck=true;if(L.tutDone)out.tutDone=true;
+  if(L.acad&&typeof L.acad==='object')out.acad=Object.assign({},L.acad,R.acad||{});
+  if(L.friends&&typeof L.friends==='object'){const f=R.friends&&typeof R.friends==='object'?R.friends:{},u=(a,b)=>{const m=new Map();(a||[]).concat(b||[]).forEach(x=>x&&x.k&&!m.has(x.k)&&m.set(x.k,x));return[...m.values()];};
+    out.friends={bots:u(f.bots,L.friends.bots),follow:u(f.follow,L.friends.follow),pend:u(f.pend,L.friends.pend).filter(p=>!u(f.bots,L.friends.bots).some(b=>b.k===p.k))};}
+  return{data:out,changed:JSON.stringify(out)!==JSON.stringify(R)};
+}
 let firstAuth=true,cfApplied=null,cfPushed=false,cfTimer=null,fbApplied=null,fbTimer=null,fbReady=false;
 const cfSave=()=>{const A=state.user;if(!A||!A.cf)return;const data={};PROGRESS_KEYS.forEach(k=>{const v=store.get(k,undefined);if(v!==undefined)data[k]=v;});
   saveAccountProgress(data).catch(e=>console.warn('Could not save progress',e));};
@@ -4986,11 +5001,14 @@ onAuth(async st=>{
   try{
     const uid0=st.user.uid,d=await loadPlayer();if(!state.user||state.user.uid!==uid0)return;chess=d&&d.chess||null;
     const P=d&&d.progress,PD=progressOf(P);
-    if(PD&&P.updated!==fbApplied){fbApplied=P.updated; // progress saved from another device
-      PROGRESS_KEYS.forEach(k=>{if(k in PD)try{localStorage.setItem('cc_u_'+uid0+'_'+k,JSON.stringify(PD[k]));}catch(e){}});
+    let needSave=!PD;
+    if(PD&&P.updated!==fbApplied){fbApplied=P.updated; // progress saved from another device: combine it with this device's, never lose crowns or games
+      const M=mergeProgress(uid0,PD);needSave=M.changed;
+      PROGRESS_KEYS.forEach(k=>{if(k in M.data)try{localStorage.setItem('cc_u_'+uid0+'_'+k,JSON.stringify(M.data[k]));}catch(e){}});
       try{if(typeof S!=='undefined'&&S.mode)render();}catch(e){}}
     fbReady=true;
-    if(!PD)fbSave(); // first time: save what this device has
+    CC.applyPendingCrowns(false); // crowns from the Medieval King's board that arrived while this was loading
+    if(needSave)fbSave(); // first time, or this device had progress the saved copy was missing
     if(st.user.username&&!(d&&d.legacyDone)){ // a username account from the old system: bring its old progress in (once)
       try{const o=await fetchOldProgress();if(!state.user||state.user.uid!==uid0)return;
         if(o&&o.data)mergeOldProgress(o.data);
@@ -5016,7 +5034,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-11c';
+const GAME_VERSION='2026-12-11d';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
