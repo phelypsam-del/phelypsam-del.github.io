@@ -3990,36 +3990,62 @@ function findPlayerRef(name){const b=ROSTER.find(x=>x.name===name);return b?{id:
 // ratings over time for anyone generated (roster players use their real drift)
 function fakeRatingAt(ref,t){if(ref.id==='chuck')return chuckAt(t);const b=rosterById(ref.id);if(b)return rosterAt(b,t);
   const r=mulberry(strHash(ref.name||'x'));return Math.round((ref.base||1000)+(10+r()*25)*Math.sin(t/(20+r()*60)+r()*6.28));}
+/* When the online regulars play: before RT1 one game every gi minutes (as before); from RT1 on, only while they're online.
+   A game in slot j starts at RT0+j*gi and ends at RT0+(j+1)*gi. "Last seen" and "online" follow their games, so they always agree. */
+const RT1=29950031;
+const SCHED={};
+function schedOf(name,g0,gi){
+  let S0=SCHED[name];if(S0&&S0.gi===gi&&S0.g0===g0)return S0;
+  const h=mulberry(strHash('on:'+name));const P=30+h()*90,ph=h()*6.28;
+  S0=SCHED[name]={g0,gi,P,ph,j1:Math.ceil((RT1-RT0)/gi),upto:-1,cnt:0,recent:[]};return S0;
+}
+const schedOn=(S0,t)=>Math.sin(t/S0.P+S0.ph)>.35;
+const schedFor=id=>{if(id==='chuck')return schedOf(CHUCK.name,3100,7);const b=rosterById(id);return b?schedOf(b.name,b.g0,b.gi):null;};
+function lastOnline(S0,t){for(let k=0;k<1500;k++){if(schedOn(S0,t-k))return t-k;}return null;}
+const slotActive=(S0,j)=>j<S0.j1||schedOn(S0,RT0+j*S0.gi);
+function schedAt(S0,t){ // games finished by time t, plus the most recent finished slots (newest last)
+  const Jc=Math.floor((t-RT0)/S0.gi)-1;
+  if(Jc<S0.upto){ // asked about an earlier time: count from scratch (rare)
+    let c=0;const rec=[];for(let j=0;j<=Jc;j++)if(slotActive(S0,j)){c++;rec.push(j);if(rec.length>60)rec.shift();}return{cnt:c,recent:rec};}
+  for(let j=S0.upto+1;j<=Jc;j++)if(slotActive(S0,j)){S0.cnt++;S0.recent.push(j);if(S0.recent.length>60)S0.recent.shift();}
+  S0.upto=Math.max(S0.upto,Jc);return{cnt:S0.cnt,recent:S0.recent};
+}
 function fakeMeta(ref){
   const b=rosterById(ref.id),chuck=ref.id==='chuck',name=chuck?CHUCK.name:b?b.name:ref.name;
   const r=mulberry(strHash('p:'+name)),t=Date.now()/60000;
   const g0=chuck?3100:b?b.g0:Math.floor(40+r()*600),gi=chuck?7:b?b.gi:6+r()*20;
-  const games=g0+Math.max(0,Math.floor((t-RT0)/gi));
+  const S0=schedOf(name,g0,gi),SA=schedAt(S0,t),games=g0+SA.cnt;
+  const lastJ=SA.recent.length?SA.recent[SA.recent.length-1]:null,lastEnd=lastJ==null?null:RT0+(lastJ+1)*gi;
+  const curJ=Math.floor((t-RT0)/gi),playing=slotActive(S0,curJ); // in a game right now (or about to be)
   const rating=chuck?CHUCK.rating:b?rosterAt(b,t):(ref.base||1000);
   const wr=chuck?.72:Math.min(.6,Math.max(.4,.44+(rating-900)/9000+(r()-.5)*.08)),dr=.04+r()*.07;
   const w=Math.round(games*wr),d=Math.round(games*dr),l=Math.max(0,games-w-d);
   const joined=chuck?new Date(2023,2,14):new Date(2024,0,1+Math.floor(r()*1000));
   const favMode=chuck?'blitz5':['bullet','blitz3','blitz5','blitz5','rapid','casual'][Math.floor(r()*6)];
   const P=POPULAR();const fav=chuck?'Sicilian Defense':P[Math.floor(r()*P.length)].name;
-  const on=Math.sin(t/(30+r()*90)+r()*6.28)>.35;const seen=on?0:Math.floor(3+r()*55+((t/17)%40));
-  return {ref:{id:chuck?'chuck':b?b.id:null,name,base:rating},name,col:chuck?'#c9a64a':b?b.col:'#6b8fd0',chuck,rating,games,w,l,d,joined,favMode,fav,gi,g0,
+  r();r(); // (keeps the rest of their profile the same as before)
+  const justPlayed=lastEnd!=null&&t-lastEnd<4,on=schedOn(S0,t)||justPlayed||playing&&t>=RT0+(curJ+1)*gi-gi*.85;
+  const lo=on?t:lastOnline(S0,t),seenAt=Math.max(lo==null?-1e12:lo,lastEnd==null?-1e12:lastEnd);
+  const seen=on?0:Math.max(1,Math.floor(seenAt>0?t-seenAt:1500));
+  return {ref:{id:chuck?'chuck':b?b.id:null,name,base:rating},name,col:chuck?'#c9a64a':b?b.col:'#6b8fd0',chuck,rating,games,w,l,d,joined,favMode,fav,gi,g0,recent:SA.recent,curJ,playing,
     flag:chuck?'US':FLAGS[Math.floor(r()*FLAGS.length)],bio:chuck?'you know who i am':BIOS[Math.floor(r()*BIOS.length)],online:on,seen,
     crowns:chuck?24:b?b.cr:Math.floor(r()*8)};
 }
 // the last few games a generated player has played: same answers for everyone, new games keep appearing
 function fakeMatches(M,n){
-  const out=[],last=M.games;
-  for(let k=last;k>last-n&&k>0;k--)out.push(fakeMatchAt(M,k));
+  const out=[],last=M.games,rec=M.recent||[];
+  for(let i=0;i<n&&last-i>0;i++){const j=rec[rec.length-1-i];if(j==null)break;out.push(fakeMatchAt(M,last-i,RT0+(j+1)*M.gi));}
   return out;
 }
-function fakeMatchAt(M,k){
+function fakeMatchAt(M,k,tEnd0){
   const others=ROSTER.filter(b=>b.name!==M.name);
   {
-    const tEnd=RT0+(k-M.g0)*M.gi;const r=mulberry(strHash(M.name+':'+k));
+    const tEnd=tEnd0!=null?tEnd0:RT0+(k-M.g0)*M.gi;const r=mulberry(strHash(M.name+':'+k));
     const myR=fakeRatingAt(M.ref,tEnd);
     let opp=null,oppR=0;
-    if(!M.chuck&&myR>1380&&r()<.06){opp={name:CHUCK.name,id:'chuck'};oppR=chuckAt(tEnd);}
-    else{const near=others.filter(b=>Math.abs(rosterAt(b,tEnd)-myR)<=220);const pool=near.length?near:others;const o=pool[Math.floor(r()*pool.length)];opp={name:o.name,id:o.id};oppR=rosterAt(o,tEnd);}
+    const avail=id=>{if(tEnd<RT1)return true;const S1=schedFor(id);return !S1||schedOn(S1,tEnd-M.gi*.5)&&schedOn(S1,tEnd+.5);}; // the opponent was online for the whole game
+    if(!M.chuck&&myR>1380&&r()<.06&&avail('chuck')){opp={name:CHUCK.name,id:'chuck'};oppR=chuckAt(tEnd);}
+    else{const on2=others.filter(b=>avail(b.id)),base=on2.length?on2:others,near=base.filter(b=>Math.abs(rosterAt(b,tEnd)-myR)<=220);const pool=near.length?near:base;const o=pool[Math.floor(r()*pool.length)];opp={name:o.name,id:o.id};oppR=rosterAt(o,tEnd);}
     const exp=1/(1+Math.pow(10,(oppR-myR)/400))+(M.chuck?.25:0)-(opp.id==='chuck'?.3:0),x=r();
     const res=x<.06?'D':x<.06+exp*.94?'W':'L';
     const how=res==='D'?['draw by agreement','stalemate','repetition','insufficient material'][Math.floor(r()*4)]:['checkmate','resignation','resignation','time','checkmate'][Math.floor(r()*5)];
@@ -4032,8 +4058,8 @@ function fakeMatchAt(M,k){
 // is a generated player in the middle of a game right now? (their next game, which shows up in their history when it ends)
 const PLY_SEC={casual:9,bullet:2.2,blitz3:4,blitz5:6,rapid:11};
 function fakeLive(M){
-  if(!M||!M.online)return null;
-  const m=fakeMatchAt(M,M.games+1),now=Date.now();
+  if(!M||!M.playing)return null;
+  const m=fakeMatchAt(M,M.games+1,RT0+(M.curJ+1)*M.gi),now=Date.now();
   const D=Math.min(M.gi*60000*.85,Math.max(90000,m.moves*2*(PLY_SEC[m.mode]||6)*1000)),t0=m.t-D;
   return now>=t0&&now<m.t?{m:{...m,sim:true,owner:M.name,ownerR:M.rating},t0,t1:m.t,D}:null;
 }
@@ -4616,11 +4642,11 @@ const ROSTER=(()=>{const r=mulberry(20261128),seen=new Set(['chuckisurmom']),L=[
   return L;})();
 const rosterAt=(b,t)=>Math.max(b.min||400,Math.min(1534,Math.round(b.base+b.a1*Math.sin(t/b.p1+b.ph1)+b.a2*Math.sin(t/b.p2+b.ph2))));
 function rosterNow(){const t=Date.now()/60000;
-  return ROSTER.map(b=>({id:b.id,name:b.name,col:b.col,bot:true,sloppy:!!b.sloppy,slop:b.slop||0,rating:rosterAt(b,t),delta:rosterAt(b,t)-rosterAt(b,t-15),games:b.g0+Math.max(0,Math.floor((t-RT0)/b.gi)),crowns:b.cr}));}
+  return ROSTER.map(b=>({id:b.id,name:b.name,col:b.col,bot:true,sloppy:!!b.sloppy,slop:b.slop||0,rating:rosterAt(b,t),delta:rosterAt(b,t)-rosterAt(b,t-15),games:fakeMeta({id:b.id}).games,crowns:b.cr}));}
 // chuckisurmom's rating moves like anyone's (the same for everyone), but always stays between 1550 and 1600
 function chuckAt(t){return Math.max(1550,Math.min(1600,Math.round(1575+19*Math.sin(t/53+1.3)+10*Math.sin(t/11+.4))));}
 const CHUCK={name:'chuckisurmom',get rating(){return chuckAt(Date.now()/60000);}};
-const chuckRow=()=>({id:'chuck',name:CHUCK.name,col:'#c9a64a',bot:true,chuck:true,rating:CHUCK.rating,delta:CHUCK.rating-chuckAt(Date.now()/60000-15),games:3100+Math.max(0,Math.floor((Date.now()/60000-RT0)/7)),crowns:24});
+const chuckRow=()=>({id:'chuck',name:CHUCK.name,col:'#c9a64a',bot:true,chuck:true,rating:CHUCK.rating,delta:CHUCK.rating-chuckAt(Date.now()/60000-15),games:fakeMeta({id:'chuck'}).games,crowns:24});
 function chuckBot(){const V=BOTS.find(b=>b.id==='viktor')||BOTS[4],q=[''];
   return {id:'ghost',ghost:true,chuck:true,rid:'chuck',name:CHUCK.name,elo:CHUCK.rating,col:REMOTE.col,tag:'Online player',depth:V.depth,noise:V.noise*.85,rand:0,book:1,aggr:V.aggr,
     think:[900,3600],lines:QUIET_LINES};}
@@ -5049,7 +5075,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-11h';
+const GAME_VERSION='2026-12-11i';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
