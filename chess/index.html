@@ -1745,7 +1745,8 @@ function humanMove(m){
   }
   if(checkEnd())return;
   // the coach offers a retry: the game waits until you press Retry or Continue
-  if(CO&&!S.net&&!S.ghost&&['inacc','mistake','blunder'].includes(q)&&canUndo()){S.coachPause=true;render();return;}
+  if(CO&&S.bot&&S.bot.coachGame&&!S.bot.levy&&!S.net&&!S.ghost&&['inacc','mistake','blunder'].includes(q)&&canUndo()){ // only training games with your coach pause; normal bot games keep going
+S.coachPause=true;render();return;}
   S.busy=true;render();const g=S.gid,t=S.aiTok;setTimeout(()=>{if(S.gid===g&&S.aiTok===t&&!S.over)aiTurn();},S.bot.traitor&&S.pwave&&performance.now()-S.pwave<3000?1800:300);
 }
 function coachContinue(){ // let the game go on after the coach's retry offer
@@ -4639,7 +4640,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-10zv';
+const GAME_VERSION='2026-12-10zw';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
