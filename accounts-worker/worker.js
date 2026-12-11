@@ -219,6 +219,38 @@ export default {
         }
         return err(req, 'bad-op');
       }
+      if (path === '/username' && req.method === 'GET') { // is this username taken? (by any account, old or new)
+        const name = String(new URL(req.url).searchParams.get('name') || '').trim();
+        if (!validName(name)) return json(req, { taken: false, valid: false });
+        const a = await env.DB.prepare('SELECT 1 FROM usernames WHERE lower=?').bind(name.toLowerCase()).first();
+        const b = a ? null : await env.DB.prepare('SELECT 1 FROM users WHERE lower(name)=?').bind(name.toLowerCase()).first();
+        return json(req, { taken: !!(a || b), valid: true });
+      }
+      if (path === '/username' && req.method === 'POST') { // claim this account's one-of-a-kind username
+        const claims = await firebaseClaims(req);
+        const prov = claims && (claims.firebase || {}).sign_in_provider;
+        if (!claims || !['google.com', 'password'].includes(prov)) return err(req, 'signed-out', 401);
+        const me = claims.sub, now = Date.now(), body = await req.json().catch(() => ({})) || {};
+        if (prov === 'password') { // a username account's name is its identity: it always owns it
+          const own = /^([a-z0-9_]{3,16})@players\.hammerfall-games\.firebaseapp\.com$/.exec(String(claims.email || ''));
+          if (!own) return err(req, 'bad-user');
+          const want = String(body.want || '');
+          const name = want.toLowerCase() === own[1] && validName(want) ? want : own[1];
+          await env.DB.prepare('DELETE FROM usernames WHERE uid=? OR lower=?').bind(me, own[1]).run();
+          await env.DB.prepare('INSERT INTO usernames(lower,name,uid,t) VALUES(?,?,?,?)').bind(own[1], name, me, now).run();
+          return json(req, { name });
+        }
+        const mine = await env.DB.prepare('SELECT name FROM usernames WHERE uid=?').bind(me).first();
+        if (mine) return json(req, { name: mine.name });
+        let base = String(body.want || '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 16);
+        if (base.length < 3) base = 'Player';
+        const free = async n => !(await env.DB.prepare('SELECT 1 FROM usernames WHERE lower=?').bind(n.toLowerCase()).first()) && !(await env.DB.prepare('SELECT 1 FROM users WHERE lower(name)=?').bind(n.toLowerCase()).first());
+        let name = base;
+        for (let i = 0; i < 40 && !(await free(name)); i++) { const d = String(Math.floor(Math.random() * (i < 10 ? 100 : 10000))); name = base.slice(0, 16 - d.length) + d; }
+        const ok = await env.DB.prepare('INSERT INTO usernames(lower,name,uid,t) VALUES(?,?,?,?) ON CONFLICT(lower) DO NOTHING').bind(name.toLowerCase(), name, me, now).run();
+        if (!ok.meta.changes) return err(req, 'busy', 409);
+        return json(req, { name });
+      }
       if (path === '/' ) return json(req, { ok: true, service: 'Hammerfall Games accounts' });
       return err(req, 'not-found', 404);
     } catch (e) {

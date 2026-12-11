@@ -18,9 +18,28 @@ function setUser(u) {
   const g = u && ((u.providerData || []).find(p => p.providerId === 'google.com') || (u.providerData || []).find(p => p.providerId === 'apple.com'));
   const pw = u && (u.providerData || []).some(p => p.providerId === 'password');
   const uname = pw ? (u.displayName || String(u.email || '').split('@')[0]) : null;
-  fbUser = u ? { uid: u.uid, name: uname || u.displayName || (g && g.displayName) || 'Player', photo: u.photoURL || (g && g.photoURL) || '',
+  let claimed = null; try { claimed = u ? localStorage.getItem('hf_uname_' + u.uid) : null; } catch (e) {}
+  fbUser = u ? { uid: u.uid, name: claimed || uname || u.displayName || (g && g.displayName) || 'Player', photo: u.photoURL || (g && g.photoURL) || '',
     email: pw ? '@' + uname : (u.email || (g && g.email) || ''), anon: !!u.isAnonymous, username: uname || undefined } : null;
   state.user = cfUser || fbUser;
+  if (u && !u.isAnonymous) claimUsername(u, uname || (g && g.displayName) || u.displayName || '');
+}
+// Every account has its own username: nobody else can have it (Google players get one made from their name)
+let claiming = null;
+async function claimUsername(u, want) {
+  if (claiming === u.uid) return; claiming = u.uid;
+  try {
+    const t = await u.getIdToken();
+    const r = await fetch(`${ACCT_API}/username`, { method: 'POST', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: JSON.stringify({ want }) });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok && d.name) {
+      try { localStorage.setItem('hf_uname_' + u.uid, d.name); } catch (e) {}
+      if (fbUser && fbUser.uid === u.uid && fbUser.name !== d.name) { fbUser.name = d.name; fbUser.username = d.name; state.user = cfUser || fbUser; emit(); }
+    }
+  } catch (e) {} finally { claiming = null; }
+}
+export async function usernameTaken(name) {
+  try { const d = await fetch(`${ACCT_API}/username?name=${encodeURIComponent(name)}`, { cache: 'no-store' }).then(r => r.json()); return !!d.taken; } catch (e) { return null; }
 }
 const tok = () => { try { return localStorage.getItem('hf_tok'); } catch (e) { return null; } };
 async function api(path, method = 'GET', body) {
@@ -65,8 +84,7 @@ export async function signInUser(username, password, create) {
   try {
     if (create) {
       // a username still waiting to move over from the old system is taken too
-      const ex = await fetch(`${ACCT_API}/exists?name=${encodeURIComponent(username)}`).then(r => r.json()).catch(() => ({}));
-      if (ex.exists) return 'name-taken';
+      if (await usernameTaken(username)) return 'name-taken';
       const r = await fb.createUserWithEmailAndPassword(auth, email, ph);
       return await done(r.user, { chess: { rating: 800, games: 0 } });
     }
@@ -76,10 +94,10 @@ export async function signInUser(username, password, create) {
       // not on Firebase yet? an account from the old system moves over now, with all its progress
       let old;
       try { old = await api('/login', 'POST', { username, password: ph }); }
-      catch (e2) { return e2.code === 'too-many' ? 'too-many' : 'bad-login'; }
+      catch (e2) { if (e2.code === 'too-many') return 'too-many'; return (await usernameTaken(username)) ? 'taken-login' : 'bad-login'; }
       let r;
       try { r = await fb.createUserWithEmailAndPassword(auth, email, ph); }
-      catch (e3) { if (e3.code === 'auth/email-already-in-use') return 'bad-login'; throw e3; }
+      catch (e3) { if (e3.code === 'auth/email-already-in-use') return 'taken-login'; throw e3; }
       const P = old.progress && old.progress.data;
       await done(r.user, { movedFrom: 'cf_' + old.user.id }); // the progress itself is pulled in right after sign-in (fetchOldProgress)
       return 'ok';
@@ -390,6 +408,7 @@ const MSG = {
   'short-pass': "Passwords need at least 6 characters.",
   'name-taken': "That username is taken. Try another one, or sign in if it's yours.",
   'bad-login': "Wrong username or password.",
+  'taken-login': "That username is taken. If it's your account, check your password.",
   'too-many': "Too many tries. Wait a minute and try again.",
   error: "Sign-in didn't work. Please try again."
 };
