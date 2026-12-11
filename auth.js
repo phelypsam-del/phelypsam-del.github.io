@@ -231,6 +231,16 @@ export async function publishHistory(games) {
   if (!state.user || state.user.anon || state.user.cf || !db) return;
   await fb.setDoc(fb.doc(db, 'history', state.user.uid), { games: (games || []).slice(0, 30), updatedAt: fb.serverTimestamp() });
 }
+// Live games: a signed-in player shares the game they're playing so others can watch it from the leaderboard
+export async function livePost(g) {
+  const u = auth && auth.currentUser;
+  if (!u || u.isAnonymous || !state.user || state.user.anon) return false;
+  const t = await u.getIdToken();
+  const r = await fetch(`${ACCT_API}/live`, { method: 'POST', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: JSON.stringify({ ...g, name: state.user.name || g.name }), keepalive: true });
+  return r.ok;
+}
+export async function liveList() { const r = await fetch(`${ACCT_API}/live`, { cache: 'no-store' }); if (!r.ok) throw new Error('live ' + r.status); return (await r.json()).games || []; }
+export async function liveGet(uid) { const r = await fetch(`${ACCT_API}/live?id=${encodeURIComponent(uid)}`, { cache: 'no-store' }); if (!r.ok) throw new Error('live ' + r.status); return r.json(); }
 export async function fetchHistory(uid) {
   if (/^cf_\d+$/.test(uid)) { // username account: kept on Cloudflare
     const r = await fetch(`${ACCT_API}/history?id=${uid.slice(3)}`);

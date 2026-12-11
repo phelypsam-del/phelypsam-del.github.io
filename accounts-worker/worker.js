@@ -154,6 +154,30 @@ export default {
         if (m) await env.DB.prepare('DELETE FROM sessions WHERE token_hash=?').bind(await sha(m[1])).run();
         return json(req, { ok: true });
       }
+      if (path === '/live' && req.method === 'POST') { // a signed-in player shares the game they're playing right now
+        const claims = await firebaseClaims(req);
+        if (!claims || !['google.com', 'password'].includes((claims.firebase || {}).sign_in_provider)) return err(req, 'signed-out', 401);
+        const b = await req.json().catch(() => null); if (!b || typeof b !== 'object') return err(req, 'bad-data');
+        const str = (v, n) => String(v == null ? '' : v).slice(0, n), num = v => (Number.isFinite(+v) ? Math.max(0, Math.min(4000, Math.round(+v))) : null);
+        const mv = str(b.mv, 4000); if (!/^[a-h1-8qrbn ]*$/.test(mv)) return err(req, 'bad-moves');
+        let st = null; if (b.st && typeof b.st === 'object') { st = JSON.stringify(b.st); if (st.length > 500) return err(req, 'bad-start'); st = JSON.parse(st); }
+        const over = b.over && typeof b.over === 'object' ? { winner: ['w', 'b'].includes(b.over.winner) ? b.over.winner : null, type: str(b.over.type, 16) } : null;
+        const g = { uid: claims.sub, name: str(b.name, 24), opp: str(b.opp, 40), myR: num(b.myR), oppR: num(b.oppR), side: b.side === 'b' ? 'b' : 'w', mode: str(b.mode, 12), mv, st, over, t0: Number.isFinite(+b.t0) ? +b.t0 : null };
+        const now = Date.now();
+        await env.DB.prepare('INSERT INTO live(uid,data,updated) VALUES(?,?,?) ON CONFLICT(uid) DO UPDATE SET data=excluded.data, updated=excluded.updated').bind(claims.sub, JSON.stringify(g), now).run();
+        if (Math.random() < 0.05) await env.DB.prepare('DELETE FROM live WHERE updated<?').bind(now - 600e3).run();
+        return json(req, { ok: true });
+      }
+      if (path === '/live' && req.method === 'GET') { // who's playing right now (or one player's game)
+        const id = new URL(req.url).searchParams.get('id'), now = Date.now(), hdr = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...cors(req) };
+        if (id) {
+          const r = await env.DB.prepare('SELECT data,updated FROM live WHERE uid=? AND updated>?').bind(String(id).slice(0, 128), now - 90e3).first();
+          return new Response(JSON.stringify({ game: r ? { ...JSON.parse(r.data), updated: r.updated } : null, now }), { headers: hdr });
+        }
+        const { results } = await env.DB.prepare('SELECT data,updated FROM live WHERE updated>? ORDER BY updated DESC LIMIT 100').bind(now - 45e3).all();
+        const games = results.map(r => { const g = JSON.parse(r.data); return { uid: g.uid, name: g.name, opp: g.opp, mode: g.mode, over: g.over, updated: r.updated }; }).filter(g => !g.over);
+        return new Response(JSON.stringify({ games, now }), { headers: hdr });
+      }
       if (path === '/' ) return json(req, { ok: true, service: 'Hammerfall Games accounts' });
       return err(req, 'not-found', 404);
     } catch (e) {
