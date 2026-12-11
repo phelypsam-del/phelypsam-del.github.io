@@ -3934,6 +3934,11 @@ function netRecv(msg){
     else{S.chat={text:`${esc(NET.peer)} wants a rematch! Press Rematch to play again.`};render();}
     if($('endOv').classList.contains('on'))$('rematchBtn').textContent='Accept rematch';}
   else if(msg.t==='bye'){netLost('bye');}
+  else if(msg.t==='sync'){ // after a reconnect: play any of their moves this side missed
+    if(!S.net||S.over)return;const theirs=String(msg.mv||'').split(' ').filter(Boolean),mine=encMoves().split(' ').filter(Boolean);
+    if(theirs.length>mine.length&&theirs.slice(0,mine.length).join(' ')===mine.join(' '))
+      for(const u of theirs.slice(mine.length)){const m=legal(false).find(x=>uciOf(x)===u);if(!m)break;doMove(m,san(m,legal(false)),{ai:true});}
+    S.busy=false;if(humanTurn())beginHumanTurn();render();}
 }
 function netReachable(){ // is this device still online? (navigator.onLine alone can say yes on dead Wi-Fi)
   if(!navigator.onLine)return Promise.resolve(false);
@@ -4543,7 +4548,10 @@ function onlineStop(sendBye){
 function onlineWatchGame(){
   const O=OL(),uid=O.uid();
   ONLINE.unsub=O.watch(ONLINE.code,(d,err)=>{
-    if(!d){if(ONLINE.started&&S.net)netLost(true);else{ONLINE.err=err?onlineMsg(err):'That game was cancelled.';ONLINE.stage='idle';renderOnline();}return;}
+    if(!d&&err&&ONLINE.started&&S.net&&!S.over&&(ONLINE.watchTries=(ONLINE.watchTries||0)+1)<=10){ // a network hiccup: listen again
+      try{ONLINE.unsub&&ONLINE.unsub();}catch(e){}ONLINE.unsub=null;setTimeout(()=>{if(ONLINE.started&&S.net&&!S.over&&ONLINE.code)onlineWatchGame();},2500);return;}
+    if(!d){if(ONLINE.started&&S.net)netLost(err?false:true);else{ONLINE.err=err?onlineMsg(err):'That game was cancelled.';ONLINE.stage='idle';renderOnline();}return;}
+    ONLINE.watchTries=0;
     if(ONLINE.role==='host'&&!ONLINE.started&&d.guest){ // someone joined my game
       ONLINE.started=true;clearInterval(ONLINE.ping);clearTimeout(ONLINE.ghostT);
       Object.assign(NET,{peer:d.guestName||'Opponent',role:'host',open:true,myRematch:false,theirRematch:false,lastHostColor:ONLINE.myColor});
@@ -4678,19 +4686,44 @@ const P2P={peer:null,conn:null},P2P_PRE='knightfall-hf-',P2P_CH='ABCDEFGHJKMNPQR
 function p2pLib(){return window.Peer?Promise.resolve():new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';sc.onload=()=>res();sc.onerror=()=>rej(new Error('unavailable'));document.head.appendChild(sc);});}
 function p2pClose(){try{P2P.conn&&P2P.conn.close();}catch(e){}try{P2P.peer&&P2P.peer.destroy();}catch(e){}P2P.peer=P2P.conn=null;}
 function p2pWire(conn){
-  P2P.conn=conn;
+  P2P.conn=conn;P2P.remoteId=conn.peer;
   conn.on('data',d=>{if(conn!==P2P.conn||!(d&&typeof d==='object'&&typeof d.t==='string'&&ONLINE.p2p))return;
     netRecv(d);
     if(d.t==='hi'&&ONLINE.role==='host'&&!ONLINE.begun){ONLINE.begun=true; // the friend is listening: start the game
       const color=ONLINE.myColor;netSend({t:'hi',name:myNetName(),r:store.get('rating',800),g:ONLINE.friendly?1:0});
       netOpts.mode=ONLINE.mode;netSend({t:'start',color:color==='w'?'b':'w',mode:ONLINE.mode});
       startNetGame(color,ONLINE.mode);sfx('start');render();}});
-  conn.on('close',()=>{if(conn===P2P.conn&&ONLINE.p2p&&ONLINE.started&&S.net&&!S.over)netLost(true);});
+  conn.on('close',()=>{if(conn===P2P.conn&&ONLINE.p2p&&ONLINE.started&&S.net&&!S.over)p2pReconnect();});
+}
+/* a dropped direct connection is often just a short Wi-Fi or mobile-data blip: try to reconnect for 25 seconds before calling it lost */
+const P2P_GRACE=25000;
+function p2pReconnect(){
+  if(P2P.rc)return;const gid=S.gid,t0=Date.now();P2P.rc={gid,t0};
+  S.card={q:null,title:'Reconnecting…',text:`The connection to ${esc(NET.peer)} dropped for a moment. Reconnecting…`};S.busy=true;render();
+  const iAmGuest=ONLINE.role==='guest',done=ok=>{clearInterval(P2P.rcT);P2P.rc=null;if(S.gid!==gid||S.over)return;
+    if(ok){S.busy=false;S.card={q:null,title:'Reconnected',text:`You're connected to ${esc(NET.peer)} again.`};netSend({t:'sync',mv:encMoves()});if(humanTurn())beginHumanTurn&&beginHumanTurn();render();}
+    else netLost(true);};
+  P2P.rcDone=done;
+  const tryOnce=()=>{
+    if(S.gid!==gid||S.over||!ONLINE.p2p){done(false);return;}
+    if(Date.now()-(P2P.rc?P2P.rc.t0:t0)>P2P_GRACE){done(false);return;}
+    const pr=P2P.peer;if(!pr||pr.destroyed){return;}
+    if(pr.disconnected){try{pr.reconnect();}catch(e){}return;}
+    if(iAmGuest&&P2P.remoteId){ // the guest dials the host again; the host waits for the call
+      try{const c=pr.connect(P2P.remoteId,{reliable:true});c.on('open',()=>{if(!P2P.rc)return;p2pWire(c);NET.open=true;done(true);});}catch(e){}}
+  };
+  tryOnce();P2P.rcT=setInterval(tryOnce,3000);
+}
+function p2pAcceptReconnect(conn){ // the host side: the same player calling back mid-game
+  if(!P2P.rc||!ONLINE.started||conn.peer!==P2P.remoteId)return false;
+  conn.on('open',()=>{if(!P2P.rc)return;p2pWire(conn);NET.open=true;P2P.rcDone&&P2P.rcDone(true);});return true;
 }
 function p2pOpenPeer(id){return new Promise((res,rej)=>{const pr=new Peer(id,{debug:0});let ok=false;
   pr.on('open',()=>{ok=true;res(pr);});
   pr.on('error',e=>{if(!ok){try{pr.destroy();}catch(x){}rej(e);}else if(e&&e.type==='peer-unavailable'&&ONLINE.stage==='joining'){ONLINE.err='There\'s no game with that code. Check it on the other device.';onlineStop(false);renderOnline();}
-    else if(ONLINE.p2p&&ONLINE.started&&S.net&&!S.over&&e&&/network|disconnect|server-error/.test(e.type||''))netLost(false);});});}
+    else if(ONLINE.p2p&&ONLINE.started&&S.net&&!S.over&&e&&/network|disconnect|server-error/.test(e.type||'')){ // only the matchmaking server dropped, not the game itself
+      setTimeout(()=>{try{if(!pr.destroyed&&pr.disconnected)pr.reconnect();}catch(x){}},1500);}});
+  pr.on('disconnected',()=>{setTimeout(()=>{try{if(!pr.destroyed&&pr.disconnected&&ONLINE.p2p)pr.reconnect();}catch(x){}},1000);});});}
 async function p2pHost(){
   ONLINE.err=null;ONLINE.stage='creating';renderOnline();
   try{
@@ -4703,6 +4736,7 @@ async function p2pHost(){
     const color=ONLINE.color==='r'?(Math.random()<.5?'w':'b'):ONLINE.color;
     Object.assign(ONLINE,{code,role:'host',myColor:color,stage:'invite',p2p:true,started:false,begun:false,friendly:!ratedAcct()});
     pr.on('connection',conn=>{
+      if(p2pAcceptReconnect(conn))return;
       if(ONLINE.started||!ONLINE.p2p){try{conn.close();}catch(e){}return;}
       conn.on('open',()=>{
         if(ONLINE.started)return;ONLINE.started=true;p2pWire(conn);
@@ -4724,6 +4758,7 @@ function p2pTryConnect(pr,id,ms){
 function p2pBeginHostOn(pr,color){
   Object.assign(ONLINE,{role:'host',myColor:color,p2p:true,started:false,begun:false});
   pr.on('connection',conn=>{
+    if(p2pAcceptReconnect(conn))return;
     if(ONLINE.started||!ONLINE.p2p){try{conn.close();}catch(e){}return;}
     conn.on('open',()=>{if(ONLINE.started)return;ONLINE.started=true;p2pWire(conn);
       Object.assign(NET,{peer:'Opponent',role:'host',open:true,myRematch:false,theirRematch:false,lastHostColor:color});});
@@ -4979,7 +5014,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-11a';
+const GAME_VERSION='2026-12-11b';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
