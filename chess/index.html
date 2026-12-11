@@ -453,7 +453,21 @@ body.trt-theme .sq .coord{color:rgba(255,245,225,.75);text-shadow:0 1px 2px #000
 .lbrow.gl1{border-color:#a37c2c;box-shadow:0 0 0 1px rgba(240,195,90,.3),0 8px 22px rgba(200,140,40,.15)}
 .lbrow .rt small{display:block;font-size:11px;font-weight:700}.lbrow .rt small.up{color:#7de0a6}.lbrow .rt small.dn{color:#ff9d93}
 .lbrow.click{cursor:pointer}.lbrow.click:hover{background:#2a241d;border-color:#4d4030}
-#liveOv{z-index:310}#liveOv .modal{padding-top:58px;position:relative}#liveOv .mback{position:absolute;top:14px;right:14px;left:auto;margin:0}.lvbtn{margin-top:6px;display:inline-flex;align-items:center;gap:6px}.lvbtn .bdg{margin:0}
+body.spectating #hintBtn,body.spectating #undoBtn,body.spectating #resignBtn,body.spectating #gameRevBtn,body.spectating #gameRevBtnEnd,body.spectating #flipBtn,body.spectating #revBox,body.spectating .evalbar,body.spectating #ai,body.spectating .clock{display:none!important}
+body.spectating .btns{grid-template-columns:1fr!important}
+#liveOv{z-index:310}
+.frbtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.frbtns .btn{padding:6px 10px;font-size:13px}
+.fr-sec{margin:16px 0 6px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#a89a85}
+.frlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.frrow{display:grid;grid-template-columns:40px 1fr auto;gap:10px;align-items:center;background:#221d18;border:1px solid #362e25;border-radius:12px;padding:8px 12px}
+.frrow .nm b{display:block}.frrow .nm small{color:#a89a85}.frrow .nm{cursor:pointer;min-width:0}.frrow .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.frrow .acts .btn{padding:6px 10px;font-size:13px}.frsearch{width:100%;padding:10px 12px;border-radius:10px;border:1px solid #3b3127;background:#1a1612;color:inherit;font:inherit}
+.fdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#6b6156;margin-right:6px}.fdot.on{background:#7fc26b}
+.nbadge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;border-radius:9px;background:#d23a2f;color:#fff;font-size:11px;font-weight:900;margin-left:6px;padding:0 5px;vertical-align:middle}
+#invPop{position:fixed;left:50%;top:16px;transform:translate(-50%,-140%);z-index:500;background:#2a231c;border:2px solid #e4b54e;border-radius:16px;padding:14px 16px;width:min(420px,92vw);box-shadow:0 18px 50px rgba(0,0,0,.6);transition:transform .35s cubic-bezier(.2,1.3,.5,1)}
+#invPop.on{transform:translate(-50%,0)}#invPop p{margin:0 0 10px;font-size:16px;font-weight:700;line-height:1.35}#invPop .ib{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#frToast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,160%);z-index:499;background:#2a231c;border:1px solid #4a3d2e;border-radius:12px;padding:10px 16px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.5);transition:transform .3s;max-width:92vw;text-align:center}
+#frToast.on{transform:translate(-50%,0)}#liveOv .modal{padding-top:58px;position:relative}#liveOv .mback{position:absolute;top:14px;right:14px;left:auto;margin:0}.lvbtn{margin-top:6px;display:inline-flex;align-items:center;gap:6px}.lvbtn .bdg{margin:0}
 #profOv{z-index:300}#profOv .modal.prof{padding-top:58px;position:relative}#profOv .mback{position:absolute;top:14px;right:14px;left:auto;margin:0}
 .prof h3{margin:16px 0 8px;font-size:15px}
 .phead{display:flex;align-items:center;gap:14px;margin:6px 0 12px}.phead>.av{width:64px;height:64px;font-size:24px;flex:none}.phead>.av img{width:100%;height:100%;border-radius:50%;object-fit:cover}
@@ -768,6 +782,7 @@ body.fourd #board::after{content:'4D CHESS · ' attr(data-fd) ' turns left';posi
   </div>
 </div>
 
+<div id="invPop" role="dialog" aria-live="assertive"></div><div id="frToast" role="status"></div>
 <div class="overlay" id="liveOv">
   <div class="modal wide livew">
     <button class="mback" type="button" data-lv="close">✕ Close</button>
@@ -1359,7 +1374,7 @@ const meName=()=>PROFILE&&PROFILE.name?PROFILE.name.split(' ')[0]:'You';
 const pickLine=(B,k)=>{const a=B.lines[k];return a[Math.floor(Math.random()*a.length)];};
 /* Settings save for everyone. Progress (rating, crowns, history, academy…) only saves for signed-in accounts, per account;
    a player who isn't signed in starts fresh every visit. */
-const PROGRESS_KEYS=['rating','history','crowns','peak','ratedGames','beatChuck','acad','tutDone','netPending'];
+const PROGRESS_KEYS=['rating','history','crowns','peak','ratedGames','beatChuck','acad','tutDone','netPending','friends'];
 const store={ns:null,mem:{},
   key(k){return PROGRESS_KEYS.includes(k)?(this.ns?'cc_u_'+this.ns+'_'+k:null):'cc_'+k;},
   get(k,d){const K=this.key(k);if(K==null)return k in this.mem?this.mem[k]:d;try{const v=localStorage.getItem(K);return v==null?d:JSON.parse(v);}catch(e){return d;}},
@@ -3004,6 +3019,7 @@ function render(){
   $('undoBtn').disabled=!canUndo()||!!(S.over&&S.over.type==='review');
   $('hintBtn').disabled=!S.human||!!S.over||!!S.busy||!humanTurn()||!!(S.net||S.ghost);
   renderClocks();
+  specDecor();
   musicSync();
 }
 const invisHidden=p=>!!(p&&S.bot&&S.bot.invis&&!S.over&&!S.local&&S.human&&isW(p)!==humanW()&&up(p)!=='K');
@@ -3269,6 +3285,7 @@ function renderHome(){
         <h4 class="mhead">Progress</h4>
         <div class="hpair">
           <button class="hbtn sm" data-a="board">${icon('R')}<span><b>Leaderboard</b><small>Ladder &amp; crowns</small></span></button>
+          <button class="hbtn sm" data-a="friends">${icon('K')}<span><b>Friends${friendBadge()}</b><small>${friendSummary()}</small></span></button>
           <button class="hbtn sm" data-a="stats">${icon('B')}<span><b>Stats</b><small>${st.all?`${st.all} game${st.all>1?'s':''} played`:'Your history'}</small></span></button>
         </div>
       </nav>
@@ -3345,6 +3362,8 @@ function renderHome(){
       <button class="course" data-a="basics"><span class="hic">${pieceHTML('K')}</span><span class="cn"><b>The Basics</b><small>${d.length}/${LESSONS.length} lessons</small><span class="bar"><i style="width:${d.length/LESSONS.length*100}%"></i></span></span></button>
       ${THEME_ORDER.filter(t=>themeStats(A,t).total>=5).map(t=>{const st=themeStats(A,t);return`<button class="course${(A.weak[t]||0)>=1?' weak':''}" data-course="${t}"><span class="hic">${pieceHTML(THEMES[t].icon)}</span><span class="cn"><b>${THEMES[t].name}</b><small>${st.solved}/${st.total} puzzles${st.rate!=null&&st.a>=3?` · ${Math.round(st.rate*100)}% clean`:''}${(A.weak[t]||0)>=1?' · needs practice':''}</small><span class="bar"><i style="width:${st.total?st.solved/st.total*100:0}%"></i></span></span></button>`;}).join('')}
     </div>`;
+  }else if(HOME.view==='friends'){
+    v.innerHTML=friendsHTML();
   }else if(HOME.view==='coaches'){
     const cur=coachOf(),say=HOME.coachSay&&cur?HOME.coachSay:null;
     v.innerHTML=`${vhead('Coaches')}<p class="lead">Tap a coach to pick him. Your coach gives you pointers in games against the computer, shows what you missed, and talks you through every Game Review.</p>
@@ -3456,6 +3475,8 @@ $('home').addEventListener('click',e=>{
   else if(a==='board'||a==='stats'||a==='how'||a==='learn'||a==='basics')openHome(a);
   else if(a==='train')startSession(null);
   else if(a==='coaches'){HOME.view='coaches';HOME.coachSay=null;renderHome();}
+  else if(a==='friends'){HOME.view='friends';renderHome();socialRefresh(true);setTimeout(()=>{const i=$('frSearch');if(i&&matchMedia('(pointer:fine)').matches)i.focus();},50);}
+  else if(a&&a.startsWith('fr-')){friendAction(a,t.dataset);}
   else if(a==='coach-pick'){const id=t.dataset.coach||null;HOME.pickT=Date.now();
     if(id&&id!=='gotham'&&HOME.levyArmed&&!VAPORIZED.has(id)){ // he told you to pick him... GothamChess gets jealous
       HOME.levyEvil=true;HOME.levyArmed=false;store.set('coach',id);HOME.sayBy=COACHES.find(c=>c.id==='gotham');HOME.coachSay='YOU PICKED THE WRONG COACH.';renderHome();levyZapCard(id);return;}
@@ -4043,7 +4064,7 @@ function openProfile(key){
   }else if(key&&key.uid){ // a real signed-in player
     const isTop=top===rows.find(x=>x.uid===key.uid);
     h=`<div class="phead">${key.photo?`<span class="av big"><img src="${esc(key.photo)}" alt="" referrerpolicy="no-referrer"></span>`:avatar({id:'u'+key.uid,name:key.name||'?',col:'#6b5a3e'})}
-      <div class="pid"><h2>${esc(key.name||'Player')}${profBadges({beatChuck:key.chuck},isTop)}</h2>${rankBadge(key.rating||800)}${LIVE_REAL[key.uid]?`<button class="btn sm lvbtn" data-watch="1"><span class="bdg live"><i></i>LIVE</span> Watch</button>`:''}</div><div class="prt"><b>${key.rating||800}</b><small>rating</small></div></div>
+      <div class="pid"><h2>${esc(key.name||'Player')}${profBadges({beatChuck:key.chuck},isTop)}</h2>${rankBadge(key.rating||800)}${LIVE_REAL[key.uid]?`<button class="btn sm lvbtn" data-watch="1"><span class="bdg live"><i></i>LIVE</span> Watch</button>`:''}${friendBtns(pkey({uid:key.uid}),key.name||'Player')}</div><div class="prt"><b>${key.rating||800}</b><small>rating</small></div></div>
       <div class="ptiles"><div><b>${key.games||0}</b><small>Games</small></div><div><b>${key.crowns||0}</b><small>Crowns</small></div><div><b>#${rows.indexOf(rows.find(x=>x.uid===key.uid))+1}</b><small>World rank</small></div></div>
       <h3>Recent matches</h3><div id="pubHist"><div class="empty searching"><div class="spin"></div><span>Loading match history…</span></div></div>`;
     const uid=key.uid;PROF_OWNER=key.name||'Player';
@@ -4064,7 +4085,7 @@ function openProfile(key){
     const ms=mine.concat(fakeMatches(M,12).map(m=>({...m,sim:true,owner:M.name,ownerR:M.rating}))).sort((a,b)=>b.t-a.t).slice(0,12);PROF_OWNER=M.name;
     const md=modeById(M.favMode),pct=Math.round(M.w/Math.max(1,M.games)*100);
     h=`<div class="phead">${avatar({id:'p'+(M.ref.id||M.name),name:M.name,col:M.col})}<div class="pid"><h2>${esc(M.name)} <span class="flag">${M.flag}</span>${profBadges(M,isTop)}</h2>${rankBadge(M.rating)}
-        <small><i class="odot ${M.online||fakeLiveMap()[M.name]?'on':''}"></i><span>${fakeLiveMap()[M.name]?'Playing a game now':M.online||fakeLiveMap()[M.name]?'Online now':'Last seen '+M.seen+'m ago'}</span></small>${fakeLiveMap()[M.name]?`<button class="btn sm lvbtn" data-watch="1"><span class="bdg live"><i></i>LIVE</span> Watch</button>`:''}</div><div class="prt"><b>${M.rating}</b><small>rating</small></div></div>
+        <small><i class="odot ${M.online||fakeLiveMap()[M.name]?'on':''}"></i><span>${fakeLiveMap()[M.name]?'Playing a game now':M.online||fakeLiveMap()[M.name]?'Online now':'Last seen '+M.seen+'m ago'}</span></small>${fakeLiveMap()[M.name]?`<button class="btn sm lvbtn" data-watch="1"><span class="bdg live"><i></i>LIVE</span> Watch</button>`:''}${M.ref.id?friendBtns(pkey({id:M.ref.id}),M.name):''}</div><div class="prt"><b>${M.rating}</b><small>rating</small></div></div>
       ${sparkSVG(pts)}<div class="sparkl"><small>30 days ago</small><small>Peak ${peak}</small><small>Now</small></div>
       <div class="ptiles"><div><b>${M.games.toLocaleString()}</b><small>Games</small></div><div><b>${M.w.toLocaleString()}·${M.l.toLocaleString()}·${M.d.toLocaleString()}</b><small>W · L · D</small></div><div><b>${pct}%</b><small>Wins</small></div><div><b>${M.crowns}</b><small>Crowns</small></div></div>
       <div class="pinfo"><span><small>Member since</small><b>${M.joined.toLocaleDateString(undefined,{month:'short',year:'numeric'})}</b></span><span><small>Favourite opening</small><b>${esc(M.fav)}</b></span><span><small>Plays mostly</small><b>${esc(md.name)}${md.t?' '+md.sub:''}</b></span></div>
@@ -4076,6 +4097,7 @@ $('profOv').addEventListener('click',e=>{
   if(e.target===$('profOv')||e.target.closest('[data-p="close"]')){$('profOv').classList.remove('on');return;}
   const l=e.target.closest('[data-prof-id]');if(l){openProfile(l.dataset.profId);return;}
   if(e.target.closest('[data-watch]')){watchLive(PROF_KEY);return;}
+  const fa=e.target.closest('[data-a^="fr-"]');if(fa){friendAction(fa.dataset.a,fa.dataset);return;}
   const pm=e.target.closest('[data-pm]');if(pm)reviewMatch(+pm.dataset.pm,PROF_OWNER);
 });
 /* ================= LIVE GAMES: watch anyone on the leaderboard who's playing right now ================= */
@@ -4122,51 +4144,221 @@ function liveBoardHTML(P,flip){
   return`<div class="lvb">${h}</div>`;
 }
 const LIVE_END={mate:'checkmate',checkmate:'checkmate',resign:'resignation',time:'time',draw:'draw',stalemate:'stalemate',rep:'repetition',abandon:'abandoned',idle:'inactivity'};
-function watchLive(x){
+function watchLive(x){ // watch on the real game board: no moving, just Menu and the arrows to look back
   if(!x)return;
-  WATCH=null;
-  if(x.real||x.uid){WATCH={real:true,uid:x.uid,name:x.name||'Player',rating:x.rating||null,g:null,err:null,t:0};}
+  let W;
+  if(x.real||x.uid)W={real:true,uid:x.uid,name:x.name||'Player',g:null,t:0};
   else{
     const M=fakeMeta(typeof x==='string'?{id:x}:x.ref?x.ref:x.id==='chuck'?{id:'chuck'}:{id:x.id});const L=fakeLiveMap()[M.name];
     if(!L){$('liveBody').innerHTML='<div class="empty">That game just finished. It\'s in their match history now.</div>';$('liveOv').classList.add('on');return;}
-    WATCH={real:false,M,L,key:L.m.owner+':'+L.m.t};
+    W={real:false,L,key:L.m.owner+':'+L.m.t};
   }
-  $('profOv').classList.remove('on');$('liveOv').classList.add('on');
-  $('liveBody').innerHTML='<div class="empty searching"><div class="spin"></div><span>Joining the game…</span></div>';
-  setTimeout(()=>{if(!WATCH)return;
-    if(!WATCH.real&&!SIM_CACHE[WATCH.key]){try{simSave(WATCH.key,simMatch(WATCH.L.m));}catch(e){console.warn(e);}}
-    drawLive(true);},40);
+  if(gameInProgress()&&!confirm('Leave your current game to watch this one?'))return;
+  $('profOv').classList.remove('on');$('liveOv').classList.remove('on');$('home').classList.remove('on');
+  startGame('w','friend','casual');
+  S.autoFlip=false;S.chat=null;S.spectate=W;S.over={type:'review',winner:null,how:'review'};S.busy=false;S.clockOn=false;
+  S.card={q:null,title:'Joining the game…',text:'Connecting you to the game.'};
+  render();
+  setTimeout(()=>{if(S.spectate!==W)return;if(!W.real&&!SIM_CACHE[W.key]){try{simSave(W.key,simMatch(W.L.m));}catch(e){console.warn(e);}}specTick(true);},40);
 }
-async function drawLive(first){
-  const W=WATCH;if(!W||!$('liveOv').classList.contains('on'))return;
-  let white,black,mv,st,n,over=null,mode,flip,status;
+function specApply(W,mv,st,n,first){
+  if(!W.started){W.started=true;
+    if(st&&st.b){G.b=st.b.split('').map(x=>x==='.'?'':x);G.w=st.w!==false;G.cr=st.cr|0;G.ep=st.ep==null?-1:st.ep;G.kw=G.b.indexOf('K');G.kb=G.b.indexOf('k');WALLS=st.wl?Uint8Array.from(st.wl):null;}
+    S.startState=snapState();S.keys=[posKey()];}
+  const all=String(mv||'').split(' ').filter(Boolean).slice(0,n);let added=0;
+  for(let k=S.hist.length;k<all.length;k++){
+    const t=all[k],from=sqi(t.slice(0,2)),to=sqi(t.slice(2,4)),pr=t[4]||'';
+    const L=legal(false),m=L.find(x=>x.from===from&&x.to===to&&(!x.promo||String(x.promo).toLowerCase()===(pr||'q')));
+    if(!m)break;
+    const sn=san(m,L);make(m);S.hist.push({m,san:sn,snap:snapState(),chk:inCheck(G.w)?(G.w?G.kw:G.kb):-1});S.keys.push(posKey());S.last=m;added++;
+  }
+  if(added){S.opening=findOpening(gameSans())||null;if(!first&&S.view==null)sfx(S.last&&S.last.cap?'capture':'move');}
+  return added;
+}
+async function specTick(first){
+  const W=S&&S.spectate;if(!W)return;
+  let names,mv,st,n,over=null,mode,side;
   if(W.real){
-    if(first||Date.now()-W.t>1800){W.t=Date.now();
-      try{const r=await window.ChessCoach.liveGet(W.uid);W.g=r.game;W.err=null;}catch(e){W.err='Couldn\'t reach the game right now.';}}
-    if(WATCH!==W)return;
-    const g=W.g;
-    if(!g){$('liveBody').innerHTML=`<h2>${esc(W.name)}</h2><div class="empty">${W.err||'This game has ended.'}</div>`;return;}
-    const me={n:g.name||W.name,r:g.myR},op={n:g.opp||'Opponent',r:g.oppR};
-    white=g.side==='w'?me:op;black=g.side==='w'?op:me;mv=g.mv;st=g.st;n=1e9;mode=g.mode;flip=g.side==='b';
-    if(g.over)over={winner:g.over.winner,how:LIVE_END[g.over.type]||g.over.type};
-    else if(Date.now()-g.updated>60000)over={winner:null,how:'',gone:true};
+    if(!first&&Date.now()-W.t<1800)return;W.t=Date.now();
+    let r=null;try{r=await window.ChessCoach.liveGet(W.uid);}catch(e){}
+    if(S.spectate!==W)return;
+    if(r)W.g=r.game;const g=W.g;
+    if(!g){if(first){S.card={q:null,title:'Game over',text:`${esc(W.name)}'s game has ended.`};render();}else if(!W.ended){W.ended=true;S.card={q:null,title:'Game over',text:'The game has ended.'};render();}return;}
+    const me=`${g.name||W.name}${g.myR?' ('+g.myR+')':''}`,op=`${g.opp||'Opponent'}${g.oppR?' ('+g.oppR+')':''}`;
+    names=g.side==='w'?{w:me,b:op}:{w:op,b:me};mv=g.mv;st=g.st;n=1e9;mode=g.mode;side=g.side;
+    if(g.over)over={winner:g.over.winner,how:g.over.type};else if(Date.now()-g.updated>60000)over={winner:null,how:'gone'};
   }else{
     const m=W.L.m,G0=SIM_CACHE[W.key]||{mv:'',winner:null,type:'draw'},plies=G0.mv.split(' ').filter(Boolean).length;
-    const me={n:m.owner,r:m.ownerR},op={n:m.opp.name,r:m.oppR};
-    white=m.side==='w'?me:op;black=m.side==='w'?op:me;mv=G0.mv;st=null;mode=m.mode;flip=m.side==='b';
+    const me=`${m.owner} (${m.ownerR})`,op=`${m.opp.name} (${m.oppR})`;
+    names=m.side==='w'?{w:me,b:op}:{w:op,b:me};mv=G0.mv;st=null;mode=m.mode;side=m.side;
     const f=Math.max(0,Math.min(1,(Date.now()-W.L.t0)/W.L.D));n=Math.floor(plies*f);
-    if(f>=1)over={winner:G0.winner,how:LIVE_END[G0.type]||G0.type};
+    if(f>=1)over={winner:G0.winner,how:G0.type};
   }
-  const P=posAfter(mv,st,n),md=modeById(mode),turnW=P.w;
-  const row=(p,w)=>`<div class="lvp${!over&&turnW===w?' turn':''}"><span>${w?'⚪':'⚫'} ${esc(p.n)}<small>${p.r||''}</small></span></div>`;
-  if(over)status=over.gone?'The game has ended.':over.winner?`${esc((over.winner==='w'?white:black).n)} won${over.how?' by '+esc(over.how):''}.`:`Draw${over.how?' by '+esc(over.how):''}.`;
-  else status=`Move ${Math.floor(P.done/2)+1} · ${esc((turnW?white:black).n)} to move`;
-  $('liveBody').innerHTML=`<h2>${over?'':'<span class="bdg live"><i></i>LIVE</span>'} ${esc(white.n)} vs ${esc(black.n)}</h2><p class="lead small txt">${esc(md.name)}${md.t?' '+md.sub:''} · watching</p>
-    ${row(flip?white:black,flip)}${liveBoardHTML(P,flip)}${row(flip?black:white,!flip)}
-    <div class="lvst">${status}</div><div class="lvmv">${P.sans.slice(-8).map((x,i,a)=>esc(x)).join(' ')}</div>`;
+  if(first){S.names=names;S.flip=side==='b';W.mode=mode;S.mode=modeById(mode||'casual');S.clockOn=false;}
+  const added=specApply(W,mv,st,n,first);
+  if(over&&!W.ended){W.ended=true;S.over={type:'review',winner:over.winner||null,how:over.how==='gone'?'':over.how};sfx('ui');}
+  if(first||added||W.ended&&!W.endDrawn){if(W.ended)W.endDrawn=true;
+    const md=modeById(W.mode||'casual');
+    S.card={q:null,title:W.ended?'Game over':'Watching live',text:W.ended?`${esc(sideName('w'))} vs ${esc(sideName('b'))} has finished. Use the arrows to look back through the moves.`:`${esc(sideName('w'))} vs ${esc(sideName('b'))} · ${esc(md.name)}${md.t?' '+md.sub:''}. You're watching, so you can't move. Use the arrows to look back at earlier moves.`};
+    render();}
 }
-setInterval(()=>{if(WATCH&&$('liveOv').classList.contains('on'))drawLive(false);},1000);
-$('liveOv').addEventListener('click',e=>{if(e.target===$('liveOv')||e.target.closest('[data-lv="close"]')){$('liveOv').classList.remove('on');WATCH=null;}});
+function specDecor(){
+  document.body.classList.toggle('spectating',!!(S&&S.spectate));
+  if(!S||!S.spectate)return;
+  const W=S.spectate,st=$('statusTxt'),sd=$('sideTxt');if(sd)sd.textContent=W.ended?'game over':'watching live';
+  if(st)st.innerHTML=W.ended?esc(endText().title):`<span class="bdg live" style="margin:0 6px 0 0"><i></i>LIVE</span>${esc(sideName(G.w?'w':'b'))} to move`;
+}
+setInterval(()=>{if(S&&S.spectate&&!S.spectate.ended)specTick(false);},1000);
+$('liveOv').addEventListener('click',e=>{if(e.target===$('liveOv')||e.target.closest('[data-lv="close"]'))$('liveOv').classList.remove('on');});
+/* ================= FRIENDS: follow players, friend requests, challenges ================= */
+const pkey=x=>x.uid?'u:'+x.uid:'r:'+x.id;
+function FRD(){const d=store.get('friends',null)||{};return{bots:Array.isArray(d.bots)?d.bots:[],follow:Array.isArray(d.follow)?d.follow:[],pend:Array.isArray(d.pend)?d.pend:[]};}
+const saveFR=d=>store.set('friends',d);
+let FRS={friends:[],incoming:[],outgoing:[],challenges:[],at:0,busy:false,seen:new Set()};
+const myAcct=()=>{const A=window.ChessCoach.authInfo?window.ChessCoach.authInfo():null;return A&&A.user&&!A.user.anon&&!A.user.cf?A.user:null;};
+function friendState(k){
+  if(k.startsWith('r:')){const d=FRD();return d.bots.some(f=>f.k===k)?'friends':d.pend.some(f=>f.k===k)?'sent':null;}
+  const uid=k.slice(2);return FRS.friends.some(f=>f.uid===uid)?'friends':FRS.outgoing.some(f=>f.uid===uid)?'sent':FRS.incoming.some(f=>f.uid===uid)?'incoming':null;
+}
+const isFollowing=k=>FRD().follow.some(f=>f.k===k);
+function friendBtns(k,name){
+  const me=myAcct();if(me&&k==='u:'+me.uid)return'';
+  const st=friendState(k),d=`data-k="${esc(k)}" data-n="${esc(name)}"`;
+  return`<div class="frbtns">${st==='friends'?`<button class="btn sm" disabled>✓ Friends</button><button class="btn sm pri" data-a="fr-challenge" ${d}>Challenge</button>`
+    :st==='sent'?`<button class="btn sm" disabled>Request sent</button>`:st==='incoming'?`<button class="btn sm pri" data-a="fr-accept" ${d}>Accept friend request</button>`
+    :`<button class="btn sm pri" data-a="fr-add" ${d}>Add friend</button>`}
+    <button class="btn sm" data-a="${isFollowing(k)?'fr-unfollow':'fr-follow'}" ${d}>${isFollowing(k)?'Following ✓':'Follow'}</button></div>`;
+}
+const friendBadge=()=>FRS.incoming.length?`<span class="nbadge">${FRS.incoming.length}</span>`:'';
+function friendSummary(){const n=FRD().bots.length+FRS.friends.length;return FRS.incoming.length?`${FRS.incoming.length} friend request${FRS.incoming.length>1?'s':''}`:n?`${n} friend${n>1?'s':''}`:'Follow & challenge players';}
+function playerOf(k){ // what we know about a player right now
+  if(k.startsWith('r:')){const id=k.slice(2);let M=null;try{M=fakeMeta({id});}catch(e){}
+    const L=M?fakeLiveMap()[M.name]:null;return{k,name:M?M.name:'?',rating:M?M.rating:null,online:!!(M&&(M.online||L)),live:!!L,col:M?M.col:'#6b5a3e',ref:id};}
+  const uid=k.slice(2),row=(WORLD.real||[]).find(r=>r.uid===uid);
+  return{k,uid,name:row?row.name:((FRS.friends.concat(FRS.incoming,FRS.outgoing).find(f=>f.uid===uid)||{}).name||'Player'),rating:row?row.rating:null,photo:row&&row.photo,live:!!LIVE_REAL[uid],online:!!LIVE_REAL[uid],real:true};
+}
+function frAvatar(P){return P.photo?`<span class="av"><img src="${esc(P.photo)}" alt="" referrerpolicy="no-referrer"></span>`:avatar({id:'f'+P.k,name:P.name||'?',col:P.col||'#6b5a3e'});}
+function frRow(P,acts){
+  const d=`data-k="${esc(P.k)}" data-n="${esc(P.name)}"`;
+  return`<li class="frrow">${frAvatar(P)}<span class="nm" data-a="fr-profile" ${d}><b>${esc(P.name)}${P.live?`<span class="bdg live" data-a="fr-watch" ${d}><i></i>LIVE</span>`:''}</b><small>${P.real&&!P.live?'':`<i class="fdot ${P.online?'on':''}"></i>${P.live?'Playing a game':P.online?'Online':'Offline'}`}${P.rating?` · ${P.rating}`:''}</small></span><span class="acts">${acts(d)}</span></li>`;
+}
+function friendsHTML(){
+  const d=FRD(),me=myAcct(),m=modeById(ONLINE.mode);
+  const friends=d.bots.map(f=>playerOf(f.k)).concat(FRS.friends.map(f=>playerOf('u:'+f.uid)));
+  friends.sort((a,b)=>(b.live-a.live)||(b.online-a.online)||a.name.localeCompare(b.name));
+  const sent=d.pend.map(f=>playerOf(f.k)).concat(FRS.outgoing.map(f=>playerOf('u:'+f.uid)));
+  const inc=FRS.incoming.map(f=>playerOf('u:'+f.uid)),fol=d.follow.map(f=>playerOf(f.k));
+  return`${vhead('Friends')}
+    <p class="lead">Add players as friends, follow them, and challenge them to a game. ${me?'':'<b>Sign in</b> to add real players too (online regulars can be added without an account).'}</p>
+    <input id="frSearch" class="frsearch" placeholder="Find a player by name…" autocomplete="off" spellcheck="false"><ul class="frlist" id="frRes" style="margin-top:8px"></ul>
+    ${inc.length?`<h4 class="fr-sec">Friend requests</h4><ul class="frlist">${inc.map(P=>frRow(P,d=>`<button class="btn sm pri" data-a="fr-accept" ${d}>Accept</button><button class="btn sm" data-a="fr-decline" ${d}>Decline</button>`)).join('')}</ul>`:''}
+    <h4 class="fr-sec">Friends (${friends.length})</h4>
+    ${friends.length?`<div class="opt"><div class="lab">Challenge time control</div><div class="seg sm wrap">${MODES.map(x=>`<button data-a="fr-mode" data-v="${x.id}" class="${ONLINE.mode===x.id?'on':''}">${x.name}<small>${x.sub}</small></button>`).join('')}</div></div>
+    <ul class="frlist">${friends.map(P=>frRow(P,d=>`<button class="btn sm pri" data-a="fr-challenge" ${d}>Challenge</button><button class="btn sm ghost" data-a="fr-remove" ${d} title="Remove friend">✕</button>`)).join('')}</ul>`
+      :'<div class="empty">No friends yet. Search for a player above, or open someone\'s profile on the leaderboard and tap <b>Add friend</b>.</div>'}
+    ${sent.length?`<h4 class="fr-sec">Sent requests</h4><ul class="frlist">${sent.map(P=>frRow(P,()=>'<small style="color:#a89a85">Waiting…</small>')).join('')}</ul>`:''}
+    <h4 class="fr-sec">Following (${fol.length})</h4>
+    ${fol.length?`<ul class="frlist">${fol.map(P=>frRow(P,d=>(P.live?`<button class="btn sm pri" data-a="fr-watch" ${d}>Watch</button>`:'')+`<button class="btn sm" data-a="fr-unfollow" ${d}>Unfollow</button>`)).join('')}</ul>`
+      :'<div class="empty">Follow players to keep an eye on them and watch their games live.</div>'}`;
+}
+function frSearch(q){
+  const el=$('frRes');if(!el)return;q=String(q||'').trim().toLowerCase();
+  if(q.length<2){el.innerHTML='';return;}
+  const me=myAcct(),rows=worldRows(WORLD.real).filter(x=>(x.name||'').toLowerCase().includes(q)&&!(me&&x.uid===me.uid)).slice(0,8);
+  el.innerHTML=rows.length?rows.map(x=>{const k=x.uid?'u:'+x.uid:'r:'+x.id,P=playerOf(k);return frRow(P,()=>friendBtns(k,P.name).replace('<div class="frbtns">','').replace(/<\/div>$/,''));}).join('')
+    :'<div class="empty">No players found with that name.</div>';
+}
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='frSearch')frSearch(e.target.value);});
+function frToast(msg){const t=$('frToast');t.innerHTML=msg;t.classList.add('on');clearTimeout(frToast.t);frToast.t=setTimeout(()=>t.classList.remove('on'),3800);}
+function frRedraw(){if(homeOpen()&&HOME.view==='friends'){const q=$('frSearch')?$('frSearch').value:'';renderHome();const i=$('frSearch');if(i&&q){i.value=q;frSearch(q);}}
+  else if(homeOpen()&&HOME.view==='main')renderHome();
+  if($('profOv').classList.contains('on')&&PROF_KEY)openProfileKeep();}
+function openProfileKeep(){const sc=$('profOv').querySelector('.modal').scrollTop;openProfile(PROF_KEY);$('profOv').querySelector('.modal').scrollTop=sc;}
+async function socialRefresh(force){
+  const me=myAcct(),CCx=window.ChessCoach;
+  if(!me||!CCx.social){if(FRS.friends.length||FRS.incoming.length){FRS={...FRS,friends:[],incoming:[],outgoing:[],challenges:[]};}return;}
+  if(FRS.busy||(!force&&Date.now()-FRS.at<10000))return;
+  FRS.busy=true;
+  try{const r=await CCx.social('get');const before=FRS.incoming.length+':'+FRS.friends.length+':'+FRS.outgoing.length;
+    Object.assign(FRS,{friends:r.friends||[],incoming:r.incoming||[],outgoing:r.outgoing||[],challenges:r.challenges||[],at:Date.now()});
+    for(const c of FRS.challenges){if(FRS.seen.has(c.id))continue;FRS.seen.add(c.id);
+      showInvite(c.name,c.mode,()=>{CCx.social('dismiss',{id:c.id}).catch(()=>{});if(gameInProgress()&&!confirm('Leave your current game to play '+c.name+'?'))return;$('home').classList.remove('on');ONLINE.mode=c.mode||ONLINE.mode;openOnline(c.code);},
+        ()=>{CCx.social('dismiss',{id:c.id}).catch(()=>{});});break;}
+    if(before!==FRS.incoming.length+':'+FRS.friends.length+':'+FRS.outgoing.length||force)frRedraw();
+  }catch(e){}finally{FRS.busy=false;}
+}
+function showInvite(name,mode,accept,decline){
+  const P=$('invPop'),md=modeById(mode||'blitz5');
+  P.innerHTML=`<p>Your friend <b>${esc(name)}</b> has invited you to a ${esc(md.name)}${md.t?' '+esc(md.sub):''} match!</p><div class="ib"><button class="btn pri" data-iv="yes">Accept</button><button class="btn" data-iv="no">Decline</button></div>`;
+  P.classList.add('on');sfx('good');clearTimeout(showInvite.t);
+  const close=()=>{P.classList.remove('on');P.onclick=null;};
+  P.onclick=e=>{const b=e.target.closest('[data-iv]');if(!b)return;close();(b.dataset.iv==='yes'?accept:decline)();};
+  showInvite.t=setTimeout(()=>{if(P.classList.contains('on')){close();decline();}},30000);
+}
+function startFriendGame(id,mode){
+  const g=ghostFor(id);if(!g)return;
+  $('home').classList.remove('on');$('profOv').classList.remove('on');$('onlineOv').classList.remove('on');
+  if(ONLINE.stage!=='idle')onlineStop(true);ONLINE.stage='idle';
+  GHOST=g;ghostStart(Math.random()<.5?'w':'b',mode);if(!ratedAcct()){S.friendly=true;S.ghostUnrated=true;}
+  S.chat={text:`${esc(g.name)} accepted your challenge. Good luck!`};render();
+}
+async function challengeFriend(k,name){
+  const mode=ONLINE.mode;
+  if(k.startsWith('r:')){
+    const P=playerOf(k);
+    if(!P.online){frToast(`${esc(name)} is offline right now. Try again later.`);return;}
+    if(P.live){frToast(`${esc(name)} is in the middle of a game. Try again in a few minutes.`);return;}
+    if(gameInProgress()&&!confirm('Leave your current game?'))return;
+    frToast(`Challenge sent to <b>${esc(name)}</b>. Waiting for them to accept…`);
+    const ok=Math.random()<(k==='r:chuck'?.5:.85);
+    setTimeout(()=>{if(ok)startFriendGame(k.slice(2),mode);else frToast(`${esc(name)} declined your challenge.`);},2000+Math.random()*3500);
+    return;}
+  const CCx=window.ChessCoach;
+  if(gameInProgress()&&!confirm('Leave your current game?'))return;
+  ONLINE.color='r';openOnline();await onlineHost(false);
+  for(let i=0;i<60&&!(ONLINE.stage==='invite'&&ONLINE.code);i++)await new Promise(r=>setTimeout(r,250));
+  if(!(ONLINE.stage==='invite'&&ONLINE.code)){frToast('Couldn\'t set up the game. Try again.');return;}
+  try{await CCx.social('challenge',{to:k.slice(2),code:ONLINE.code,mode});frToast(`Invite sent to <b>${esc(name)}</b>. The game starts as soon as they accept.`);}
+  catch(e){frToast('Couldn\'t send the invite. Check your connection.');}
+}
+function friendAction(a,ds){
+  const k=ds.k||'',name=ds.n||'Player',CCx=window.ChessCoach;
+  if(a==='fr-mode'){ONLINE.mode=ds.v;store.set('onlineMode',ONLINE.mode);frRedraw();return;}
+  if(a==='fr-profile'){if(k.startsWith('r:'))openProfile(k.slice(2));else{const row=(WORLD.real||[]).find(r=>r.uid===k.slice(2));openProfile(row?{...row,real:true}:{uid:k.slice(2),name,real:true});}return;}
+  if(a==='fr-watch'){if(k.startsWith('r:'))watchLive(k.slice(2));else watchLive({uid:k.slice(2),name,real:true});return;}
+  if(a==='fr-challenge'){challengeFriend(k,name);return;}
+  const d=FRD();
+  if(a==='fr-follow'){if(!isFollowing(k)){d.follow.push({k,name,t:Date.now()});saveFR(d);}frToast(`You're following <b>${esc(name)}</b>.`);frRedraw();return;}
+  if(a==='fr-unfollow'){d.follow=d.follow.filter(f=>f.k!==k);saveFR(d);frRedraw();return;}
+  if(k.startsWith('r:')){
+    if(a==='fr-add'&&!friendState(k)){ // online regulars decide for themselves, and don't always say yes
+      const P=playerOf(k),chance=k==='r:chuck'?.15:(ROSTER.find(b=>'r:'+b.id===k)||{}).sloppy?.8:.6;
+      d.pend.push({k,name,t:Date.now(),at:Date.now()+(P.online?4000+Math.random()*30000:60000+Math.random()*240000),ok:Math.random()<chance});saveFR(d);
+      frToast(`Friend request sent to <b>${esc(name)}</b>.`);frRedraw();}
+    else if(a==='fr-remove'){if(!confirm(`Remove ${name} from your friends?`))return;d.bots=d.bots.filter(f=>f.k!==k);saveFR(d);frRedraw();}
+    return;}
+  const me=myAcct();if(!me){frToast('Sign in to add real players as friends.');return;}
+  const uid=k.slice(2),done=p=>p.then(()=>socialRefresh(true)).catch(()=>frToast('Something went wrong. Check your connection and try again.'));
+  if(a==='fr-add'){done(CCx.social('request',{to:uid,toName:name}));FRS.outgoing.push({uid,name});frToast(`Friend request sent to <b>${esc(name)}</b>.`);frRedraw();}
+  else if(a==='fr-accept'){done(CCx.social('respond',{from:uid,accept:true}));FRS.incoming=FRS.incoming.filter(f=>f.uid!==uid);FRS.friends.push({uid,name});frToast(`You and <b>${esc(name)}</b> are now friends!`);frRedraw();}
+  else if(a==='fr-decline'){done(CCx.social('respond',{from:uid,accept:false}));FRS.incoming=FRS.incoming.filter(f=>f.uid!==uid);frRedraw();}
+  else if(a==='fr-remove'){if(!confirm(`Remove ${name} from your friends?`))return;done(CCx.social('remove',{to:uid}));FRS.friends=FRS.friends.filter(f=>f.uid!==uid);frRedraw();}
+}
+let FR_INV=Date.now();
+setInterval(()=>{
+  // online regulars answer friend requests
+  const d=FRD(),now=Date.now();let changed=false;
+  for(const p of d.pend.slice()){if(p.at>now)continue;d.pend=d.pend.filter(x=>x!==p);changed=true;
+    if(p.ok){if(!d.bots.some(f=>f.k===p.k))d.bots.push({k:p.k,name:p.name,t:now});frToast(`<b>${esc(p.name)}</b> accepted your friend request!`);sfx('good');}
+    else frToast(`<b>${esc(p.name)}</b> declined your friend request.`);}
+  if(changed){saveFR(d);frRedraw();}
+  socialRefresh(false);
+  // now and then an online friend invites you to play
+  if(d.bots.length&&now-FR_INV>180000&&!gameInProgress()&&!(S&&S.spectate&&!S.spectate.ended)&&ONLINE.stage==='idle'&&!$('invPop').classList.contains('on')&&!document.hidden&&Math.random()<.03){
+    const on=d.bots.map(f=>playerOf(f.k)).filter(P=>P.online&&!P.live);
+    if(on.length){FR_INV=now;const P=on[Math.floor(Math.random()*on.length)],mode=['blitz3','blitz5','blitz5','rapid','bullet'][Math.floor(Math.random()*5)];
+      showInvite(P.name,mode,()=>startFriendGame(P.ref,mode),()=>{});}}
+},2000);
 // share your own online game so people can watch it from the leaderboard
 let LIVE_PUSH={key:'',t:0,busy:false};
 setInterval(()=>{
@@ -4426,6 +4618,13 @@ function ghostMake(){
   if(pool.length<3)pool=all.filter(b=>Math.abs(b.rating-me)<=125);
   if(pool.length)pick=pool[Math.floor(Math.random()*pool.length)];
   if(pick)elo=pick.rating;
+  return ghostFromPick(pick,elo);
+}
+function ghostFor(id){ // a game against one particular online regular (a friend)
+  if(id==='chuck')return chuckBot();
+  const pick=rosterNow().find(b=>b.id===id);return pick?ghostFromPick(pick,pick.rating):null;
+}
+function ghostFromPick(pick,elo){
   if(pick&&pick.sloppy){const z=pick.slop; // a beginner: shallow, noisy, and often just plays something random
     return {id:'ghost',ghost:true,rid:pick.id,name:pick.name,elo,col:REMOTE.col,tag:'Online player',
       depth:1,noise:260+z*180,rand:.2+z*.18,book:0,aggr:.4+z*.4,think:[500+Math.random()*700,2200+Math.random()*3000],lines:QUIET_LINES};}
@@ -4699,11 +4898,11 @@ if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.ser
 </script>
 <script type="module">
 // Google sign-in: your rating and game record follow your Google account across devices.
-import {signIn,signInUser,authMsg,saveAccountProgress,saveProgress,progressOf,fetchOldProgress,markOldProgressDone,mountAccount,onAuth,loadPlayer,savePlayer,recordChessGame,publishLeaderboard,fetchLeaderboard,publishHistory,fetchHistory,livePost,liveList,liveGet,state,myUid,onlineCreate,onlineJoin,onlineFindPublic,onlineSend,onlinePing,onlineClose,onlineWatch} from '../auth.js?v=fb3';
+import {signIn,signInUser,authMsg,saveAccountProgress,saveProgress,progressOf,fetchOldProgress,markOldProgressDone,mountAccount,onAuth,loadPlayer,savePlayer,recordChessGame,publishLeaderboard,fetchLeaderboard,publishHistory,fetchHistory,livePost,liveList,liveGet,social,state,myUid,onlineCreate,onlineJoin,onlineFindPublic,onlineSend,onlinePing,onlineClose,onlineWatch} from '../auth.js?v=fb4';
 const CC=window.ChessCoach;let chess=null;
 CC.authInfo=()=>({configured:state.configured,user:state.user});
 CC.dbReady=()=>state.ready&&!state.error;
-CC.signInUser=signInUser;CC.authMsg=authMsg;CC.fetchLeaderboard=fetchLeaderboard;CC.fetchHistory=fetchHistory;CC.livePost=livePost;CC.liveList=liveList;CC.liveGet=liveGet;
+CC.signInUser=signInUser;CC.authMsg=authMsg;CC.fetchLeaderboard=fetchLeaderboard;CC.fetchHistory=fetchHistory;CC.livePost=livePost;CC.social=social;CC.liveList=liveList;CC.liveGet=liveGet;
 const pubHist=()=>{if(state.user&&!state.user.anon&&CC.myMatches)publishHistory(CC.myMatches(30)).catch(e=>console.warn('history',e));};
 CC.signIn=signIn;CC.online={create:onlineCreate,join:onlineJoin,findPublic:onlineFindPublic,send:onlineSend,ping:onlinePing,close:onlineClose,watch:onlineWatch,uid:myUid};
 const publish=()=>publishLeaderboard({guestName:CC.netName?CC.netName():'',rating:CC.getRating(),games:chess?(chess.games||0)+(chess.online||0):(CC.onlineCount?CC.onlineCount():0),crowns:CC.totalCrowns?CC.totalCrowns():0,chuck:CC.beatChuck?CC.beatChuck():false}).catch(e=>console.warn('leaderboard',e));
@@ -4780,7 +4979,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-10zz';
+const GAME_VERSION='2026-12-11a';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();

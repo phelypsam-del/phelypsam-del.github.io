@@ -178,6 +178,47 @@ export default {
         const games = results.map(r => { const g = JSON.parse(r.data); return { uid: g.uid, name: g.name, opp: g.opp, mode: g.mode, over: g.over, updated: r.updated }; }).filter(g => !g.over);
         return new Response(JSON.stringify({ games, now }), { headers: hdr });
       }
+      if (path === '/social' && req.method === 'POST') { // friends, friend requests and challenges between signed-in players
+        const claims = await firebaseClaims(req);
+        if (!claims || !['google.com', 'password'].includes((claims.firebase || {}).sign_in_provider)) return err(req, 'signed-out', 401);
+        const me = claims.sub, b = await req.json().catch(() => ({})) || {}, now = Date.now();
+        const str = (v, n) => String(v == null ? '' : v).slice(0, n), name = str(b.name, 24) || 'Player', to = str(b.to, 128);
+        const op = b.op;
+        if (op === 'request') {
+          if (!to || to === me) return err(req, 'bad-user');
+          const back = await env.DB.prepare('SELECT status FROM friends WHERE a=? AND b=?').bind(to, me).first();
+          if (back) { await env.DB.prepare("UPDATE friends SET status='friends', b_name=?, t=? WHERE a=? AND b=?").bind(name, now, to, me).run(); return json(req, { ok: true, friends: true }); }
+          await env.DB.prepare("INSERT INTO friends(a,b,a_name,b_name,status,t) VALUES(?,?,?,?,'pending',?) ON CONFLICT(a,b) DO NOTHING").bind(me, to, name, str(b.toName, 24), now).run();
+          return json(req, { ok: true });
+        }
+        if (op === 'respond') {
+          const from = str(b.from, 128);
+          if (b.accept) await env.DB.prepare("UPDATE friends SET status='friends', b_name=?, t=? WHERE a=? AND b=? AND status='pending'").bind(name, now, from, me).run();
+          else await env.DB.prepare("DELETE FROM friends WHERE a=? AND b=? AND status='pending'").bind(from, me).run();
+          return json(req, { ok: true });
+        }
+        if (op === 'remove') { await env.DB.prepare('DELETE FROM friends WHERE (a=? AND b=?) OR (a=? AND b=?)').bind(me, to, to, me).run(); return json(req, { ok: true }); }
+        if (op === 'challenge') {
+          const ok = await env.DB.prepare("SELECT 1 FROM friends WHERE status='friends' AND ((a=? AND b=?) OR (a=? AND b=?))").bind(me, to, to, me).first();
+          if (!ok) return err(req, 'not-friends', 403);
+          const code = str(b.code, 8); if (!/^[A-Z0-9]{6}$/.test(code)) return err(req, 'bad-code');
+          await env.DB.prepare('DELETE FROM challenges WHERE (frm=? AND to_uid=?) OR t<?').bind(me, to, now - 600e3).run();
+          await env.DB.prepare('INSERT INTO challenges(frm,frm_name,to_uid,code,mode,t) VALUES(?,?,?,?,?,?)').bind(me, name, to, code, str(b.mode, 12), now).run();
+          return json(req, { ok: true });
+        }
+        if (op === 'dismiss') { await env.DB.prepare('DELETE FROM challenges WHERE id=? AND to_uid=?').bind(parseInt(b.id) || 0, me).run(); return json(req, { ok: true }); }
+        if (op === 'get') {
+          const { results: fr } = await env.DB.prepare('SELECT a,b,a_name,b_name,status,t FROM friends WHERE a=? OR b=? LIMIT 400').bind(me, me).all();
+          const { results: ch } = await env.DB.prepare('SELECT id,frm,frm_name,code,mode,t FROM challenges WHERE to_uid=? AND t>? ORDER BY t DESC LIMIT 5').bind(me, now - 150e3).all();
+          const other = r => (r.a === me ? { uid: r.b, name: r.b_name } : { uid: r.a, name: r.a_name });
+          return json(req, {
+            friends: fr.filter(r => r.status === 'friends').map(r => ({ ...other(r), t: r.t })),
+            incoming: fr.filter(r => r.status === 'pending' && r.b === me).map(r => ({ uid: r.a, name: r.a_name, t: r.t })),
+            outgoing: fr.filter(r => r.status === 'pending' && r.a === me).map(r => ({ uid: r.b, name: r.b_name, t: r.t })),
+            challenges: ch.map(c => ({ id: c.id, uid: c.frm, name: c.frm_name, code: c.code, mode: c.mode, t: c.t })), now });
+        }
+        return err(req, 'bad-op');
+      }
       if (path === '/' ) return json(req, { ok: true, service: 'Hammerfall Games accounts' });
       return err(req, 'not-found', 404);
     } catch (e) {

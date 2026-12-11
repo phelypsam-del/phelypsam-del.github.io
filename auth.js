@@ -239,6 +239,15 @@ export async function livePost(g) {
   const r = await fetch(`${ACCT_API}/live`, { method: 'POST', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: JSON.stringify({ ...g, name: state.user.name || g.name }), keepalive: true });
   return r.ok;
 }
+// Friends, friend requests and challenges (kept on the accounts server)
+export async function social(op, body = {}) {
+  const u = auth && auth.currentUser;
+  if (!u || u.isAnonymous || !state.user || state.user.anon) throw new Error('signed-out');
+  const t = await u.getIdToken();
+  const r = await fetch(`${ACCT_API}/social`, { method: 'POST', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, op, name: state.user.name || 'Player' }) });
+  if (!r.ok) throw new Error('social ' + r.status);
+  return r.json();
+}
 export async function liveList() { const r = await fetch(`${ACCT_API}/live`, { cache: 'no-store' }); if (!r.ok) throw new Error('live ' + r.status); return (await r.json()).games || []; }
 export async function liveGet(uid) { const r = await fetch(`${ACCT_API}/live?id=${encodeURIComponent(uid)}`, { cache: 'no-store' }); if (!r.ok) throw new Error('live ' + r.status); return r.json(); }
 export async function fetchHistory(uid) {
