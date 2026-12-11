@@ -1699,7 +1699,15 @@ function psychicFogCheck(botScore){
   }
   return null;
 }
+const signedIn=()=>!!store.ns;
+function needSignIn(what){ // playing the computer (and rated online games) needs an account
+  $('liveBody').innerHTML=`<h2 style="margin:0 0 8px">Sign in to play</h2><p class="lead">${what} Signing in is free: use Google, or just pick a username and password. Your rating, crowns and games are saved to your account.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn pri" data-lv="signin">Sign in</button><button class="btn" data-lv="close">Not now</button></div>
+    <p class="lead small txt" style="margin-top:12px">Without an account you can still play Pass &amp; play, puzzles and lessons, and casual (unrated) online games.</p>`;
+  $('liveOv').classList.add('on');
+}
 function startGame(side,botId,modeId){
+  if(!['friend','remote','ghost'].includes(botId)&&!signedIn()){needSignIn('You need to be signed in to play the computer.');return;}
   if(botId==='mking'){location.href='realistic/?side='+(side==='r'?(Math.random()<.5?'w':'b'):side==='b'?'b':'w')+'&mode='+encodeURIComponent(modeId||'casual');return;} // the Medieval King plays realistic chess (16×16)
   forfeitOnline();if(S.netPend)store.set('netPending',null);
   if(botId!=='remote'&&typeof ONLINE!=='undefined'&&ONLINE.code)onlineStop(true);
@@ -4306,7 +4314,10 @@ function specDecor(){
   if(st)st.innerHTML=W.ended?esc(endText().title):`<span class="bdg live" style="margin:0 6px 0 0"><i></i>LIVE</span>${esc(sideName(G.w?'w':'b'))} to move`;
 }
 setInterval(()=>{if(S&&S.spectate&&!S.spectate.ended)specTick(false);},1000);
-$('liveOv').addEventListener('click',e=>{if(e.target===$('liveOv')||e.target.closest('[data-lv="close"]'))$('liveOv').classList.remove('on');});
+try{if(new URLSearchParams(location.search).get('need')==='signin'){history.replaceState(null,'',location.pathname);setTimeout(()=>needSignIn('You need to be signed in to play the computer.'),600);}}catch(e){}
+$('liveOv').addEventListener('click',e=>{
+  if(e.target.closest('[data-lv="signin"]')){$('liveOv').classList.remove('on');openHome('main');setTimeout(()=>{const b=document.querySelector('#homeAccount .hf-in');if(b){b.scrollIntoView({block:'center'});b.click();}},120);return;}
+  if(e.target===$('liveOv')||e.target.closest('[data-lv="close"]'))$('liveOv').classList.remove('on');});
 function lookHTML(){
   const bt=store.get('boardTheme','classic'),T=BOARD_THEMES.find(x=>x.id===bt)||BOARD_THEMES[0];
   // a little preview position
@@ -5141,7 +5152,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-11m';
+const GAME_VERSION='2026-12-11n';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
