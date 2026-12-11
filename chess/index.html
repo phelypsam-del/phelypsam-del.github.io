@@ -3208,9 +3208,8 @@ function encStart(){const s0=S.startState;if(!s0)return null;
   return b===std&&s0.w&&!s0.wl?null:{b,w:s0.w,cr:s0.cr,ep:s0.ep,wl:s0.wl||null};}
 // strength of an online regular at a rating (same rule as the quick-match players)
 function simStrength(elo,sloppy){
-  if(sloppy||elo<700)return{depth:1,noise:300,rand:.25,book:0,aggr:true};
-  const near=BOTS.slice().sort((a,b)=>Math.abs(a.elo-elo)-Math.abs(b.elo-elo))[0];
-  return{depth:Math.min(near.depth,2),noise:near.noise,rand:near.rand,book:Math.min(1,near.book+.1),aggr:near.aggr};
+  if(sloppy)return{depth:1,noise:300,rand:.25,book:0,aggr:true};
+  const st=strengthFor(elo);return{depth:Math.min(st.depth,2),noise:st.depth>2?Math.min(st.noise,25):st.noise,rand:st.rand,book:st.book,aggr:null};
 }
 function simMatch(m){ // deterministic: the same match always replays the same game
   const saveG=G,saveW=WALLS,saveR=Math.random,rng=mulberry(strHash(m.owner+':'+m.t+':game'));
@@ -4756,15 +4755,23 @@ function ghostFor(id){ // a game against one particular online regular (a friend
   if(id==='chuck')return chuckBot();
   const pick=rosterNow().find(b=>b.id===id);return pick?ghostFromPick(pick,pick.rating):null;
 }
+// how strongly an online player of rating R plays: passes through the built-in bots' own settings (Pip 400, Rosa 750, Benny 1000, Mira 1300, Viktor 1600…)
+// and changes smoothly in between, so two players 100 points apart are always close in strength
+function strengthFor(R){
+  const P=[[200,1,420,.4,0],[400,1,320,.3,0],[750,1,150,.08,.3],[870,1,110,.03,.3],[880,2,300,.03,.4],[1000,2,90,.03,.6],[1300,2,40,0,.9],[1500,2,30,0,.95],[1520,3,90,0,1],[1600,3,25,0,1],[1900,3,8,0,1],[2200,4,12,0,1]];
+  R=Math.max(P[0][0],Math.min(P[P.length-1][0],R));
+  for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1];if(R>=a[0]&&R<=b[0]){const t=(R-a[0])/(b[0]-a[0]),L=(x,y)=>x+(y-x)*t,same=a[1]===b[1];
+    return{depth:same?a[1]:(t<.5?a[1]:b[1]),noise:same?L(a[2],b[2]):(t<.5?a[2]:b[2]),rand:L(a[3],b[3]),book:L(a[4],b[4])};}}
+  return{depth:2,noise:90,rand:0,book:.6};
+}
 function ghostFromPick(pick,elo){
   if(pick&&pick.sloppy){const z=pick.slop; // a beginner: shallow, noisy, and often just plays something random
     return {id:'ghost',ghost:true,rid:pick.id,name:pick.name,elo,col:REMOTE.col,tag:'Online player',
       depth:1,noise:260+z*180,rand:.2+z*.18,book:0,aggr:.4+z*.4,think:[500+Math.random()*700,2200+Math.random()*3000],lines:QUIET_LINES};}
-  // copy the playing strength of the closest built-in opponent
-  const near=BOTS.slice().sort((a,b)=>Math.abs(a.elo-elo)-Math.abs(b.elo-elo))[0];
+  const st=strengthFor(elo);
   const cols=['#5b8fd0','#d0795b','#6fb37d','#a777c9','#c9a64a','#5bb6c9','#c95b7e','#8a9a5b'];
   return {id:'ghost',ghost:true,rid:pick?pick.id:null,name:pick?pick.name:ghostName(),elo,col:REMOTE.col,tag:'Online player',
-    depth:near.depth,noise:near.noise*(.8+Math.random()*.5),rand:near.rand,book:Math.min(1,near.book+.1),aggr:near.aggr,
+    depth:st.depth,noise:st.noise*(.94+Math.random()*.12),rand:st.rand,book:st.book,aggr:null,
     think:[700+Math.random()*600,2600+Math.random()*3400],
     lines:QUIET_LINES};
 }
@@ -5156,7 +5163,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-11q';
+const GAME_VERSION='2026-12-11r';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
