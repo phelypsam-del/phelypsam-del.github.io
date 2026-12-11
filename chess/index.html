@@ -4044,15 +4044,19 @@ function fakeMatchAt(M,k,tEnd0){
     const myR=fakeRatingAt(M.ref,tEnd);
     let opp=null,oppR=0;
     const avail=id=>{if(tEnd<RT1)return true;const S1=schedFor(id);return !S1||schedOn(S1,tEnd-M.gi*.5)&&schedOn(S1,tEnd+.5);}; // the opponent was online for the whole game
+    const rc=mulberry(strHash(M.name+':'+k+':cpu')),cpuPool=tEnd>=RT1&&rc()<.22?BOTS.filter(b=>typeof b.elo==='number'&&(!b.special||b.celeb)&&!b.coachGame&&b.id!=='friend'):null;
     if(!M.chuck&&myR>1380&&r()<.06&&avail('chuck')){opp={name:CHUCK.name,id:'chuck'};oppR=chuckAt(tEnd);}
+    else if(cpuPool&&cpuPool.length){r(); // sometimes they practise against a computer bot near their level (not rated)
+      const near=cpuPool.slice().sort((a,b)=>Math.abs(a.elo-myR)-Math.abs(b.elo-myR)).slice(0,5),B=near[Math.floor(rc()*near.length)];
+      opp={name:B.name,cpu:B.id};oppR=B.elo;}
     else{const on2=others.filter(b=>avail(b.id)),base=on2.length?on2:others,near=base.filter(b=>Math.abs(rosterAt(b,tEnd)-myR)<=220);const pool=near.length?near:base;const o=pool[Math.floor(r()*pool.length)];opp={name:o.name,id:o.id};oppR=rosterAt(o,tEnd);}
     const exp=1/(1+Math.pow(10,(oppR-myR)/400))+(M.chuck?.25:0)-(opp.id==='chuck'?.3:0),x=r();
     const res=x<.06?'D':x<.06+exp*.94?'W':'L';
     const how=res==='D'?['draw by agreement','stalemate','repetition','insufficient material'][Math.floor(r()*4)]:['checkmate','resignation','resignation','time','checkmate'][Math.floor(r()*5)];
     const mode=r()<.6?M.favMode:MODES[Math.floor(r()*MODES.length)].id;
     const P=POPULAR();const op=r()<.25&&M.fav?M.fav:P[Math.floor(r()*P.length)].name;
-    const chg=res==='D'?Math.round((oppR-myR)/60):Math.round((res==='W'?1:-1)*(8+r()*8-(res==='W'?1:-1)*(myR-oppR)/80));
-    return {res,how,opp,oppR,myR,mode,op,moves:Math.floor(16+r()*r()*60+r()*8),t:tEnd*60000,chg,side:r()<.5?'w':'b'};
+    const chg=opp.cpu?0:res==='D'?Math.round((oppR-myR)/60):Math.round((res==='W'?1:-1)*(8+r()*8-(res==='W'?1:-1)*(myR-oppR)/80));
+    return {res,how,opp,oppR,myR,mode:opp.cpu&&r()<.5?'casual':mode,op,moves:Math.floor(16+r()*r()*60+r()*8),t:tEnd*60000,chg,side:r()<.5?'w':'b'};
   }
 }
 // is a generated player in the middle of a game right now? (their next game, which shows up in their history when it ends)
@@ -4088,7 +4092,7 @@ function matchRow(m){
   const M=modeById(m.mode),pr=m.opp.id?`data-prof-id="${m.opp.id}"`:m.opp.me?'data-prof-id="me"':'';
   const ri=(m.mv||m.sim)?PMATCH.push(m)-1:-1;
   return`<li class="pm${ri>=0?' rg':''}"${ri>=0?` data-pm="${ri}" title="Review this game"`:''}><span class="rs ${RESC[m.res][1]}">${RESC[m.res][0]}</span>
-    <span class="pmo"><b ${pr} class="${pr?'plink':''}">${esc(m.opp.name)}</b> <small>${m.oppR||''}</small><small class="pmd">${esc(m.how)} · ${m.moves} moves · ${esc(M.name)}${M.t?' '+M.sub:''}${m.op?' · '+esc(m.op):''}</small></span>
+    <span class="pmo"><b ${pr} class="${pr?'plink':''}">${esc(m.opp.name)}</b> <small>${m.opp.cpu?'Computer · '+((BOTS.find(b=>b.id===m.opp.cpu)||{}).show??m.oppR):m.oppR||''}</small><small class="pmd">${esc(m.how)} · ${m.moves} moves · ${esc(M.name)}${M.t?' '+M.sub:''}${m.op?' · '+esc(m.op):''}</small></span>
     <span class="pmr">${m.chg!=null?`<small class="${m.chg>0?'up':m.chg<0?'dn':''}">${m.chg>0?'+':''}${m.chg}</small>`:''}<small>${ago(m.t)}</small>${ri>=0?'<small class="rv">Review ›</small>':''}</span></li>`;
 }
 function profBadges(x,isTop){return(x.chuck&&x.ref&&x.ref.id==='chuck'?`<span class="bdg bc" title="The legendary chuckisurmom">${CROWN(true)}</span>`:'')+(isTop?'<span class="bdg gl" title="Global Leader: #1 in the world">GL</span>':'')+(x.beatChuck?`<span class="bdg bt" title="Has beaten chuckisurmom">${ic('swords')} chuck</span>`:'');}
@@ -4163,7 +4167,7 @@ function fakeLiveMap(){
   const map={};
   for(const ref of [{id:'chuck'}].concat(ROSTER.map(b=>({id:b.id})))){
     let L=null;try{L=fakeLive(fakeMeta(ref));}catch(e){}
-    if(!L)continue;const a=L.m.owner,o=L.m.opp&&L.m.opp.name;
+    if(!L)continue;const a=L.m.owner,o=L.m.opp&&!L.m.opp.cpu&&L.m.opp.name;
     if(map[a]||(o&&map[o]))continue; // someone can only play one game at a time
     map[a]=L;if(o)map[o]=L;
   }
@@ -4234,7 +4238,7 @@ async function specTick(first){
     if(g.over)over={winner:g.over.winner,how:g.over.type};else if(Date.now()-(W.skew||0)-g.updated>60000)over={winner:null,how:'gone'};
   }else{
     const m=W.L.m,G0=SIM_CACHE[W.key]||{mv:'',winner:null,type:'draw'},plies=G0.mv.split(' ').filter(Boolean).length;
-    const me=`${m.owner} (${m.ownerR})`,op=`${m.opp.name} (${m.oppR})`;
+    const me=`${m.owner} (${m.ownerR})`,op=m.opp.cpu?`${m.opp.name} (bot)`:`${m.opp.name} (${m.oppR})`;
     names=m.side==='w'?{w:me,b:op}:{w:op,b:me};mv=G0.mv;st=null;mode=m.mode;side=m.side;
     const f=Math.max(0,Math.min(1,(Date.now()-W.L.t0)/W.L.D));n=Math.floor(plies*f);
     if(f>=1)over={winner:G0.winner,how:G0.type};
@@ -5075,7 +5079,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-11j';
+const GAME_VERSION='2026-12-11k';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
