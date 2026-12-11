@@ -3137,7 +3137,19 @@ const gameHistory=()=>store.get('history',[])||[];
 function accPct(list){return list.length?Math.round(100*list.reduce((a,h)=>a+Math.max(0,1-Math.min(h.loss||0,400)/400),0)/list.length):null;}
 /* ---- saved games: moves are kept with each history entry so any game can be replayed and reviewed ---- */
 const sqn=i=>'abcdefgh'[i%8]+(8-Math.floor(i/8)),sqi=t=>(8-(+t[1]))*8+'abcdefgh'.indexOf(t[0]);
-function encMoves(){try{return S.hist.map(h=>sqn(h.m.from)+sqn(h.m.to)+(h.m.promo?String(h.m.promo).toLowerCase():'')).join(' ');}catch(e){return'';}}
+function encMoves(){try{return S.hist.map(h=>sqn(h.m.from)+sqn(h.m.to)+(h.m.promo?String(h.m.promo).toLowerCase():h.m.from===h.m.to&&h.m.p?String(h.m.p).toLowerCase():'')).join(' ');}catch(e){return'';}}
+// replay one saved move; Chat-GPT's illegal moves are replayed as they happened (pieces placed, moved anywhere)
+function replayMove(t){
+  const from=sqi(t.slice(0,2)),to=sqi(t.slice(2,4)),pr=t[4]||'';if(from<0||to<0||from>63||to>63)return null;
+  const L=legal(false),m=L.find(x=>x.from===from&&x.to===to&&(!x.promo||String(x.promo).toLowerCase()===(pr||'q')));
+  if(m)return{m,sn:san(m,L)};
+  const W=G.w,cs=c=>W?c.toUpperCase():c.toLowerCase();
+  let p,f={from,to,cap:null};
+  if(from===to){if(!pr)return null;p=cs(pr);f.gpt='spawn';} // a piece appears
+  else{p=G.b[from];if(!p)return null;f.cap=G.b[to]||null;if(pr)f.promo=cs(pr);f.gpt='x';}
+  f.p=p;const P=up(p),sq=sqName(to);
+  return{m:f,sn:from===to?P+'@'+sq:(P==='P'?'abcdefgh'[from&7]+(f.cap?'x':'-')+sq:P+(f.cap?'x':'')+sq)+(f.promo?'='+up(f.promo):'')};
+}
 function encStart(){const s0=S.startState;if(!s0)return null;
   const std='rnbqkbnrpppppppp'+'.'.repeat(32)+'PPPPPPPPRNBQKBNR',b=s0.b.map(x=>x||'.').join('');
   return b===std&&s0.w&&!s0.wl?null:{b,w:s0.w,cr:s0.cr,ep:s0.ep,wl:s0.wl||null};}
@@ -3182,10 +3194,8 @@ function reviewRecord(g,names){
   S.startState=snapState();S.keys=[posKey()];
   let n=0;
   for(const t of String(g.mv).split(' ').filter(Boolean)){
-    const from=sqi(t.slice(0,2)),to=sqi(t.slice(2,4)),pr=t[4]||'';
-    const L=legal(false),m=L.find(x=>x.from===from&&x.to===to&&(!x.promo||String(x.promo).toLowerCase()===(pr||'q')));
-    if(!m)break; // a special-bot effect changed the board here; review up to this point
-    const sn=san(m,L);make(m);S.hist.push({m,san:sn,snap:snapState(),chk:inCheck(G.w)?(G.w?G.kw:G.kb):-1});S.keys.push(posKey());S.last=m;n++;
+    const R=replayMove(t);if(!R)break; // a special-bot effect changed the board here; review up to this point
+    const m=R.m,sn=R.sn;make(m);S.hist.push({m,san:sn,snap:snapState(),chk:inCheck(G.w)?(G.w?G.kw:G.kb):-1});S.keys.push(posKey());S.last=m;n++;
   }
   S.over={type:'review',winner:g.winner||null,how:g.type||''};S.busy=false;S.flip=g.side==='b';
   S.opening=findOpening(gameSans())||null;
@@ -4139,9 +4149,7 @@ function posAfter(mv,st,n){ // the board after n moves of a saved game
     resetPos();
     if(st&&st.b){G.b=st.b.split('').map(x=>x==='.'?'':x);G.w=st.w!==false;G.cr=st.cr|0;G.ep=st.ep==null?-1:st.ep;G.kw=G.b.indexOf('K');G.kb=G.b.indexOf('k');WALLS=st.wl?Uint8Array.from(st.wl):null;}
     for(const t of String(mv||'').split(' ').filter(Boolean).slice(0,n)){
-      const from=sqi(t.slice(0,2)),to=sqi(t.slice(2,4)),pr=t[4]||'';
-      const L=legal(false),m=L.find(x=>x.from===from&&x.to===to&&(!x.promo||String(x.promo).toLowerCase()===(pr||'q')));
-      if(!m)break;out.sans.push(san(m,L));make(m);out.last=m;out.done++;
+      const R=replayMove(t);if(!R)break;const m=R.m;out.sans.push(R.sn);make(m);out.last=m;out.done++;
     }
     out.b=G.b.slice();out.w=G.w;out.chk=inCheck(G.w)?(G.w?G.kw:G.kb):-1;
   }catch(e){console.warn(e);}finally{G=saveG;WALLS=saveW;}
@@ -4180,10 +4188,8 @@ function specApply(W,mv,st,n,first){
     S.startState=snapState();S.keys=[posKey()];}
   const all=String(mv||'').split(' ').filter(Boolean).slice(0,n);let added=0;
   for(let k=S.hist.length;k<all.length;k++){
-    const t=all[k],from=sqi(t.slice(0,2)),to=sqi(t.slice(2,4)),pr=t[4]||'';
-    const L=legal(false),m=L.find(x=>x.from===from&&x.to===to&&(!x.promo||String(x.promo).toLowerCase()===(pr||'q')));
-    if(!m)break;
-    const sn=san(m,L);make(m);S.hist.push({m,san:sn,snap:snapState(),chk:inCheck(G.w)?(G.w?G.kw:G.kb):-1});S.keys.push(posKey());S.last=m;added++;
+    const R=replayMove(all[k]);if(!R)break;
+    const m=R.m,sn=R.sn;make(m);S.hist.push({m,san:sn,snap:snapState(),chk:inCheck(G.w)?(G.w?G.kw:G.kb):-1});S.keys.push(posKey());S.last=m;added++;
   }
   if(added){S.opening=findOpening(gameSans())||null;if(!first&&S.view==null)sfx(S.last&&S.last.cap?'capture':'move');}
   return added;
@@ -4195,11 +4201,11 @@ async function specTick(first){
     if(!first&&Date.now()-W.t<1800)return;W.t=Date.now();
     let r=null;try{r=await window.ChessCoach.liveGet(W.uid);}catch(e){}
     if(S.spectate!==W)return;
-    if(r)W.g=r.game;const g=W.g;
+    if(r){W.g=r.game;W.skew=r.now?Date.now()-r.now:0;}const g=W.g;
     if(!g){if(first){S.card={q:null,title:'Game over',text:`${esc(W.name)}'s game has ended.`};render();}else if(!W.ended){W.ended=true;S.card={q:null,title:'Game over',text:'The game has ended.'};render();}return;}
     const me=`${g.name||W.name}${g.myR?' ('+g.myR+')':''}`,op=`${g.opp||'Opponent'}${g.oppR?' ('+g.oppR+')':''}`;
     names=g.side==='w'?{w:me,b:op}:{w:op,b:me};mv=g.mv;st=g.st;n=1e9;mode=g.mode;side=g.side;
-    if(g.over)over={winner:g.over.winner,how:g.over.type};else if(Date.now()-g.updated>60000)over={winner:null,how:'gone'};
+    if(g.over)over={winner:g.over.winner,how:g.over.type};else if(Date.now()-(W.skew||0)-g.updated>60000)over={winner:null,how:'gone'};
   }else{
     const m=W.L.m,G0=SIM_CACHE[W.key]||{mv:'',winner:null,type:'draw'},plies=G0.mv.split(' ').filter(Boolean).length;
     const me=`${m.owner} (${m.ownerR})`,op=`${m.opp.name} (${m.oppR})`;
@@ -5043,7 +5049,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-11g';
+const GAME_VERSION='2026-12-11h';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
