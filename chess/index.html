@@ -392,13 +392,8 @@ body.trt-theme .sq .coord{color:rgba(255,245,225,.75);text-shadow:0 1px 2px #000
 .hfb .fp>i{position:absolute;inset:4%;display:block;transition:opacity .5s ease}
 .hfb .fp>i>*{width:100%;height:100%;display:block;object-fit:contain}
 .hfb .fp.out>i,.hfb.fade .fp>i{opacity:0}
-.hfcap{position:fixed;left:16px;bottom:12px;max-width:min(60vw,420px);pointer-events:none;font-size:12px;line-height:1.35;color:var(--muted);opacity:.75;transition:opacity .6s}
-.hfcap b{display:block;font-family:Cinzel,Georgia,"Times New Roman",serif;font-size:13px;letter-spacing:.04em;color:#e9dcc4}
-.hfcap.hide{opacity:0}
 html:not([data-menu-theme="gold"]) .hfb .hl{background:color-mix(in srgb,var(--accent) 40%,transparent)}
-html:not([data-menu-theme="gold"]) .hfcap b{color:var(--accent)}
-@media(max-width:640px){.hfcap{font-size:11px;left:12px;bottom:8px}}
-@media(prefers-reduced-motion:reduce){.hfb .fp,.hfb .fp>i,.hfb .hl,.hfcap{transition:none}}
+@media(prefers-reduced-motion:reduce){.hfb .fp,.hfb .fp>i,.hfb .hl{transition:none}}
 .hwrap{position:relative;max-width:980px;margin:0 auto;padding:16px 18px 40px}
 .htop{display:flex;justify-content:space-between;align-items:center;min-height:40px}
 .hlink{color:var(--muted);text-decoration:none;font-size:14px}.hlink:hover{color:var(--text)}
@@ -857,7 +852,6 @@ body.fourd #board::after{content:'4D CHESS · ' attr(data-fd) ' turns left';posi
 
 <div class="home" id="home" aria-label="Knightfall main menu">
   <div class="hbg" aria-hidden="true"><div class="hknight"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" style="color-scheme:light only" viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"><path fill="#000" d="M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21"/><path fill="#000" d="M24 18c.38 2.91-5.55 7.37-8 9-3 2-2.82 4.34-5 4-1.04-.94 1.41-3.04 0-3-1 0 .19 1.23-1 2-1 0-4 1-4-4 0-2 6-12 6-12s1.89-1.9 2-3.5c-.73-1-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.78-2 2.5-3c1 0 1 3 1 3"/><path fill="#ececec" stroke="#ececec" d="M9.5 25.5a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0m5.43-9.75a.5 1.5 30 1 1-.86-.5.5 1.5 30 1 1 .86.5"/><path fill="#ececec" stroke="none" d="m24.55 10.4-.45 1.45.5.15c3.15 1 5.65 2.49 7.9 6.75S35.75 29.06 35.25 39l-.05.5h2.25l.05-.5c.5-10.06-.88-16.85-3.25-21.34s-5.79-6.64-9.19-7.16z"/></g></svg></div><div class="hflayer" id="hfLayer"></div></div>
-  <div class="hfcap hide" id="hfCap" aria-hidden="true"></div>
   <div class="hwrap">
     <div class="htop"><a class="hlink" href="../">← All games</a><div class="hright"><button class="abtn" id="abHome" type="button" aria-label="Sound settings"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button><div id="homeAccount"></div></div></div>
     <div id="homeView"></div>
@@ -5667,7 +5661,7 @@ const FAMOUS=[
      u:"e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 c2c3 g8f6 d2d4 e5d4 c3d4 c5b4 b1c3 d7d5 e4d5 f6d5 e1g1 c8e6 c1g5 b4e7 c4d5 e6d5 c3d5 d8d5 g5e7 c6e7 f1e1 f7f6 d1e2 d5d7 a1c1 c7c6 d4d5 c6d5 f3d4 e8f7 d4e6 h8c8 e2g4 g7g6 e6g5 f7e8 e1e7 e8f8 e7f7 f8g8 f7g7 g8h8 g7h7"},
     {n:"Short's King Walk",p:"Short vs. Timman",y:"Tilburg 1991",r:"1-0, Timman resigned",
      u:"e2e4 g8f6 e4e5 f6d5 d2d4 d7d6 g1f3 g7g6 f1c4 d5b6 c4b3 f8g7 d1e2 b8c6 e1g1 e8g8 h2h3 a7a5 a2a4 d6e5 d4e5 c6d4 f3d4 d8d4 f1e1 e7e6 b1d2 b6d5 d2f3 d4c5 e2e4 c5b4 b3c4 d5b6 b2b3 b6c4 b3c4 f8e8 e1d1 b4c5 e4h4 b7b6 c1e3 c5c6 e3h6 g7h8 d1d8 c8b7 a1d1 h8g7 d8d7 e8f8 h6g7 g8g7 d1d4 a8e8 h4f6 g7g8 h3h4 h7h5 g1h2 e8c8 h2g3 c8e8 g3f4 b7c8 f4g5"}];
-const home=document.getElementById('home'),layer=document.getElementById('hfLayer'),cap=document.getElementById('hfCap');
+const home=document.getElementById('home'),layer=document.getElementById('hfLayer');
 const RM=matchMedia('(prefers-reduced-motion: reduce)');
 const START='rnbqkbnrpppppppp'+' '.repeat(32)+'PPPPPPPPRNBQKBNR',Q=60,BW=8*Q;
 const sqi=s=>(8-+s[1])*8+(s.charCodeAt(0)-97);
@@ -5703,11 +5697,6 @@ function apply(B,u,animate){
   B.hl[0].style.transform=`translate(${(f&7)*100}%,${(f>>3)*100}%)`;B.hl[1].style.transform=`translate(${(t&7)*100}%,${(t>>3)*100}%)`;
   B.hl.forEach(h=>h.classList.add('on'));
 }
-function caption(){
-  const B=feat;if(!B){cap.classList.add('hide');return;}const g=FAMOUS[B.gi];
-  const extra=B.phase==='play'?(B.ply?`Move ${Math.ceil(B.ply/2)}`:''):g.r;
-  cap.innerHTML=`<b>${esc(g.n)}</b>${esc(g.p)} · ${esc(g.y)}${extra?`<br>${esc(extra)}`:''}`;cap.classList.toggle('hide',B.phase==='fade');
-}
 function begin(B,gi,ply){
   B.gi=gi;B.moves=FAMOUS[gi].u.split(' ');B.ply=0;B.phase='play';B.hold=0;B.el.classList.add('fade');setup(B,START);
   // boards start at different points of their games, so the screen isn't all opening moves at once
@@ -5719,7 +5708,6 @@ function step(B){
   if(B.phase==='play'){if(B.ply<B.moves.length){apply(B,B.moves[B.ply],true);B.ply++;}else{B.phase='hold';B.hold=0;}}
   else if(B.phase==='hold'){if(++B.hold>=4){B.phase='fade';B.el.classList.add('fade');}}
   else if(B.phase==='fade')begin(B,pickGame());
-  if(B===feat)caption();
 }
 const active=()=>home.classList.contains('on')&&!document.hidden&&!RM.matches;
 function loop(){clearTimeout(timer);if(!active()||!boards.length)return;
@@ -5731,11 +5719,11 @@ function build(){
   let c0=Math.round((W/2-BW/2)/Q),r0=Math.max(1,Math.round((H*.25-BW/2)/Q));if((c0+r0)%2===0)c0++;
   const x0=c0*Q-Math.ceil(c0*Q/BW)*BW,y0=r0*Q-Math.ceil(r0*Q/BW)*BW;
   for(let y=y0;y<H;y+=BW)for(let x=x0;x<W;x+=BW)if(x+BW>0&&y+BW>0)boards.push(makeBoard(x,y));
-  // the board under the title is the one the caption describes
+  // the board under the title starts its game from move 1
   feat=boards.find(B=>B.x===c0*Q&&B.y===r0*Q)||boards[0];
   nextGame=Math.floor(Math.random()*FAMOUS.length);
   boards.forEach((B,i)=>{const gi=pickGame();if(RM.matches){begin(B,gi,1e9);B.phase='hold';}else begin(B,gi,B===feat?0:Math.floor(Math.random()*FAMOUS[gi].u.split(' ').length*.7));});
-  stat=RM.matches;caption();loop();
+  stat=RM.matches;loop();
 }
 let rz=0;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(Math.abs(innerWidth-lastW)>40||Math.abs(innerHeight-lastH)>120)rebuild();},300);});
 let lastW=0,lastH=0;function rebuild(){lastW=innerWidth;lastH=innerHeight;build();}
@@ -5757,7 +5745,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-14q';
+const GAME_VERSION='2026-12-14r';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
