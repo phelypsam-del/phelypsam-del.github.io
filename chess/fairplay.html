@@ -50,6 +50,7 @@ const pct = v => v == null ? '–' : Math.round(v * 100) + '%';
 const num = v => v == null ? '–' : Math.round(v);
 const LV = ['Normal', 'Possible', 'Likely cheating'];
 const lvTag = l => `<span class="tag l${l || 0}">${LV[l || 0]}</span>`;
+const spTag = p => p.susp ? '<span class="tag" style="background:#5a1f1a;color:#ffd0c8">Suspended from rated games</span>' : '';
 const rvTag = r => r ? `<span class="tag rv">${r === 'cleared' ? 'You cleared them' : 'You marked: cheating'}</span>` : '';
 const mvStr = u => u ? u.slice(0, 2) + '-' + u.slice(2, 4) + (u[4] ? '=' + u[4].toUpperCase() : '') : '';
 mountAccount($('acct'));
@@ -71,7 +72,7 @@ function draw() {
   const flagged = P.filter(p => p.level > 0);
   $('main').innerHTML = `
     <div class="card note">Every finished rated online game is checked with Stockfish (about every 30 minutes). Last check: <b>${ago(list.lastCheck)}</b>. Waiting to be checked: <b>${list.pending}</b> game${list.pending === 1 ? '' : 's'}.<br>
-    <b>Likely cheating</b> = at least 3 recent games that play like an engine. <b>Possible</b> = at least one game that's engine-like or much stronger than the player's rating. Strong players and lucky games can look like this, so open the games before you decide.</div>
+    <b>Likely cheating</b> = at least 3 recent games that play like an engine. <b>Possible</b> = at least one game that's engine-like or much stronger than the player's rating. Strong players and lucky games can look like this, so open the games before you decide.<br><b>Likely cheating</b> players are suspended from rated games automatically until you review them: their online games stay casual and don't change their rating.</div>
     <h2>Players with possible cheating (${flagged.length})</h2>
     ${flagged.length ? table(flagged) : '<div class="card muted">Nobody looks suspicious right now.</div>'}
     <h2>Everyone checked (${P.length})</h2>
@@ -80,7 +81,7 @@ function draw() {
 }
 function table(P) {
   return `<div class="card" style="padding:4px 8px;overflow-x:auto"><table><tr><th>Player</th><th>Rating</th><th>Verdict</th><th>Games checked</th><th>Engine-like games</th><th>Accuracy</th><th>Avg loss (usual)</th><th>Stockfish's first choice</th></tr>
-    ${P.map(p => `<tr class="click" data-uid="${esc(p.uid)}"><td><b>${esc(p.name || 'Player')}</b></td><td>${num(p.rating)}</td><td>${lvTag(p.level)} ${rvTag(p.review)}</td><td>${p.games}</td>
+    ${P.map(p => `<tr class="click" data-uid="${esc(p.uid)}"><td><b>${esc(p.name || 'Player')}</b></td><td>${num(p.rating)}</td><td>${lvTag(p.level)} ${rvTag(p.review)} ${spTag(p)}</td><td>${p.games}</td>
       <td>${p.sus}${p.watch ? ` <span class="muted">(+${p.watch} very strong)</span>` : ''}</td><td>${num(p.acc)}</td><td>${num(p.acpl)} <span class="muted">(${p.expected})</span></td><td>${pct(p.t1)}</td></tr>`).join('')}</table></div>`;
 }
 async function drawPlayer() {
@@ -89,15 +90,15 @@ async function drawPlayer() {
   const G = view.games;
   $('main').innerHTML = `<div class="row" style="margin-bottom:10px"><button class="btn" id="back">← All players</button></div>
     <div class="card"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">${esc(p.name)} <span class="muted">${num(p.rating)}</span></h2>
-      <div style="margin-top:4px">${lvTag(p.level)} ${rvTag(p.review)}</div></div>
+      <div style="margin-top:4px">${lvTag(p.level)} ${rvTag(p.review)} ${spTag(p)}</div></div>
       <div class="row"><button class="btn" data-mark="cleared">Mark as cleared</button><button class="btn" data-mark="cheating">Mark as cheating</button>${p.review ? '<button class="btn" data-mark="">Undo mark</button>' : ''}</div></div>
-      <p class="note" style="margin:10px 0 0">Marking only records your decision here. It doesn't warn or penalise the player.</p></div>
+      <p class="note" style="margin:10px 0 0">Mark as cleared lifts any suspension, so their online games count for rating again. Mark as cheating keeps them suspended from rated games (or suspends them). Nothing else happens to the player.</p></div>
     <div class="card" style="padding:4px 8px;overflow-x:auto"><table><tr><th>When</th><th>Opponent</th><th>Result</th><th>Verdict</th><th>Accuracy</th><th>Avg loss</th><th>First choice</th><th></th></tr>
     ${G.map(g => { const res = g.result && g.result.winner ? (g.result.winner === g.side ? 'Won' : 'Lost') : 'Draw';
       return `<tr class="click" data-gid="${g.id}"><td>${new Date(g.t0).toLocaleString()}</td><td>${esc(g.opp)} <span class="muted">${num(g.opp_r)}</span></td><td>${res}${g.result && g.result.type ? ' <span class="muted">(' + esc(g.result.type) + ')</span>' : ''}</td>
         <td>${g.analyzed ? lvTag(g.level) : '<span class="tag rv">Not checked yet</span>'}${g.why ? `<div class="note">${esc(g.why)}</div>` : ''}</td><td>${num(g.acc)}</td><td>${num(g.acpl)}</td><td>${g.t1n ? pct(g.t1) + ' <span class="muted">of ' + g.t1n + '</span>' : '–'}</td><td>›</td></tr>`; }).join('')}</table></div>`;
   $('back').onclick = () => { view.who = null; draw(); };
-  $('main').querySelectorAll('[data-mark]').forEach(b => b.onclick = async () => { b.disabled = true; try { await social('fpMark', { to: p.uid, status: b.dataset.mark }); p.review = b.dataset.mark || null; } catch (e) { alert('Couldn\'t save that. Try again.'); } draw(); });
+  $('main').querySelectorAll('[data-mark]').forEach(b => b.onclick = async () => { b.disabled = true; try { await social('fpMark', { to: p.uid, status: b.dataset.mark }); p.review = b.dataset.mark || null; p.susp = p.review === 'cleared' ? null : p.review === 'cheating' ? (p.susp || Date.now()) : (p.level === 2 ? Date.now() : null); } catch (e) { alert('Couldn\'t save that. Try again.'); } draw(); });
   $('main').querySelectorAll('[data-gid]').forEach(tr => tr.onclick = async () => { view.game = { id: +tr.dataset.gid }; draw(); window.scrollTo(0, 0); });
 }
 async function drawGame() {

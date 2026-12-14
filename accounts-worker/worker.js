@@ -102,7 +102,7 @@ function gameLevel(g, rating) {
 }
 // A player's verdict from their last 20 checked games. Only repeated, strong evidence makes "flagged".
 async function fpUpdatePlayer(env, uid) {
-  const { results } = await env.DB.prepare('SELECT name,my_r,n,t1n,t1,acpl,na,acc,level,t0 FROM fp_games WHERE uid=? AND analyzed IS NOT NULL ORDER BY t0 DESC LIMIT 20').bind(uid).all();
+  const { results } = await env.DB.prepare('SELECT name,my_r,n,t1n,t1,acpl,na,acc,level,t0,analyzed FROM fp_games WHERE uid=? AND analyzed IS NOT NULL ORDER BY t0 DESC LIMIT 20').bind(uid).all();
   const counted = results.filter(g => g.n >= 8 || g.na >= 15);
   const sus = counted.filter(g => g.level >= 2).length, watch = counted.filter(g => g.level === 1).length;
   const moves = counted.reduce((a, g) => a + (g.acpl != null ? g.n : 0), 0), t1moves = counted.reduce((a, g) => a + (g.t1 != null ? g.t1n : 0), 0);
@@ -115,9 +115,16 @@ async function fpUpdatePlayer(env, uid) {
   let level = 0;
   if (sus >= 3 && sus >= 0.3 * counted.length) level = 2;
   else if (sus >= 1 || watch >= 1) level = 1;
-  const name = results.length ? results[0].name : '';
-  await env.DB.prepare('INSERT INTO fp_players(uid,name,rating,games,sus,watch,acpl,t1,acc,level,updated) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(uid) DO UPDATE SET name=excluded.name,rating=excluded.rating,games=excluded.games,sus=excluded.sus,watch=excluded.watch,acpl=excluded.acpl,t1=excluded.t1,acc=excluded.acc,level=excluded.level,updated=excluded.updated')
-    .bind(uid, name, rating, counted.length, sus, watch, acpl, t1, acc, level, Date.now()).run();
+  const name = results.length ? results[0].name : '', now = Date.now();
+  // Suspension from rated games until a moderator reviews the player (liam's rule): starts at "likely cheating" or a "cheating" mark,
+  // stays until marked cleared. After "cleared", only 3 new engine-like games checked since that review suspend them again.
+  const cur = await env.DB.prepare('SELECT review,reviewed,susp FROM fp_players WHERE uid=?').bind(uid).first();
+  let review = cur ? cur.review : null, reviewed = cur ? cur.reviewed : null, susp = cur ? cur.susp : null;
+  if (review === 'cheating') susp = susp || now;
+  else if (review === 'cleared') { if (counted.filter(g => g.level >= 2 && g.analyzed > (reviewed || 0)).length >= 3) { review = null; reviewed = null; susp = now; } }
+  else if (level === 2) susp = susp || now;
+  await env.DB.prepare('INSERT INTO fp_players(uid,name,rating,games,sus,watch,acpl,t1,acc,level,updated,review,reviewed,susp) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(uid) DO UPDATE SET name=excluded.name,rating=excluded.rating,games=excluded.games,sus=excluded.sus,watch=excluded.watch,acpl=excluded.acpl,t1=excluded.t1,acc=excluded.acc,level=excluded.level,updated=excluded.updated,review=excluded.review,reviewed=excluded.reviewed,susp=excluded.susp')
+    .bind(uid, name, rating, counted.length, sus, watch, acpl, t1, acc, level, now, review, reviewed, susp).run();
 }
 async function fpAdmin(env, me) { return !!(await env.DB.prepare('SELECT 1 FROM fp_admins WHERE uid=?').bind(me).first()); }
 
@@ -275,6 +282,10 @@ export default {
           return json(req, { resets: results.map(r => ({ id: r.id, rating: r.rating, ratingFrom: r.rating_from, remove: JSON.parse(r.remove || '[]'), warning: r.warning, notify: !!r.notify, note: r.note || '', created: r.created, seen: !!r.seen })) });
         }
         if (op === 'resetSeen') { await env.DB.prepare('UPDATE resets SET seen=1 WHERE id=? AND uid=?').bind(parseInt(b.id) || 0, me).run(); return json(req, { ok: true }); }
+        if (op === 'fpMe') { // is this player suspended from rated games while a moderator reviews them?
+          const r = await env.DB.prepare('SELECT susp FROM fp_players WHERE uid=?').bind(me).first();
+          return json(req, { susp: r && r.susp ? r.susp : null });
+        }
         if (op === 'fpList' || op === 'fpGames' || op === 'fpGame' || op === 'fpMark') { // fair play review: only for moderator accounts (fp_admins), checked here on the server
           if (!(await fpAdmin(env, me))) return err(req, 'not-admin', 403);
           if (op === 'fpList') {
@@ -292,7 +303,9 @@ export default {
             return json(req, { game: g ? { ...g, result: JSON.parse(g.result || 'null'), detail: JSON.parse(g.detail || 'null') } : null });
           }
           const status = ['cleared', 'cheating', ''].includes(b.status) ? b.status : '';
-          await env.DB.prepare('UPDATE fp_players SET review=?, reviewed=? WHERE uid=?').bind(status || null, status ? now : null, to).run();
+          // cleared lifts a suspension, cheating keeps (or starts) it, undo goes back to what the checks alone say
+          await env.DB.prepare('UPDATE fp_players SET review=?, reviewed=?, susp=CASE WHEN ?=\'cheating\' THEN COALESCE(susp,?) ELSE NULL END WHERE uid=?').bind(status || null, status ? now : null, status, now, to).run();
+          if (!status) await fpUpdatePlayer(env, to);
           return json(req, { ok: true });
         }
         if (op === 'dismiss') { await env.DB.prepare('DELETE FROM challenges WHERE id=? AND to_uid=?').bind(parseInt(b.id) || 0, me).run(); return json(req, { ok: true }); }

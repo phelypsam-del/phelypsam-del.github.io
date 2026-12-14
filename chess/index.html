@@ -1621,7 +1621,11 @@ function rateOnline(score,mult,oppR){
   try{document.dispatchEvent(new CustomEvent('cc:rated',{detail:{rating:r1,before:r0,score,bot:S.ghost?'online':'online-real',botElo:oppR,mode:S.mode?S.mode.id:'blitz'}}));}catch(e){}
   return[r0,r1];
 }
-const ratedOnlineLive=()=>(S.net||S.ghost)&&!S.friendly&&!S.over&&!S.rated&&S.hist.length>=2;
+/* Fair play: a player the cheat check flags as likely cheating is suspended from rated games until a moderator reviews them.
+   The accounts server keeps the suspension; this device keeps a copy so it holds while offline. */
+const fpSusp=()=>{try{const A=window.ChessCoach&&window.ChessCoach.authInfo?window.ChessCoach.authInfo():null,u=A&&A.user&&!A.user.anon?A.user.uid:null;return!!(u&&localStorage.getItem('cc_u_'+u+'_fpSusp'));}catch(e){return false;}};
+const FP_SUSP_TEXT='A moderator is reviewing your recent online games because they looked a lot like a chess engine\'s moves. Until the review is done, your online games are casual: they don\'t change your rating. You can still play friends, casual online games and every computer opponent.';
+const ratedOnlineLive=()=>(S.net||S.ghost)&&!S.friendly&&!fpSusp()&&!S.over&&!S.rated&&S.hist.length>=2;
 function markOnlinePending(){ // if the page is closed mid-game, the loss is applied next time
   if(ratedOnlineLive()&&!S.netPend){S.netPend=true;store.set('netPending',{oppR:onlineOppR(),opp:S.ghost?S.bot.name:(NET.peer||'opponent'),t:Date.now()});}
 }
@@ -1643,7 +1647,7 @@ function endGame(res){
   if(S.ghost&&S.bot.chuck&&res.winner===S.human&&!store.get('beatChuck',false)){store.set('beatChuck',true);try{window.ChessCoach.publishLB&&window.ChessCoach.publishLB();}catch(e){}
     setTimeout(()=>{S.card={q:null,title:ic('crown')+' You beat chuckisurmom!',text:`That's half the job. Get your rating past <b>${CHUCK.rating}</b> and the <b>GL</b> badge and the #1 spot are yours.`};render();},400);}
   // online games (real or quick-match) are the rated ones
-  if((S.net||S.ghost)&&!S.friendly&&(res.type!=='abandon'||res.winner)&&S.hist.length>=2&&!S.rated){
+  if((S.net||S.ghost)&&!S.friendly&&!fpSusp()&&(res.type!=='abandon'||res.winner)&&S.hist.length>=2&&!S.rated){
     S.rated=true;S.ratingChange=rateOnline(score,res.type==='resign'&&score===0?2:1); // resigning costs double
   }
   if(S.netPend){S.netPend=false;store.set('netPending',null);}
@@ -4619,7 +4623,7 @@ setInterval(()=>{
   if(over&&LIVE_PUSH.key===key)return; // the finished game was already sent
   if(key===LIVE_PUSH.key&&Date.now()-LIVE_PUSH.t<15000)return;
   LIVE_PUSH.busy=true;
-  CCx.livePost({name:myNetName(),side:S.human,opp:vsCpu?S.bot.name+' (bot)':S.ghost?S.bot.name:(NET.peer||'Opponent'),oppR:vsCpu?(S.bot.show!=null?S.bot.show:S.bot.elo):onlineOppR(),myR:store.get('rating',800),mode:S.mode.id,mv:encMoves(),st:encStart(),over,t0:S.liveT0,online:!!(S.net||S.ghost),rated:!!((S.net||S.ghost)&&!S.friendly)})
+  CCx.livePost({name:myNetName(),side:S.human,opp:vsCpu?S.bot.name+' (bot)':S.ghost?S.bot.name:(NET.peer||'Opponent'),oppR:vsCpu?(S.bot.show!=null?S.bot.show:S.bot.elo):onlineOppR(),myR:store.get('rating',800),mode:S.mode.id,mv:encMoves(),st:encStart(),over,t0:S.liveT0,online:!!(S.net||S.ghost),rated:!!((S.net||S.ghost)&&!S.friendly&&!fpSusp())})
     .then(()=>{LIVE_PUSH.key=key;LIVE_PUSH.t=Date.now();}).catch(()=>{}).finally(()=>{LIVE_PUSH.busy=false;});
 },1500);
 
@@ -4900,7 +4904,7 @@ function ghostFromPick(pick,elo){
 }
 function ghostStart(side,mode){
   startGame(side,'ghost',mode);
-  S.ghost=true;S.ghostLeft=false;S.ghostAsk=false;S.chat={text:`Connected to ${esc(GHOST.name)}. Good luck!`};
+  S.ghost=true;S.ghostLeft=false;S.ghostAsk=false;if(fpSusp()){S.friendly=true;S.ghostUnrated=true;}S.chat={text:`Connected to ${esc(GHOST.name)}. Good luck!`};
   S.card={q:null,title:'Online game',text:`You're playing <b>${esc(GHOST.name)}</b> online. You have ${side==='w'?'White, so you move first':'Black'}.`};
   render();
 }
@@ -4933,7 +4937,7 @@ function ghostRematch(){
   if(Math.random()<.2){setTimeout(()=>{if(S.gid===g)ghostLeave();},3000+Math.random()*5000);return;}
   setTimeout(()=>{if(S.gid!==g||S.ghostLeft)return;$('endOv').classList.remove('on');ghostStart(side,mode);if(ur){S.friendly=true;S.ghostUnrated=true;}},900+Math.random()*2200);
 }
-const ratedAcct=()=>{const A=window.ChessCoach.authInfo?window.ChessCoach.authInfo():null;return!!(A&&A.user&&!A.user.anon);}; // Google or username account: games count for rating
+const ratedAcct=()=>{const A=window.ChessCoach.authInfo?window.ChessCoach.authInfo():null;return!!(A&&A.user&&!A.user.anon)&&!fpSusp();}; // Google or username account: games count for rating (not while suspended for review)
 const onlineGuest=()=>{const A=window.ChessCoach.authInfo?window.ChessCoach.authInfo():null;return!(A&&A.user&&!A.user.anon&&!A.user.cf);};
 /* ---- friend games: the two devices connect directly (WebRTC), found through the free PeerJS service. No Firebase rules or account needed. ---- */
 const P2P={peer:null,conn:null},P2P_PRE='knightfall-hf-',P2P_CH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -5066,7 +5070,7 @@ async function p2pJoin(code){
 }
 async function onlineHost(pub){
   if(!pub)return p2pHost(); // friend invites connect the devices directly
-  if(pub&&onlineGuest())return p2pQuick(); // no account: casual, unrated quick match
+  if(pub&&(onlineGuest()||fpSusp()))return p2pQuick(); // no account, or suspended for review: casual, unrated quick match
   ONLINE.err=null;ONLINE.stage=pub?'searching':'creating';renderOnline();
   try{
     const O=await onlineReady();
@@ -5133,10 +5137,10 @@ function renderOnline(){
       <div class="btns" style="grid-template-columns:1fr 1fr;margin-top:6px"><button class="btn pri" data-o="login">Sign in</button><button class="btn" data-o="register">Create account</button></div></div>`}
     ${ONLINE.err?`<div class="neterr">${ic('alert')} ${esc(ONLINE.err)}</div>`:''}`;
   }else if(st==='idle'){
-    h=`<p class="lead txt">Play someone on <b>any device, anywhere in the world</b>. You're playing as <b>${esc(myNetName())}</b>.</p>
+    h=`${fpSusp()?`<div class="neterr" style="display:block;margin-bottom:10px"><b>${ic('alert')} Rated games are paused for your account</b><br>${FP_SUSP_TEXT}</div>`:''}<p class="lead txt">Play someone on <b>any device, anywhere in the world</b>. You're playing as <b>${esc(myNetName())}</b>.</p>
     <div class="opt"><div class="lab">Time control</div>${modes}</div>
     <div class="netchoice">
-      <div class="nc"><h3>${ic('bolt')} Quick match</h3><p>Get paired with another player who's looking for a ${esc(m.name)}${m.t?' '+m.sub:''} game.</p><button class="btn pri full" data-o="quick">Find a rated game</button><button class="btn full" data-o="casualq" style="margin-top:6px">Casual (unrated)</button></div>
+      <div class="nc"><h3>${ic('bolt')} Quick match</h3><p>Get paired with another player who's looking for a ${esc(m.name)}${m.t?' '+m.sub:''} game.</p>${fpSusp()?`<button class="btn pri full" data-o="casualq">Find a casual game</button>`:`<button class="btn pri full" data-o="quick">Find a rated game</button><button class="btn full" data-o="casualq" style="margin-top:6px">Casual (unrated)</button>`}</div>
       <div class="nc"><h3>${ic('mail')} Invite a friend</h3><p>Get a code and a link to send them. Games with friends aren't rated.</p>
         <div class="seg sm" id="olColor">${[['w','White'],['b','Black'],['r','Random']].map(([k,l])=>`<button data-v="${k}" class="${ONLINE.color===k?'on':''}">${l}</button>`).join('')}</div>
         <button class="btn full" data-o="invite">Create invite</button></div>
@@ -5256,6 +5260,28 @@ async function applyResets(uid){
   if(newR!=null||changed)fbSave();CC.refreshHome&&CC.refreshHome();
   if(show.length)resetNotice(uid,show,nm);
 }
+async function fpCheck(uid){ // suspended from rated games while a moderator reviews this account?
+  let r;try{r=await social('fpMe');}catch(e){return;}
+  if(!r||!state.user||state.user.uid!==uid)return;
+  const k='cc_u_'+uid+'_fpSusp',was=localStorage.getItem(k),now=r.susp?String(r.susp):null;
+  try{if(now)localStorage.setItem(k,now);else localStorage.removeItem(k);}catch(e){}
+  try{if(document.getElementById('onlineOv').classList.contains('on'))renderOnline();}catch(e){}
+  if(now&&localStorage.getItem(k+'_seen')!==now){fpNotice(true,()=>{try{localStorage.setItem(k+'_seen',now);}catch(e){}});}
+  else if(!now&&was){fpNotice(false,()=>{});}
+}
+function fpNotice(on,done){
+  const ov=document.createElement('div');ov.className='overlay on';ov.style.zIndex=200;
+  ov.innerHTML=on?`<div class="modal" role="alertdialog" aria-labelledby="fpT" style="border-color:#8e2f2a">
+    <h2 id="fpT" style="margin:0 0 10px;color:#f08a7a">Rated games are paused for your account</h2>
+    <p style="margin:0 0 14px">${FP_SUSP_TEXT}</p>
+    <button class="btn" type="button" style="width:100%;padding:10px;font-size:15px">I understand</button></div>`
+    :`<div class="modal" role="alertdialog" aria-labelledby="fpT">
+    <h2 id="fpT" style="margin:0 0 10px">Rated games are back on</h2>
+    <p style="margin:0 0 14px">A moderator reviewed your games, and your online games count for rating again.</p>
+    <button class="btn" type="button" style="width:100%;padding:10px;font-size:15px">Great</button></div>`;
+  ov.querySelector('button').onclick=()=>{ov.remove();done();};
+  document.body.appendChild(ov);
+}
 function resetNotice(uid,list,nm){
   const x=list[0],e=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   let w=null;try{w=JSON.parse(localStorage.getItem('cc_u_'+uid+'_reset_'+x.id+'_w')||'null');}catch(err){}
@@ -5308,6 +5334,7 @@ onAuth(async st=>{
     else if(chess&&typeof chess.rating==='number')CC.setRating(chess.rating);
     else{chess={rating:CC.getRating(),games:0,wins:0,losses:0,draws:0};await savePlayer({chess});}
     await applyResets(uid0);if(!state.user||state.user.uid!==uid0)return;
+    fpCheck(uid0);
     acct.redraw();publish();pubHist();CC.refreshHome&&CC.refreshHome();
   }catch(e){console.warn('Could not load saved chess data',e);}
 });
@@ -5325,7 +5352,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-14b';
+const GAME_VERSION='2026-12-14c';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
