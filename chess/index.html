@@ -5234,6 +5234,44 @@ const fbSave=()=>{fbTimer=null;const A=state.user;if(!A||A.anon||A.cf||!fbReady)
 CC.onProgress=()=>{const A=state.user;if(!A||A.anon)return;
   if(A.cf){clearTimeout(cfTimer);cfTimer=setTimeout(cfSave,1500);}else{clearTimeout(fbTimer);fbTimer=setTimeout(fbSave,1500);}};
 addEventListener('pagehide',()=>{if(cfTimer){clearTimeout(cfTimer);cfSave();}if(fbTimer){clearTimeout(fbTimer);fbSave();}});
+/* Admin resets: the game's owner can reset a player's rating and/or take away some crowns (kept on the accounts server).
+   Each device applies a reset once (so crowns don't come back from a device's own copy); crowns won again after the reset are kept.
+   A reset with notify shows the player a notice once, with any warning count. */
+async function applyResets(uid){
+  let R;try{R=(await social('resets')).resets;}catch(e){return;}
+  if(!Array.isArray(R)||!R.length||!state.user||state.user.uid!==uid)return;
+  const H=store.get('history',[])||[],nm=id=>{const b=SPECIALS.concat(BOTS).find(x=>x.id===id);return b?b.name:id;};
+  let newR=null,changed=false;const show=[];
+  for(const x of R){ // enforced on every load, so an older copy of the progress can't bring the crowns or rating back
+    const k='cc_u_'+uid+'_reset_'+x.id,after=H.filter(g=>g&&g.t>x.created),wiped={};
+    if(Array.isArray(x.remove)&&x.remove.length){const c={...(store.get('crowns',{})||{})};let ch=false;
+      for(const id of x.remove){const won=Math.max(0,...after.filter(g=>g.bot===id).map(g=>g.crowns||0));
+        if((c[id]||0)>won){wiped[id]=(c[id]||0)-won;if(won)c[id]=won;else delete c[id];ch=true;}}
+      if(ch){store.set('crowns',c);changed=true;}}
+    if(typeof x.rating==='number'&&!after.some(g=>g&&g.rated)&&store.get('rating',800)!==x.rating){newR=x.rating;store.set('rating',x.rating);}
+    try{if(Object.keys(wiped).length&&!localStorage.getItem(k+'_w'))localStorage.setItem(k+'_w',JSON.stringify(wiped));}catch(e){}
+    if(x.notify&&!x.seen)show.push(x);
+  }
+  if(newR!=null){CC.setRating(newR);if(chess)chess.rating=newR;try{await savePlayer({chess:{rating:newR}});}catch(e){console.warn('reset rating',e);}}
+  if(newR!=null||changed)fbSave();CC.refreshHome&&CC.refreshHome();
+  if(show.length)resetNotice(uid,show,nm);
+}
+function resetNotice(uid,list,nm){
+  const x=list[0],e=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  let w=null;try{w=JSON.parse(localStorage.getItem('cc_u_'+uid+'_reset_'+x.id+'_w')||'null');}catch(err){}
+  const ids=w?Object.keys(w):(x.remove||[]),items=[];
+  if(typeof x.rating==='number')items.push(`Your online rating was reset to <b>${x.rating}</b>${typeof x.ratingFrom==='number'?` (it was ${x.ratingFrom})`:''}.`);
+  if(ids.length)items.push(`Your crowns were removed for: <b>${ids.map(id=>e(nm(id))).join(', ')}</b>.`);
+  const ov=document.createElement('div');ov.className='overlay on';ov.style.zIndex=200;
+  ov.innerHTML=`<div class="modal" role="alertdialog" aria-labelledby="rsT" style="border-color:#8e2f2a">
+    <h2 id="rsT" style="margin:0 0 10px;color:#f08a7a">Your account was reset</h2>
+    ${x.note?`<p style="margin:0 0 10px">${e(x.note)}</p>`:''}
+    <ul style="margin:0 0 12px;padding-left:20px;display:flex;flex-direction:column;gap:6px">${items.map(i=>`<li>${i}</li>`).join('')}</ul>
+    ${x.warning?`<p style="margin:0 0 14px;padding:10px 12px;border-radius:8px;background:#3a1b18;border:1px solid #8e2f2a;font-weight:700;color:#ffd0c8">This is warning ${x.warning} out of 3.</p>`:''}
+    <button class="btn" type="button" style="width:100%;padding:10px;font-size:15px">I understand</button></div>`;
+  ov.querySelector('button').onclick=()=>{ov.remove();social('resetSeen',{id:x.id}).catch(()=>{});if(list.length>1)resetNotice(uid,list.slice(1),nm);};
+  document.body.appendChild(ov);
+}
 onAuth(async st=>{
   const restored=firstAuth;if(st.ready)firstAuth=false;
   if(st.ready){let uid=st.user&&!st.user.anon?st.user.uid:null;
@@ -5269,6 +5307,7 @@ onAuth(async st=>{
     if(PD&&typeof PD.rating==='number'){if(chess)chess.rating=store.get('rating',800);}
     else if(chess&&typeof chess.rating==='number')CC.setRating(chess.rating);
     else{chess={rating:CC.getRating(),games:0,wins:0,losses:0,draws:0};await savePlayer({chess});}
+    await applyResets(uid0);if(!state.user||state.user.uid!==uid0)return;
     acct.redraw();publish();pubHist();CC.refreshHome&&CC.refreshHome();
   }catch(e){console.warn('Could not load saved chess data',e);}
 });
@@ -5286,7 +5325,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-11x';
+const GAME_VERSION='2026-12-14a';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();

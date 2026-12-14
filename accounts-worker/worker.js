@@ -206,6 +206,11 @@ export default {
           await env.DB.prepare('INSERT INTO challenges(frm,frm_name,to_uid,code,mode,t) VALUES(?,?,?,?,?,?)').bind(me, name, to, code, str(b.mode, 12), now).run();
           return json(req, { ok: true });
         }
+        if (op === 'resets') { // admin resets the game's owner set for this account (rating and/or crowns); the game applies them
+          const { results } = await env.DB.prepare('SELECT id,rating,rating_from,remove,warning,notify,note,created,seen FROM resets WHERE uid=? ORDER BY id').bind(me).all();
+          return json(req, { resets: results.map(r => ({ id: r.id, rating: r.rating, ratingFrom: r.rating_from, remove: JSON.parse(r.remove || '[]'), warning: r.warning, notify: !!r.notify, note: r.note || '', created: r.created, seen: !!r.seen })) });
+        }
+        if (op === 'resetSeen') { await env.DB.prepare('UPDATE resets SET seen=1 WHERE id=? AND uid=?').bind(parseInt(b.id) || 0, me).run(); return json(req, { ok: true }); }
         if (op === 'dismiss') { await env.DB.prepare('DELETE FROM challenges WHERE id=? AND to_uid=?').bind(parseInt(b.id) || 0, me).run(); return json(req, { ok: true }); }
         if (op === 'get') {
           const { results: fr } = await env.DB.prepare('SELECT a,b,a_name,b_name,status,t FROM friends WHERE a=? OR b=? LIMIT 400').bind(me, me).all();
