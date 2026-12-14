@@ -1,0 +1,25 @@
+# Knightfall fair play: every 30 minutes, check new finished online games with real Stockfish.
+# Results go to the accounts server; the owner reviews them at /chess/fairplay.html.
+name: fairplay
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write   # lets the job prove to the accounts server that it is this workflow (no stored key)
+concurrency:
+  group: fairplay
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/fairplay
+      - name: Install Stockfish
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq stockfish && (ln -sf /usr/games/stockfish /usr/local/bin/stockfish || true)
+      - name: Check games
+        run: python3 .github/fairplay/analyze.py

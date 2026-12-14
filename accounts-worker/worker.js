@@ -65,6 +65,62 @@ async function firebaseClaims(req) {
 const validName = n => typeof n === 'string' && /^[A-Za-z0-9_]{3,16}$/.test(n);
 const validPass = p => typeof p === 'string' && p.length >= 6 && p.length <= 128;
 
+// ---- Fair play (anti-cheat): finished online games are checked with real Stockfish by a GitHub Actions job ----
+// The job proves who it is with GitHub's own sign-in token (OIDC), so no password or key is stored anywhere.
+const GH_REPO = 'phelypsam-del/phelypsam-del.github.io', GH_AUD = 'knightfall-fairplay';
+let GH_JWKS = null, GH_JWKS_AT = 0;
+async function githubJob(req) {
+  const m = /^Bearer ([\w-]+)\.([\w-]+)\.([\w-]+)$/.exec(req.headers.get('Authorization') || '');
+  if (!m) return null;
+  try {
+    const head = JSON.parse(new TextDecoder().decode(b64u(m[1]))), body = JSON.parse(new TextDecoder().decode(b64u(m[2])));
+    if (head.alg !== 'RS256') return null;
+    if (!GH_JWKS || Date.now() - GH_JWKS_AT > 3600e3) { GH_JWKS = (await (await fetch('https://token.actions.githubusercontent.com/.well-known/jwks')).json()).keys; GH_JWKS_AT = Date.now(); }
+    const jwk = GH_JWKS.find(k => k.kid === head.kid); if (!jwk) return null;
+    const key = await crypto.subtle.importKey('jwk', { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: 'RS256', ext: true }, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+    const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64u(m[3]), new TextEncoder().encode(m[1] + '.' + m[2]));
+    const now = Date.now() / 1000;
+    if (!ok || body.iss !== 'https://token.actions.githubusercontent.com' || body.aud !== GH_AUD || !(body.exp > now) || body.iat > now + 300) return null;
+    if (body.repository !== GH_REPO || body.ref !== 'refs/heads/main' || !['schedule', 'workflow_dispatch'].includes(body.event_name)) return null;
+    if (!String(body.workflow_ref || '').startsWith(GH_REPO + '/.github/workflows/fairplay.yml@refs/heads/main')) return null;
+    return body;
+  } catch (e) { return null; }
+}
+// Average centipawn loss a fair player of this rating usually has (lower = stronger). About 90 at 1000, 56 at 1500, 36 at 2000, 25 at 2500.
+const expectedAcpl = r => 10 + 80 * Math.exp(-(Math.max(400, r || 800) - 1000) / 900);
+// One game: 2 = engine-like (plays like Stockfish), 1 = possible (much stronger than the player's rating), 0 = normal.
+// Checked against test games: Stockfish itself scores about 97-99 accuracy, 4-8 average loss and 60-76% top match at this depth.
+function gameLevel(g, rating) {
+  const exp = expectedAcpl(rating), t1 = g.t1n >= 10 ? g.t1 : null, acc = g.na >= 15 ? g.acc : null, acpl = g.n >= 8 ? g.acpl : null;
+  const pct = v => Math.round(v * 100) + '%', r = v => Math.round(v);
+  if (acpl == null && acc == null) return { level: 0, why: 'too few moves to judge' };
+  if (acc != null && acc >= 97 && (acpl == null || acpl <= 12)) return { level: 2, why: `engine-like: ${r(acc)} accuracy${acpl != null ? `, ${r(acpl)} average loss` : ''}${t1 != null ? `, ${pct(t1)} Stockfish's first choice` : ''}` };
+  if (t1 != null && t1 >= 0.65 && acpl != null && acpl <= 15) return { level: 2, why: `engine-like: ${pct(t1)} Stockfish's first choice, ${r(acpl)} average loss` };
+  if ((acpl != null && acpl <= Math.max(15, 0.3 * exp)) || (acc != null && acc >= 95 && rating < 2000) || (t1 != null && t1 >= 0.6 && acpl != null && acpl <= 25))
+    return { level: 1, why: `very strong for ${rating}: ${acc != null ? r(acc) + ' accuracy, ' : ''}${acpl != null ? r(acpl) + ' average loss (usual ' + r(exp) + ')' : ''}${t1 != null ? ', ' + pct(t1) + ' first choice' : ''}` };
+  return { level: 0, why: '' };
+}
+// A player's verdict from their last 20 checked games. Only repeated, strong evidence makes "flagged".
+async function fpUpdatePlayer(env, uid) {
+  const { results } = await env.DB.prepare('SELECT name,my_r,n,t1n,t1,acpl,na,acc,level,t0 FROM fp_games WHERE uid=? AND analyzed IS NOT NULL ORDER BY t0 DESC LIMIT 20').bind(uid).all();
+  const counted = results.filter(g => g.n >= 8 || g.na >= 15);
+  const sus = counted.filter(g => g.level >= 2).length, watch = counted.filter(g => g.level === 1).length;
+  const moves = counted.reduce((a, g) => a + (g.acpl != null ? g.n : 0), 0), t1moves = counted.reduce((a, g) => a + (g.t1 != null ? g.t1n : 0), 0);
+  const acpl = moves ? counted.reduce((a, g) => a + (g.acpl != null ? g.acpl * g.n : 0), 0) / moves : null;
+  const amoves = counted.reduce((a, g) => a + (g.acc != null ? g.na : 0), 0), acc = amoves ? counted.reduce((a, g) => a + (g.acc != null ? g.acc * g.na : 0), 0) / amoves : null;
+  const t1 = t1moves ? counted.reduce((a, g) => a + (g.t1 || 0) * (g.t1n || 0), 0) / t1moves : null;
+  const rating = results.length ? results[0].my_r : 800, exp = expectedAcpl(rating);
+  // 2 = likely cheating: at least 3 engine-like games, making up a good part of their recent games
+  // 1 = possible: any engine-like game, or play much stronger than their rating
+  let level = 0;
+  if (sus >= 3 && sus >= 0.3 * counted.length) level = 2;
+  else if (sus >= 1 || watch >= 1) level = 1;
+  const name = results.length ? results[0].name : '';
+  await env.DB.prepare('INSERT INTO fp_players(uid,name,rating,games,sus,watch,acpl,t1,acc,level,updated) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(uid) DO UPDATE SET name=excluded.name,rating=excluded.rating,games=excluded.games,sus=excluded.sus,watch=excluded.watch,acpl=excluded.acpl,t1=excluded.t1,acc=excluded.acc,level=excluded.level,updated=excluded.updated')
+    .bind(uid, name, rating, counted.length, sus, watch, acpl, t1, acc, level, Date.now()).run();
+}
+async function fpAdmin(env, me) { return !!(await env.DB.prepare('SELECT 1 FROM fp_admins WHERE uid=?').bind(me).first()); }
+
 export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
@@ -165,6 +221,14 @@ export default {
         const g = { uid: claims.sub, name: str(b.name, 24), opp: str(b.opp, 40), myR: num(b.myR), oppR: num(b.oppR), side: b.side === 'b' ? 'b' : 'w', mode: str(b.mode, 12), mv, st, over, t0: Number.isFinite(+b.t0) ? +b.t0 : null };
         const now = Date.now();
         await env.DB.prepare('INSERT INTO live(uid,data,updated) VALUES(?,?,?) ON CONFLICT(uid) DO UPDATE SET data=excluded.data, updated=excluded.updated').bind(claims.sub, JSON.stringify(g), now).run();
+        // a finished rated online game (not against a computer bot, normal start position) goes in the fair-play queue
+        const online = b.online === true || (b.online == null && !/ \(bot\)$/.test(g.opp));
+        const plies = mv.split(' ').filter(Boolean).length;
+        if (over && online && b.rated !== false && !st && plies >= 20) {
+          const t0 = Number.isFinite(+b.t0) ? Math.round(+b.t0) : now;
+          await env.DB.prepare('INSERT INTO fp_games(uid,name,t0,side,my_r,opp_r,opp,mode,mv,result,created) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(uid,t0) DO UPDATE SET mv=excluded.mv,result=excluded.result WHERE fp_games.analyzed IS NULL')
+            .bind(claims.sub, g.name, t0, g.side, g.myR || 800, g.oppR, g.opp, g.mode, mv, JSON.stringify(over), now).run().catch(e => console.error('fp queue', e));
+        }
         if (Math.random() < 0.05) await env.DB.prepare('DELETE FROM live WHERE updated<?').bind(now - 600e3).run();
         return json(req, { ok: true });
       }
@@ -211,6 +275,26 @@ export default {
           return json(req, { resets: results.map(r => ({ id: r.id, rating: r.rating, ratingFrom: r.rating_from, remove: JSON.parse(r.remove || '[]'), warning: r.warning, notify: !!r.notify, note: r.note || '', created: r.created, seen: !!r.seen })) });
         }
         if (op === 'resetSeen') { await env.DB.prepare('UPDATE resets SET seen=1 WHERE id=? AND uid=?').bind(parseInt(b.id) || 0, me).run(); return json(req, { ok: true }); }
+        if (op === 'fpList' || op === 'fpGames' || op === 'fpGame' || op === 'fpMark') { // fair play review: only for moderator accounts (fp_admins), checked here on the server
+          if (!(await fpAdmin(env, me))) return err(req, 'not-admin', 403);
+          if (op === 'fpList') {
+            const { results } = await env.DB.prepare('SELECT p.*, (SELECT name FROM usernames WHERE uid=p.uid) uname FROM fp_players p ORDER BY p.level DESC, p.sus DESC, p.updated DESC LIMIT 300').all();
+            const q = await env.DB.prepare('SELECT count(*) n FROM fp_games WHERE analyzed IS NULL').first();
+            const last = await env.DB.prepare('SELECT max(analyzed) t FROM fp_games').first();
+            return json(req, { players: results.map(p => ({ ...p, name: p.uname || p.name, expected: Math.round(expectedAcpl(p.rating)) })), pending: q.n, lastCheck: last.t, now });
+          }
+          if (op === 'fpGames') {
+            const { results } = await env.DB.prepare('SELECT id,name,t0,side,my_r,opp_r,opp,mode,result,n,t1n,t1,acpl,na,acc,level,why,analyzed FROM fp_games WHERE uid=? ORDER BY t0 DESC LIMIT 40').bind(to).all();
+            return json(req, { games: results.map(g => ({ ...g, result: JSON.parse(g.result || 'null') })) });
+          }
+          if (op === 'fpGame') {
+            const g = await env.DB.prepare('SELECT * FROM fp_games WHERE id=?').bind(parseInt(b.id) || 0).first();
+            return json(req, { game: g ? { ...g, result: JSON.parse(g.result || 'null'), detail: JSON.parse(g.detail || 'null') } : null });
+          }
+          const status = ['cleared', 'cheating', ''].includes(b.status) ? b.status : '';
+          await env.DB.prepare('UPDATE fp_players SET review=?, reviewed=? WHERE uid=?').bind(status || null, status ? now : null, to).run();
+          return json(req, { ok: true });
+        }
         if (op === 'dismiss') { await env.DB.prepare('DELETE FROM challenges WHERE id=? AND to_uid=?').bind(parseInt(b.id) || 0, me).run(); return json(req, { ok: true }); }
         if (op === 'get') {
           const { results: fr } = await env.DB.prepare('SELECT a,b,a_name,b_name,status,t FROM friends WHERE a=? OR b=? LIMIT 400').bind(me, me).all();
@@ -223,6 +307,29 @@ export default {
             challenges: ch.map(c => ({ id: c.id, uid: c.frm, name: c.frm_name, code: c.code, mode: c.mode, t: c.t })), now });
         }
         return err(req, 'bad-op');
+      }
+      if (path.startsWith('/fairplay/')) { // the Stockfish job on GitHub Actions: fetch games to check, send back results
+        const job = await githubJob(req);
+        if (!job) return err(req, 'not-allowed', 401);
+        if (path === '/fairplay/pending' && req.method === 'GET') {
+          const n = Math.max(1, Math.min(50, parseInt(new URL(req.url).searchParams.get('n')) || 20));
+          const { results } = await env.DB.prepare('SELECT id,side,my_r,mv FROM fp_games WHERE analyzed IS NULL ORDER BY created LIMIT ?').bind(n).all();
+          return json(req, { games: results });
+        }
+        if (path === '/fairplay/result' && req.method === 'POST') {
+          const b = await req.json().catch(() => null); if (!b || typeof b !== 'object') return err(req, 'bad-data');
+          const g = await env.DB.prepare('SELECT id,uid,my_r FROM fp_games WHERE id=?').bind(parseInt(b.id) || 0).first();
+          if (!g) return err(req, 'not-found', 404);
+          const num = (v, lo, hi) => (Number.isFinite(+v) ? Math.max(lo, Math.min(hi, +v)) : null);
+          const st = { n: num(b.n, 0, 1000) || 0, t1n: num(b.t1n, 0, 1000) || 0, t1: num(b.t1, 0, 1), acpl: num(b.acpl, 0, 2000), na: num(b.na, 0, 1000) || 0, acc: num(b.acc, 0, 100) };
+          const lv = st.acpl == null && st.acc == null ? { level: 0, why: 'could not check' } : gameLevel(st, g.my_r);
+          const detail = JSON.stringify({ depth: num(b.depth, 0, 99), engine: String(b.engine || '').slice(0, 40), moves: Array.isArray(b.moves) ? b.moves.slice(0, 400) : [] });
+          await env.DB.prepare('UPDATE fp_games SET n=?,t1n=?,t1=?,acpl=?,na=?,acc=?,level=?,why=?,detail=?,analyzed=? WHERE id=?')
+            .bind(st.n, st.t1n, st.t1, st.acpl, st.na, st.acc, lv.level, lv.why, detail.length < 60000 ? detail : null, Date.now(), g.id).run();
+          await fpUpdatePlayer(env, g.uid);
+          return json(req, { ok: true, level: lv.level });
+        }
+        return err(req, 'not-found', 404);
       }
       if (path === '/username' && req.method === 'GET') { // is this username taken? (by any account, old or new)
         const name = String(new URL(req.url).searchParams.get('name') || '').trim();

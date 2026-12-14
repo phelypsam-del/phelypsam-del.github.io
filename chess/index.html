@@ -4619,7 +4619,7 @@ setInterval(()=>{
   if(over&&LIVE_PUSH.key===key)return; // the finished game was already sent
   if(key===LIVE_PUSH.key&&Date.now()-LIVE_PUSH.t<15000)return;
   LIVE_PUSH.busy=true;
-  CCx.livePost({name:myNetName(),side:S.human,opp:vsCpu?S.bot.name+' (bot)':S.ghost?S.bot.name:(NET.peer||'Opponent'),oppR:vsCpu?(S.bot.show!=null?S.bot.show:S.bot.elo):onlineOppR(),myR:store.get('rating',800),mode:S.mode.id,mv:encMoves(),st:encStart(),over,t0:S.liveT0})
+  CCx.livePost({name:myNetName(),side:S.human,opp:vsCpu?S.bot.name+' (bot)':S.ghost?S.bot.name:(NET.peer||'Opponent'),oppR:vsCpu?(S.bot.show!=null?S.bot.show:S.bot.elo):onlineOppR(),myR:store.get('rating',800),mode:S.mode.id,mv:encMoves(),st:encStart(),over,t0:S.liveT0,online:!!(S.net||S.ghost),rated:!!((S.net||S.ghost)&&!S.friendly)})
     .then(()=>{LIVE_PUSH.key=key;LIVE_PUSH.t=Date.now();}).catch(()=>{}).finally(()=>{LIVE_PUSH.busy=false;});
 },1500);
 
@@ -5325,7 +5325,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-14a';
+const GAME_VERSION='2026-12-14b';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
