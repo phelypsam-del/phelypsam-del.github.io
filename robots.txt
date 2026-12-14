@@ -1,4 +1,3 @@
 User-agent: *
 Allow: /
-Disallow: /games/
 Sitemap: https://phelypsam-del.github.io/sitemap.xml
