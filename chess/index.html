@@ -506,6 +506,7 @@ html:not([data-menu-theme="gold"]) .ktitle{background:linear-gradient(180deg,col
 .flag{font-family:"Twemoji Country Flags","Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;font-style:normal;font-weight:400;display:inline-block;line-height:1;vertical-align:-.1em;margin-left:5px;font-size:1.05em;letter-spacing:0;text-shadow:none}
 .ccpick{display:flex;align-items:center;gap:10px;margin:4px 0 6px}.ccpick .flag{font-size:30px;margin:0;min-width:36px;text-align:center}.ccpick .flag.none{opacity:.35}
 #ccOv{z-index:450}#ccOv .modal{text-align:center}#ccOv .ccbig{font-size:40px;opacity:.5;margin-bottom:4px}#ccOv p{color:var(--muted);margin:6px 0 14px}#ccOv .ccsel{width:100%;max-width:none;margin-bottom:12px}#ccOv .btn{width:100%}
+.ccfind{display:block;width:100%;max-width:360px;box-sizing:border-box;padding:9px 12px;margin:0 0 8px;border-radius:10px;border:1px solid var(--line);background:#26211c;color:inherit;font:15px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}#ccOv .ccfind{max-width:none}
 .ccsel{flex:1;max-width:360px;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:#302b26;color:inherit;font:15px "Twemoji Country Flags",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .odot{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%;background:#6b6256;margin-right:5px}.odot.on{background:#3fd18f;box-shadow:0 0 6px #3fd18f}
 .prt{text-align:right}.prt b{display:block;font-size:28px;font-variant-numeric:tabular-nums}.prt small{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.1em}
@@ -857,6 +858,7 @@ body.fourd #board::after{content:'4D CHESS · ' attr(data-fd) ' turns left';posi
 <div class="overlay" id="ccOv" role="dialog" aria-modal="true" aria-labelledby="ccOvT">
   <div class="modal"><div class="ccbig">🏳</div><h2 id="ccOvT">Where are you from?</h2>
     <p>Pick your country to keep playing. Your flag shows next to your name in games, on the leaderboard and to players you meet online. You can change it later in Settings.</p>
+    <input id="ccOvFind" class="ccfind" type="search" placeholder="Type your country…" autocomplete="off" aria-label="Search countries">
     <select id="ccOvSel" class="ccsel" aria-label="Your country"></select>
     <button class="btn pri" id="ccOvGo" disabled>Save and play</button></div>
 </div>
@@ -1571,6 +1573,22 @@ function ccOf(B){
   return BOT_CC[B.id]||'';
 }
 const rowCC=x=>x.real?validCC(x.uid&&x.uid===myAcctId()?myCC():(WORLD.cc||{})[x.uid]):x.chuck?'US':ghostCC(x.id,x.name);
+// type to find a country: filters the list as you type, matching names and common other names
+const CC_ALIAS={US:'usa america united states of america',GB:'uk britain great britain',AE:'uae emirates',KR:'korea',KP:'korea',CZ:'czech republic',TR:'turkey turkiye',NL:'holland',CI:'ivory coast',MM:'burma',VA:'vatican',SZ:'swaziland',MK:'macedonia',CD:'congo drc',CG:'congo',BA:'bosnia',TT:'trinidad',RU:'russia',CN:'china',TW:'taiwan',IR:'iran',SY:'syria',LA:'laos',VN:'vietnam',CV:'cabo verde',TL:'east timor'};
+const ccNorm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function ccWire(inp,sel,blank,onPick){
+  if(!inp||!sel)return;
+  const fill=()=>{const q=ccNorm(inp.value).trim(),cur=sel.value;
+    const L=CC_ALL.map(c=>[c,ccName(c)]).filter(([c,n])=>!q||ccNorm(n+' '+(CC_ALIAS[c]||'')).includes(q)||ccNorm(c)===q).sort((a,b)=>{const r=([c,n])=>(CC_ALIAS[c]||'').split(' ').includes(q)||ccNorm(c)===q?0:ccNorm(n).startsWith(q)?1:2;return r(a)-r(b)||a[1].localeCompare(b[1]);});
+    sel.innerHTML=L.length?(q?'':blank)+L.map(([c,n])=>`<option value="${c}">${flagEmoji(c)} ${esc(n)}</option>`).join(''):'<option value="" disabled>No country matches</option>';
+    if(q)sel.size=Math.max(2,Math.min(L.length||1,6));else sel.removeAttribute('size');
+    if(L.some(x=>x[0]===cur))sel.value=cur;
+    if(q&&L.length===1){sel.value=L[0][0];onPick(L[0][0],false);}
+    return L;};
+  inp.oninput=fill;
+  inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const L=fill();if(L&&L.length&&inp.value.trim()){sel.value=L[0][0];onPick(L[0][0],true);}}
+    else if(e.key==='ArrowDown'&&sel.options.length){e.preventDefault();sel.focus();}};
+}
 const ccOpts=my=>CC_ALL.map(c=>[c,ccName(c)]).sort((a,b)=>a[1].localeCompare(b[1])).map(([c,n])=>`<option value="${c}"${c===my?' selected':''}>${flagEmoji(c)} ${esc(n)}</option>`).join('');
 // signed-in players must pick a country before they play (asked once, right after signing in)
 let ccChecked='';
@@ -1584,12 +1602,13 @@ function ccGate(){
     return;}
   if(!need){if(ov.classList.contains('on'))ov.classList.remove('on');return;}
   if(ov.classList.contains('on'))return;
-  $('ccOvSel').innerHTML=`<option value="">Choose your country…</option>${ccOpts('')}`;$('ccOvGo').disabled=true;
+  $('ccOvSel').innerHTML=`<option value="">Choose your country…</option>${ccOpts('')}`;$('ccOvSel').removeAttribute('size');$('ccOvFind').value='';$('ccOvGo').disabled=true;
   ov.classList.add('on');
 }
 function countryHTML(){
   const my=myCC(),opts=CC_ALL.map(c=>[c,ccName(c)]).sort((a,b)=>a[1].localeCompare(b[1]));
   return`<h4 class="fr-sec">Your country</h4><p class="lead small">Your flag shows next to your name in games, on the leaderboard and on your profile.${myAcctId()?'':' Sign in to show it on the worldwide leaderboard too.'}</p>
+    <input id="ccFind" class="ccfind" type="search" placeholder="Type a country to find it…" autocomplete="off" aria-label="Search countries">
     <div class="ccpick">${my?flagHTML(my):'<span class="flag none">\u{1F3F3}</span>'}<select id="ccSel" class="ccsel" aria-label="Your country"><option value="">No flag</option>${opts.map(([c,n])=>`<option value="${c}"${c===my?' selected':''}>${flagEmoji(c)} ${esc(n)}</option>`).join('')}</select></div>`;
 }
 const pickLine=(B,k)=>{const a=B.lines[k];return a[Math.floor(Math.random()*a.length)];};
@@ -3610,7 +3629,8 @@ function renderHome(){
     </div>`;
   }else if(HOME.view==='look'){
     v.innerHTML=lookHTML();
-    {const cs=$('ccSel');if(cs)cs.onchange=()=>{setMyCC(cs.value);renderHome();};}
+    {const cs=$('ccSel');if(cs){cs.onchange=()=>{setMyCC(cs.value);renderHome();};
+      ccWire($('ccFind'),cs,'<option value="">No flag</option>',(c,enter)=>{if(!c)return;setMyCC(c);if(enter)renderHome();else{const f=document.querySelector('#homeView .ccpick .flag');if(f)f.outerHTML=flagHTML(c);}});}}
   }else if(HOME.view==='friends'){
     v.innerHTML=friendsHTML();
   }else if(HOME.view==='coaches'){
@@ -3753,6 +3773,7 @@ $('home').addEventListener('click',e=>{
 });
 window.ChessCoach.refreshHome=()=>{if(homeOpen())renderHome();};
 {const sel=$('ccOvSel'),go=$('ccOvGo');sel.onchange=()=>{go.disabled=!sel.value;};
+  ccWire($('ccOvFind'),sel,'<option value="">Choose your country…</option>',(c,enter)=>{go.disabled=!c;if(enter&&c)go.click();});
   go.onclick=()=>{if(!sel.value)return;setMyCC(sel.value);$('ccOv').classList.remove('on');if(homeOpen())renderHome();};
   setInterval(ccGate,1500);}
 window.ChessCoach.totalCrowns=totalCrowns;
@@ -5465,7 +5486,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-14g';
+const GAME_VERSION='2026-12-14h';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
