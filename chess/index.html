@@ -1091,7 +1091,11 @@ function attackers(sq,byW,early){
   return m;
 }
 const attacked=(sq,byW)=>attackers(sq,byW,true)<Infinity;
-const inCheck=w=>attacked(w?G.kw:G.kb,!w);
+const inCheck=w=>!REVP&&attacked(w?G.kw:G.kb,!w); // Great Depression games: no check, the king can be taken like any pawn
+const depOut=w=>!G.b.some(p=>p&&isW(p)===w); // Great Depression games: this side has no pieces left
+const depCount=w=>G.b.filter(p=>p&&isW(p)===w).length;
+// Great Depression games: when the side to move is stuck, whoever has more pieces left wins (+1 side to move, -1 the other side, 0 draw)
+const depStuck=()=>Math.sign(depCount(G.w)-depCount(!G.w));
 
 function gen(caps){
   const b=G.b,w=G.w,ms=[];
@@ -1152,10 +1156,11 @@ function evaluate(){
   for(let i=0;i<64;i++){const p=b[i];if(p&&p!=='P'&&p!=='p'&&p!=='K'&&p!=='k')npm+=VAL[up(p)];}
   const eg=npm<=1400;
   for(let i=0;i<64;i++){const p=b[i];if(!p)continue;const t=up(p),w=p===t,idx=w?i:i^56;
-    const v=VAL[t]+(t==='K'?(eg?KE:PST.K)[idx]:PST[t][idx]);s+=w?v:-v;}
+    const v=(REVP&&t==='K'?140:VAL[t])+(t==='K'?(eg?KE:PST.K)[idx]:PST[t][idx]);s+=w?v:-v;}
   return s;
 }
 function qs(a,bt,d){
+  if(REVP&&depOut(G.w))return -MATE+d+50;
   const stand=evaluate()*(G.w?1:-1);
   if(stand>=bt)return stand;if(stand>a)a=stand;if(d>5)return a;
   for(const m of order(legal(true))){make(m);const s=-qs(-bt,-a,d+1);unmake(m);if(s>=bt)return s;if(s>a)a=s;}
@@ -1165,7 +1170,7 @@ function negamax(d,a,bt,ply){
   if(G.hm>=100)return 0;
   if(d<=0)return qs(a,bt,0);
   const ms=legal(false);
-  if(!ms.length)return inCheck(G.w)?-MATE+ply:0;
+  if(!ms.length)return REVP?(depOut(G.w)?-MATE+ply:depStuck()*(MATE-ply)):inCheck(G.w)?-MATE+ply:0;
   for(const m of order(ms)){make(m);const s=-negamax(d-1,-bt,-a,ply+1);unmake(m);if(s>=bt)return s;if(s>a)a=s;}
   return a;
 }
@@ -1191,7 +1196,7 @@ function san(m,lm){
       s+=(m.cap?'x':'')+sqName(m.to);
     }
   }
-  make(m);if(inCheck(G.w))s+=legal(false).length?'+':'#';unmake(m);
+  make(m);if(REVP?depOut(G.w):inCheck(G.w))s+=REVP||!legal(false).length?'#':'+';unmake(m);
   return s;
 }
 const posKey=()=>G.b.join(',')+G.w+G.cr+G.ep;
@@ -1433,9 +1438,9 @@ const SPECIALS=[
  {id:'alex',name:'Alexander the Great',elo:900,special:true,alex:true,col:'#c08a2e',tag:'The Conqueror. Builds up to 10 walls nobody can cross, fields Macedonian guards, and may call in GothamChess.',depth:2,noise:100,rand:.04,book:.6,think:[900,1800],
   lines:{scared:['Even Persia did not press me like this…','Hold the line, Macedonians!','The phalanx is breaking…'],confident:['Your kingdom is already mine.','Another land for my empire.','Kneel before Macedon.'],hi:['I am Alexander. Your board will be my next conquest.','I have conquered the known world. Your king is next.'],cap:['Conquered.','Another city falls.','Macedon takes what it wants.'],lost:['A small loss on the road to glory.','Bury him with honour.','The phalanx will avenge him.'],check:['Check! Macedon is at your gates.','Check. Your king has nowhere to run.'],win:['I came. I saw. I conquered.','Weep — for there are no more worlds to conquer.'],lose:['You… defeated Alexander? Remarkable.','Even the gods fall. Well played.'],draw:['A truce. For now.'],
    wall:['Build the wall! '+ic('wall'),'Stone by stone, Macedon holds.','You shall not pass.','My engineers are tireless.'],gotham:['GOTHAMCHESS! TO MY SIDE! '+ic('swords'),'I summon the Coach!','Reinforcements have arrived.'],speech:['SOLDIERS OF MACEDON! HEAR ME!','Gather round, my army…']}},
- {id:'depression',name:'Great Depression',elo:1000,special:true,depression:true,col:'#9a9a9a',tag:'1931. Pawns only, and the king is a pawn with a cross. No promotions in this economy: pawns turn around.',depth:3,noise:45,rand:0,book:0,think:[900,2000],
+ {id:'depression',name:'Great Depression',elo:1000,special:true,depression:true,col:'#9a9a9a',tag:'1931. Pawns only, and the king is a pawn with a cross. Pawns turn around instead of promoting. Take every pawn to win.',depth:3,noise:45,rand:0,book:0,think:[900,2000],
   lines:{scared:['The market\'s crashin\'!','Not again… not like \'29.','I\'m down to my last few pawns, mister.'],confident:['Prosperity is just around the corner!','You\'re in the bread line now, friend.','Times are hard. For you.'],
-   hi:['Brother, can you spare a pawn?','Times are hard. All I got left is pawns.','No queens, no rooks. Just pawns and hope.'],cap:['I\'ll take that. Can\'t waste nothin\'.','Every penny counts. Every pawn too.','Foreclosed.'],lost:['Bank took another one.','Easy come, easy go.','There goes the farm.'],check:['Check. Hard times are comin\' for your king.','Check. Pay up, mister.'],
+   hi:['Brother, can you spare a pawn?','Times are hard. All I got left is pawns.','No queens, no rooks. Just pawns and hope.'],cap:['I\'ll take that. Can\'t waste nothin\'.','Every penny counts. Every pawn too.','Foreclosed.'],lost:['Bank took another one.','Easy come, easy go.','There goes the farm.'],check:['Your king ain\'t safe out here.','Even kings go hungry.'],
    win:['Checkmate. Times are tough all over, kid.','I survived the Crash. I survived you.'],lose:['Well, there goes the farm.','Lost it all. Again.','Wiped out. Just like Black Tuesday.'],draw:['A draw. Nobody wins in hard times.'],
    flip:['No promotions in this economy! Turn around, boy.','End of the road. Now we walk home.','Back the way we came.']}},
  {id:'stockfish',name:'Stockfish',elo:'3700+',special:true,sf:true,col:'#7ac943',tag:'The Engine. The real Stockfish 16.1, running on your device. Good luck.',depth:4,noise:0,rand:0,book:0,think:[250,600],
@@ -1760,6 +1765,7 @@ function analyze(){
   S.coach={map,best,bm};S.evalW=G.w?best:-best;
 }
 function insufficient(){
+  if(REVP)return false;
   const rest=G.b.filter(p=>p&&up(p)!=='K');
   return rest.length===0||(rest.length===1&&'NB'.includes(up(rest[0])));
 }
@@ -1813,7 +1819,9 @@ function endGame(res){
 }
 function checkEnd(){
   const ms=legal(false);let res=null;
-  if(!ms.length)res=inCheck(G.w)?{type:'mate',winner:G.w?'b':'w'}:{type:'stalemate'};
+  if(REVP&&(depOut(true)||depOut(false)))res={type:'wipeout',winner:depOut(true)?'b':'w'};
+  else if(!ms.length&&REVP){const d=depStuck();res=d?{type:'stuck',winner:(d>0)===G.w?'w':'b'}:{type:'stalemate'};}
+  else if(!ms.length)res=inCheck(G.w)?{type:'mate',winner:G.w?'b':'w'}:{type:'stalemate'};
   else if(G.hm>=100)res={type:'fifty'};
   else if(S.keys.filter(k=>k===S.keys[S.keys.length-1]).length>=3)res={type:'rep'};
   else if(insufficient())res={type:'material'};
@@ -1988,7 +1996,7 @@ function startGame(side,botId,modeId){
   $('setup').classList.remove('on');$('endOv').classList.remove('on');$('promoOv').classList.remove('on');$('home').classList.remove('on');
   resetResign();
   if(B.traitor)traitorStart();
-  if(B.depression)S.card={q:null,title:'Hard times',text:'Pawns only, for both sides. Your king is the pawn with the cross: it moves like a king. A pawn that reaches the far end can\'t promote. It turns around (drawn upside down) and walks back, and turns around again when it gets home.'};
+  if(B.depression)S.card={q:null,title:'Hard times',text:'Pawns only, for both sides. Your king is the pawn with the cross: it moves like a king. A pawn that reaches the far end can\'t promote. It turns around (drawn upside down) and walks back, and turns around again when it gets home. There\'s no check: to win, take every one of their pawns, king included. If a side is stuck with no moves, whoever has more pieces left wins.'};
   if(typeof alexCleanup==='function')alexCleanup();
   if(B.alex&&!local){alexStart();alexPreload();}
   if(humanTurn())beginHumanTurn();else{S.busy=true;render();const g=S.gid,t=S.aiTok;setTimeout(()=>{if(S.gid===g&&S.aiTok===t&&!S.over)aiTurn();},500);}
@@ -3403,11 +3411,15 @@ function endText(){
   const o=S.over,n=S.bot.name;
   if(S.local){
     const W=o.winner?sideName(o.winner):null,L=o.winner?sideName(o.winner==='w'?'b':'w'):null;
-    if(o.type==='review'){const how={mate:'by checkmate',resign:`— ${L} resigned`,time:'on time',abandon:`— ${L} left`,poison:'by poison'}[o.how]||'';return o.winner?{title:`${W} won ${how}`.trim(),sub:'Replay of a saved game.'}:{title:o.how&&o.how!=='review'?'Draw':'Saved game',sub:'Replay of a saved game.'};}
+    if(o.type==='review'){const how={mate:'by checkmate',wipeout:'by taking every pawn',stuck:'with more pawns left',resign:`— ${L} resigned`,time:'on time',abandon:`— ${L} left`,poison:'by poison'}[o.how]||'';return o.winner?{title:`${W} won ${how}`.trim(),sub:'Replay of a saved game.'}:{title:o.how&&o.how!=='review'?'Draw':'Saved game',sub:'Replay of a saved game.'};}
     if(o.type==='mate')return{title:`Checkmate — ${W} wins!`,icon:'star',sub:'Great game, both of you.'};
+    if(o.type==='wipeout')return{title:`${W} took every pawn!`,icon:'star',sub:`${L} has nothing left.`};
+    if(o.type==='stuck')return{title:`${W} wins with more pawns left`,icon:'star',sub:'Nobody could move, so the side with more pieces wins.'};
     if(o.type==='resign')return{title:`${L} resigned`,sub:`${W} wins.`};
     if(o.type==='time')return{title:`${L} ran out of time`,sub:`${W} wins on the clock.`};
   }
+  if(o.type==='stuck')return o.winner===S.human?{title:`${n} is stuck — you win!`,icon:'star',sub:'A side couldn\'t move, and you had more pawns left.'}:{title:`You're stuck — ${n} wins`,sub:`A side couldn't move, and ${n} had more pawns left.`};
+  if(o.type==='wipeout')return o.winner===S.human?{title:`You took every pawn — you beat ${n}!`,icon:'star',sub:`${n} has nothing left. Not even the king.`}:{title:`${n} took all your pawns`,sub:'Cleaned out, king and all. Try again.'};
   if(o.type==='mate')return o.winner===S.human?{title:`Checkmate — you beat ${n}!`,icon:'star',sub:'Nicely done.'}:{title:`Checkmate — ${n} wins`,sub:'Shake it off and try again.'};
   if(o.type==='idle')return o.winner===S.human?{title:`${n} was idle too long — you win!`,icon:'star',sub:'They didn\'t move for over 2 minutes, so it counts as a loss for them.'}:{title:'You were idle too long',sub:`You didn't move for over 2 minutes, so ${n} wins.`};
   if(o.type==='abandon'&&o.winner)return o.winner===S.human?{title:`${n} ${o.left?'left the game':'lost connection'} — you win!`,icon:'star',sub:'They lose rating for it, and you gain it.'}:{title:'You lost connection',sub:`${n} wins this one. Dropping out of a rated game counts as a loss.`};
@@ -3416,7 +3428,7 @@ function endText(){
   if(o.type==='resign')return o.them?{title:`${n} resigned — you win!`,icon:'star',sub:'Well played.'}:{title:'You resigned',sub:`${n} wins this one.`};
   if(o.type==='time')return o.winner===S.human?{title:`${n} ran out of time — you win!`,icon:'timer',sub:'Won on the clock.'}:{title:'You ran out of time',sub:`${n} wins on the clock.`};
   if(o.type==='timedraw')return{title:'Draw',sub:'Time ran out, but the other side can\'t checkmate with what\'s left.'};
-  const why={stalemate:'Stalemate — the side to move has no legal moves but isn\'t in check.',fifty:'50 moves without a capture or pawn move.',rep:'The same position happened three times.',material:'Neither side has enough material to checkmate.'}[o.type];
+  const why={stalemate:REVP?'A side was stuck with no moves, and both had the same number of pieces.':'Stalemate — the side to move has no legal moves but isn\'t in check.',fifty:'50 moves without a capture or pawn move.',rep:'The same position happened three times.',material:'Neither side has enough material to checkmate.'}[o.type];
   return{title:'Draw',sub:why};
 }
 function showEnd(gid){
@@ -3540,6 +3552,8 @@ function simMatch(m){ // deterministic: the same match always replays the same g
     resetPos();
     for(let ply=0;ply<240;ply++){
       const L=legal(false);
+      if(REVP&&depOut(G.w)){type='mate';winner=G.w?'b':'w';break;}
+      if(REVP&&!L.length){const d=depStuck();type=d?'mate':'stalemate';winner=d?((d>0)===G.w?'w':'b'):null;break;}
       if(!L.length){if(inCheck(G.w)){type='mate';winner=G.w?'b':'w';}else{type='stalemate';winner=null;}break;}
       const side=G.w?'w':'b';
       if(!wantMate&&ply>=goal){type=win?(/time/.test(m.how||'')?'time':'resign'):'draw';break;}
@@ -4462,7 +4476,7 @@ function sparkSVG(pts){
   return`<svg class="spark" viewBox="0 0 ${W} ${H+4}" preserveAspectRatio="none"><path d="${d} L${W} ${H+4} L0 ${H+4}Z" fill="rgba(240,195,90,.12)"/><path d="${d}" fill="none" stroke="#f0c35a" stroke-width="2.2" vector-effect="non-scaling-stroke"/></svg>`;
 }
 const RESC={W:['Win','w'],L:['Loss','l'],D:['Draw','d']};
-function toMatch(g){return{res:g.score===1||(g.net&&g.winner&&g.winner===g.side)?'W':g.score===0||(g.net&&g.winner&&g.winner!==g.side)?'L':'D',how:{mate:'checkmate',resign:'resignation',time:'time',abandon:'abandoned'}[g.type]||g.type||'',
+function toMatch(g){return{res:g.score===1||(g.net&&g.winner&&g.winner===g.side)?'W':g.score===0||(g.net&&g.winner&&g.winner!==g.side)?'L':'D',how:{mate:'checkmate',resign:'resignation',time:'time',abandon:'abandoned',wipeout:'taking every pawn',stuck:'more pawns left'}[g.type]||g.type||'',
     opp:g.net?{name:g.net}:{name:botById(g.bot).name+' (computer)'},oppR:g.net?null:(botById(g.bot).show||(typeof botById(g.bot).elo==='number'?botById(g.bot).elo:null)),mode:g.mode,op:g.opening||'',moves:g.moves||0,t:g.t,chg:g.rated&&g.r1&&g.r0!=null?g.r1-g.r0:null,mv:g.mv||'',st:g.st||null,side:g.side||'w',winner:g.winner||null,type:g.type||''};}
 function myMatches(n){ // your own games in profile form (also what gets published)
   return gameHistory().filter(g=>g.net||!g.local).slice(0,n).map(toMatch);
@@ -4496,7 +4510,7 @@ function openProfile(key){
   if(key==='me'||(key&&key.uid&&window.ChessCoach.authInfo&&(()=>{const A=window.ChessCoach.authInfo();return A&&A.user&&A.user.uid===key.uid;})())){
     const r=store.get('rating',800),st=stats(),H=gameHistory();
     const isTop=top&&top.uid&&key.uid===top.uid;
-    const ms=H.filter(g=>g.net||!g.local).slice(0,12).map(g=>({res:g.score===1||(g.net&&g.winner&&g.winner===g.side)?'W':g.score===0||(g.net&&g.winner&&g.winner!==g.side)?'L':'D',how:{mate:'checkmate',resign:'resignation',time:'time',abandon:'abandoned'}[g.type]||g.type||'',
+    const ms=H.filter(g=>g.net||!g.local).slice(0,12).map(g=>({res:g.score===1||(g.net&&g.winner&&g.winner===g.side)?'W':g.score===0||(g.net&&g.winner&&g.winner!==g.side)?'L':'D',how:{mate:'checkmate',resign:'resignation',time:'time',abandon:'abandoned',wipeout:'taking every pawn',stuck:'more pawns left'}[g.type]||g.type||'',
       opp:g.net?{name:g.net,id:(findPlayerRef(g.net)||{}).id}:{name:botById(g.bot).name+' (computer)'},oppR:g.net?null:(botById(g.bot).show||botById(g.bot).elo),mode:g.mode,op:g.opening,moves:g.moves||0,t:g.t,chg:null,mv:g.mv||'',st:g.st||null,side:g.side||'w',winner:g.winner||null,type:g.type||''}));
     PROF_OWNER=meName();
     h=`<div class="phead">${meAvatar()}<div class="pid"><h2>${esc(meName())}${flagHTML(myCC())}${profBadges({beatChuck:store.get('beatChuck',false)},isTop)}</h2>${rankBadge(r)}<small>This is you</small></div><div class="prt"><b>${r}</b><small>rating</small></div></div>
@@ -4522,7 +4536,7 @@ function openProfile(key){
     const M=fakeMeta(typeof key==='string'?{id:key}:key);
     const isTop=top&&((M.chuck&&top.id==='chuck')||(M.ref.id&&top.id===M.ref.id));
     const pts=[];const t=Date.now()/60000;for(let i=29;i>=0;i--)pts.push(fakeRatingAt(M.ref,t-i*1440));
-    const peak=Math.max(...pts),mine=gameHistory().filter(g=>g.online&&g.net===M.name).slice(0,5).map(g=>({res:g.winner?(g.winner===g.side?'L':'W'):'D',how:{mate:'checkmate',resign:'resignation',time:'time'}[g.type]||g.type||'',opp:{name:meName(),me:true},oppR:store.get('rating',800),mode:g.mode,op:g.opening,moves:g.moves||0,t:g.t,chg:null,mv:g.mv||'',st:g.st||null,side:g.side==='b'?'w':'b',winner:g.winner||null,type:g.type||''}));
+    const peak=Math.max(...pts),mine=gameHistory().filter(g=>g.online&&g.net===M.name).slice(0,5).map(g=>({res:g.winner?(g.winner===g.side?'L':'W'):'D',how:{mate:'checkmate',resign:'resignation',time:'time',wipeout:'taking every pawn',stuck:'more pawns left'}[g.type]||g.type||'',opp:{name:meName(),me:true},oppR:store.get('rating',800),mode:g.mode,op:g.opening,moves:g.moves||0,t:g.t,chg:null,mv:g.mv||'',st:g.st||null,side:g.side==='b'?'w':'b',winner:g.winner||null,type:g.type||''}));
     const ms=mine.concat(fakeMatches(M,12).map(m=>({...m,sim:true,owner:M.name,ownerR:M.rating}))).sort((a,b)=>b.t-a.t).slice(0,12);PROF_OWNER=M.name;
     const md=modeById(M.favMode),pct=Math.round(M.w/Math.max(1,M.games)*100);
     h=`<div class="phead">${avatar({id:'p'+(M.ref.id||M.name),name:M.name,col:M.col})}<div class="pid"><h2>${esc(M.name)}${flagHTML(M.flag)}${profBadges(M,isTop)}</h2>${rankBadge(M.rating)}
@@ -5615,7 +5629,7 @@ document.addEventListener('cc:rated',async e=>{
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-14l';
+const GAME_VERSION='2026-12-14m';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
