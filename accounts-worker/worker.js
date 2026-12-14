@@ -249,6 +249,10 @@ export default {
         const games = results.map(r => { const g = JSON.parse(r.data); return { uid: g.uid, name: g.name, opp: g.opp, mode: g.mode, over: g.over, updated: r.updated }; }).filter(g => !g.over);
         return new Response(JSON.stringify({ games, now }), { headers: hdr });
       }
+      if (path === '/countries' && req.method === 'GET') { // the country each signed-in player picked (shown as a flag next to their name)
+        const { results } = await env.DB.prepare('SELECT uid,cc FROM countries').all();
+        return new Response(JSON.stringify({ map: Object.fromEntries(results.map(r => [r.uid, r.cc])) }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=20', ...cors(req) } });
+      }
       if (path === '/social' && req.method === 'POST') { // friends, friend requests and challenges between signed-in players
         const claims = await firebaseClaims(req);
         if (!claims || !['google.com', 'password'].includes((claims.firebase || {}).sign_in_provider)) return err(req, 'signed-out', 401);
@@ -306,6 +310,13 @@ export default {
           // cleared lifts a suspension, cheating keeps (or starts) it, undo goes back to what the checks alone say
           await env.DB.prepare('UPDATE fp_players SET review=?, reviewed=?, susp=CASE WHEN ?=\'cheating\' THEN COALESCE(susp,?) ELSE NULL END WHERE uid=?').bind(status || null, status ? now : null, status, now, to).run();
           if (!status) await fpUpdatePlayer(env, to);
+          return json(req, { ok: true });
+        }
+        if (op === 'country') { // the player's own country, or '' to remove their flag
+          const cc = String(b.cc || '').toUpperCase().slice(0, 6);
+          if (cc && !/^([A-Z]{2}|GB-(ENG|SCT|WLS))$/.test(cc)) return err(req, 'bad-country');
+          if (cc) await env.DB.prepare('INSERT INTO countries(uid,cc,updated) VALUES(?,?,?) ON CONFLICT(uid) DO UPDATE SET cc=excluded.cc, updated=excluded.updated').bind(me, cc, now).run();
+          else await env.DB.prepare('DELETE FROM countries WHERE uid=?').bind(me).run();
           return json(req, { ok: true });
         }
         if (op === 'dismiss') { await env.DB.prepare('DELETE FROM challenges WHERE id=? AND to_uid=?').bind(parseInt(b.id) || 0, me).run(); return json(req, { ok: true }); }

@@ -502,6 +502,10 @@ html:not([data-menu-theme="gold"]) .ktitle{background:linear-gradient(180deg,col
 .phead{display:flex;align-items:center;gap:14px;margin:6px 0 12px}.phead>.av{width:64px;height:64px;font-size:24px;flex:none}.phead>.av img{width:100%;height:100%;border-radius:50%;object-fit:cover}
 .pid{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}.pid h2{margin:0;font-size:20px;display:flex;align-items:center;flex-wrap:wrap;gap:2px;overflow-wrap:anywhere}
 .pid small{color:var(--muted);font-size:12px;display:flex;align-items:center}.pid .flag{font-size:17px;margin-left:4px}
+@font-face{font-family:"Twemoji Country Flags";unicode-range:U+1F1E6-1F1FF,U+1F3F4,U+E0062-E0063,U+E0065,U+E0067,U+E006C,U+E006E,U+E0073-E0074,U+E0077,U+E007F;src:url("TwemojiCountryFlags.woff2") format("woff2");font-display:swap}
+.flag{font-family:"Twemoji Country Flags","Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;font-style:normal;font-weight:400;display:inline-block;line-height:1;vertical-align:-.1em;margin-left:5px;font-size:1.05em;letter-spacing:0;text-shadow:none}
+.ccpick{display:flex;align-items:center;gap:10px;margin:4px 0 6px}.ccpick .flag{font-size:30px;margin:0;min-width:36px;text-align:center}.ccpick .flag.none{opacity:.35}
+.ccsel{flex:1;max-width:360px;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:#302b26;color:inherit;font:15px "Twemoji Country Flags",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .odot{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%;background:#6b6256;margin-right:5px}.odot.on{background:#3fd18f;box-shadow:0 0 6px #3fd18f}
 .prt{text-align:right}.prt b{display:block;font-size:28px;font-variant-numeric:tabular-nums}.prt small{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.1em}
 .spark{width:100%;height:80px;display:block}.sparkl{display:flex;justify-content:space-between;color:var(--muted);font-size:11px;margin-top:2px}
@@ -1518,6 +1522,52 @@ function setProfile(p){PROFILE=p;if(S&&S.mode)render();if($('setup').classList.c
 window.ChessCoach={setProfile,getRating:()=>store.get('rating',800),setRating:r=>{store.set('rating',r);if(S&&S.mode)render();if($('setup').classList.contains('on'))buildMenu();}};
 const meAvatar=()=>PROFILE&&PROFILE.photo?`<span class="av"><img src="${PROFILE.photo}" alt="" referrerpolicy="no-referrer" style="width:100%;height:100%;border-radius:50%;display:block"></span>`:avatar(PROFILE&&PROFILE.name?{id:'me',name:PROFILE.name.split(' ')[0],col:'#8c6a3e'}:ME);
 const meName=()=>PROFILE&&PROFILE.name?PROFILE.name.split(' ')[0]:'You';
+/* ================= COUNTRY FLAGS: bots and online regulars have a home country, players pick their own ================= */
+const BOT_CC={emmett:'US',pip:'GB',rosa:'MX',noah:'US',benny:'CA',mira:'IT',viktor:'UA',aiko:'JP',dmitri:'RU',elena:'DE',
+ psychic:'CZ',traitor:'FR',mking:'GB-ENG',nick:'CA',socrates:'GR',invisible:'GB',alex:'GR',stockfish:'NO',hikaru:'US',witty:'IN',gotham:'US',chatgpt:'US',
+ coachbot:'US',miller:'US'};
+const CC_SUB={'GB-ENG':['England','eng'],'GB-SCT':['Scotland','sct'],'GB-WLS':['Wales','wls']};
+const CC_ALL='AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW'.split(' ').concat(Object.keys(CC_SUB));
+const validCC=c=>{c=String(c||'').toUpperCase();return CC_ALL.includes(c)?c:'';};
+function flagEmoji(cc){cc=validCC(cc);if(!cc)return'';
+  if(CC_SUB[cc])return'\u{1F3F4}'+[...('gb'+CC_SUB[cc][1])].map(ch=>String.fromCodePoint(0xE0000+ch.charCodeAt(0))).join('')+'\u{E007F}';
+  return String.fromCodePoint(...[...cc].map(ch=>0x1F1E6+ch.charCodeAt(0)-65));}
+let CCDN=null;
+function ccName(cc){cc=validCC(cc);if(!cc)return'';if(CC_SUB[cc])return CC_SUB[cc][0];if(cc==='XK')return'Kosovo';
+  try{CCDN=CCDN||new Intl.DisplayNames(['en'],{type:'region'});return CCDN.of(cc)||cc;}catch(e){return cc;}}
+const flagHTML=cc=>{const e=flagEmoji(cc);if(!e)return'';const n=ccName(cc).replace(/[&<>"]/g,'');return`<span class="flag" title="${n}" role="img" aria-label="${n}">${e}</span>`;};
+// your own country: chosen in Settings, kept on this device, and shared with your account when you're signed in
+const myCC=()=>validCC(store.get('country',''));
+function myAcctId(){try{const A=window.ChessCoach&&window.ChessCoach.authInfo?window.ChessCoach.authInfo():null;return A&&A.user&&!A.user.anon&&!A.user.cf?A.user.uid:null;}catch(e){return null;}}
+function setMyCC(cc){cc=validCC(cc);store.set('country',cc);store.set('countryAt',Date.now());
+  const id=myAcctId();if(id){WORLD.cc=Object.assign({},WORLD.cc||{});if(cc)WORLD.cc[id]=cc;else delete WORLD.cc[id];pushMyCC();}}
+function pushMyCC(){const C=window.ChessCoach;if(!C||!C.social||!myAcctId())return;C.social('country',{cc:myCC()}).then(()=>store.set('countryPushed',myAcctId()+':'+myCC())).catch(()=>{});}
+function syncMyCC(){ // the account's country (set on any device) wins, unless it was just changed here
+  const id=myAcctId();if(!id||!WORLD.cc)return;
+  const srv=validCC(WORLD.cc[id]),loc=myCC(),recent=Date.now()-(store.get('countryAt',0)||0)<180000;
+  if(srv&&srv!==loc&&!recent)store.set('country',srv);
+  else if(loc&&!srv&&store.get('countryPushed','')!==id+':'+loc)pushMyCC();
+}
+// online regulars get theirs from their profile; some names give it away
+const NAME_CC={yuki:'JP',arjun:'IN',chen:'CN',ivan:'RU',omar:'EG',pablo:'ES',mateo:'AR',lukas:'DE',marco:'IT',hugo:'FR',tomas:'CZ',jonas:'SE'};
+function nameCC(n){n=String(n||'').toLowerCase();for(const k in NAME_CC)if(n.includes(k))return NAME_CC[k];return'';}
+const GCC={};
+function ghostCC(rid,name){const k=(rid||'')+'|'+(name||'');if(!(k in GCC)){try{GCC[k]=fakeMeta(rid?{id:rid}:{name}).flag;}catch(e){GCC[k]='';}}return GCC[k];}
+function ccOf(B){
+  if(!B)return'';
+  if(B.cc!=null)return validCC(B.cc);
+  if(B.id==='me')return myCC();
+  if(B.id==='remote')return validCC(NET.peerCC);
+  if(B.ghost)return B.chuck?'US':ghostCC(B.rid,B.name);
+  if(B.levy||B.gothamCoach)return'US';
+  return BOT_CC[B.id]||'';
+}
+const rowCC=x=>x.real?validCC(x.uid&&x.uid===myAcctId()?myCC():(WORLD.cc||{})[x.uid]):x.chuck?'US':ghostCC(x.id,x.name);
+function countryHTML(){
+  const my=myCC(),opts=CC_ALL.map(c=>[c,ccName(c)]).sort((a,b)=>a[1].localeCompare(b[1]));
+  return`<h4 class="fr-sec">Your country</h4><p class="lead small">Your flag shows next to your name in games, on the leaderboard and on your profile.${myAcctId()?'':' Sign in to show it on the worldwide leaderboard too.'}</p>
+    <div class="ccpick">${my?flagHTML(my):'<span class="flag none">\u{1F3F3}</span>'}<select id="ccSel" class="ccsel" aria-label="Your country"><option value="">No flag</option>${opts.map(([c,n])=>`<option value="${c}"${c===my?' selected':''}>${flagEmoji(c)} ${esc(n)}</option>`).join('')}</select></div>`;
+}
 const pickLine=(B,k)=>{const a=B.lines[k];return a[Math.floor(Math.random()*a.length)];};
 /* Settings save for everyone. Progress (rating, crowns, history, academy…) only saves for signed-in accounts, per account;
    a player who isn't signed in starts fresh every visit. */
@@ -3116,7 +3166,7 @@ function render(){
   updateMoods();
   const B=S.bot||BOTS.find(b=>b.id==='mira'),rating=store.get('rating',800);
   const who=side=>S.local?`${avatar(side==='w'?PW:PB,S.moods&&S.moods[side])}<span>${sideName(side)}${(G.w?'w':'b')===side&&!S.over?' <span class="elo">to move</span>':''}</span>`
-    :side===(S.human||'w')?`${meAvatar()}<span>${meName()} <span class="elo">${rating}</span></span>`:`${avatar(B,botMood())}<span>${B.name}${B.chuck&&chuckIsTop()?' <span class="bdg gl" title="Global Leader: #1 in the world">GL</span>':''} <span class="elo">${B.show||B.elo||''}</span></span>`;
+    :side===(S.human||'w')?`${meAvatar()}<span>${meName()}${flagHTML(myCC())} <span class="elo">${rating}</span></span>`:`${avatar(B,botMood())}<span>${B.name}${flagHTML(ccOf(B))}${B.chuck&&chuckIsTop()?' <span class="bdg gl" title="Global Leader: #1 in the world">GL</span>':''} <span class="elo">${B.show||B.elo||''}</span></span>`;
   $('oppWho').innerHTML=who(topSide());$('oppWho').classList.toggle('plink',!!(S.ghost&&S.bot&&(S.bot.rid||S.bot.name)));$('meWho').innerHTML=who(bottomSide());
   // captured
   const capW=[],capB=[];for(const h of S.hist)if(h.m.cap)(isW(h.m.cap)?capW:capB).push(up(h.m.cap));
@@ -3238,13 +3288,13 @@ if(pref.bot!=='friend'&&pref.bot!=='coachbot'&&!BOTS.some(b=>b.id===pref.bot)&&!
 function buildMenu(){
   $('modeSeg').innerHTML=MODES.map(m=>`<button data-v="${m.id}" class="${m.id===pref.mode?'on':''}">${m.name}<small>${m.sub}</small></button>`).join('');
   $('botGrid').innerHTML=`<div class="bgsec coachsec">${ic('cap')} Play your coach<small>A training game: he plays at your level and coaches every move.</small></div>`+
-    `<button class="botcard coachcard${pref.bot==='coachbot'?' on':''}" data-v="coachbot">${avatar(coachBotFor())}<span><b>${(coachOf()||COACHES[0]).name} <span class="e">Coach</span></b><small>${coachOf()&&coachOf().id==='gotham'?'Training game':'Training game · coaching on every move'}</small></span></button>`+
+    `<button class="botcard coachcard${pref.bot==='coachbot'?' on':''}" data-v="coachbot">${avatar(coachBotFor())}<span><b>${(coachOf()||COACHES[0]).name}${flagHTML(ccOf(coachBotFor()))} <span class="e">Coach</span></b><small>${coachOf()&&coachOf().id==='gotham'?'Training game':'Training game · coaching on every move'}</small></span></button>`+
     `<div class="bgsec">${ic('swords')} Bots</div><button class="botcard friend${pref.bot==='friend'?' on':''}" data-v="friend">${avatar(FRIEND)}<span><b>Play a friend <span class="e">2P</span></b><small>${FRIEND.tag}</small></span></button>`+
-    BOTS.map(B=>`<button class="botcard${B.id===pref.bot?' on':''}" data-v="${B.id}">${avatar(B)}<span><b>${B.name} <span class="e">${B.show||B.elo||''}</span></b><small>${B.tag}</small>${crownsHTML(bestCrowns(B.id),'sm')}</span></button>`).join('')+
+    BOTS.map(B=>`<button class="botcard${B.id===pref.bot?' on':''}" data-v="${B.id}">${avatar(B)}<span><b>${B.name}${flagHTML(ccOf(B))} <span class="e">${B.show||B.elo||''}</span></b><small>${B.tag}</small>${crownsHTML(bestCrowns(B.id),'sm')}</span></button>`).join('')+
     `<div class="bgsec celeb">${ic('star')} Celebrity bots<small>Famous chess players and streamers. These games don't change your rating.</small></div>`+
-    SPECIALS.filter(B=>B.celeb).map(B=>`<button class="botcard special celeb${B.id===pref.bot?' on':''}" data-v="${B.id}">${avatar(B)}<span><b>${B.name} <span class="e">${B.elo}</span></b><small>${B.tag}</small>${crownsHTML(bestCrowns(B.id),'sm')}</span></button>`).join('')+
+    SPECIALS.filter(B=>B.celeb).map(B=>`<button class="botcard special celeb${B.id===pref.bot?' on':''}" data-v="${B.id}">${avatar(B)}<span><b>${B.name}${flagHTML(ccOf(B))} <span class="e">${B.elo}</span></b><small>${B.tag}</small>${crownsHTML(bestCrowns(B.id),'sm')}</span></button>`).join('')+
     `<div class="bgsec">${ic('sparkle')} Special games<small>Unusual opponents. Expect the unexpected. These games don't change your rating.</small></div>`+
-    SPECIALS.filter(B=>!B.celeb).map(B=>`<button class="botcard special${B.id===pref.bot?' on':''}" data-v="${B.id}">${avatar(B)}<span><b>${B.name} <span class="e">${B.elo}</span></b><small>${B.tag}</small>${crownsHTML(bestCrowns(B.id),'sm')}</span></button>`).join('');
+    SPECIALS.filter(B=>!B.celeb).map(B=>`<button class="botcard special${B.id===pref.bot?' on':''}" data-v="${B.id}">${avatar(B)}<span><b>${B.name}${flagHTML(ccOf(B))} <span class="e">${B.elo}</span></b><small>${B.tag}</small>${crownsHTML(bestCrowns(B.id),'sm')}</span></button>`).join('');
   if(!signedIn())$('botGrid').querySelectorAll('.botcard:not(.friend)').forEach(c=>{c.classList.add('locked');c.insertAdjacentHTML('beforeend',LOCK_SVG);});
   $('autoFlip').checked=pref.autoFlip!==false;syncMenu();
   [...$('sideSeg').children].forEach(x=>x.classList.toggle('on',x.dataset.v===pref.side));
@@ -3475,14 +3525,14 @@ function renderHome(){
       <p class="lead txt">You're <b>#${myPos}</b> of ${rows.length}. Beat each opponent in <b>Play the computer</b> to collect crowns. Win cleanly (no hints or takebacks) for all 3. Games against the computer don't change your rating, so play freely. Only online games are rated.
         <span class="crtot">${CROWN(true)} ${totalCrowns()} / ${BOTS.length*3}</span></p>
       <ol class="lb">${rows.map((x,i)=>{
-        if(x.me)return`<li class="lbrow me"><span class="pos">${i+1}</span>${meAvatar()}<span class="nm"><b>${esc(meName())}</b>${rankBadge(r)}</span><span class="rec"></span><span class="rt">${r}</span><span class="act"></span></li>`;
+        if(x.me)return`<li class="lbrow me"><span class="pos">${i+1}</span>${meAvatar()}<span class="nm"><b>${esc(meName())}${flagHTML(myCC())}</b>${rankBadge(r)}</span><span class="rec"></span><span class="rt">${r}</span><span class="act"></span></li>`;
         const B=x.bot,rc=vsRecord(B.id),c=bestCrowns(B.id);
-        return`<li class="lbrow${c===3?' done':''}"><span class="pos">${i+1}</span>${avatar(B)}<span class="nm"><b>${esc(B.name)}</b><small>${esc(B.tag)}</small></span>
+        return`<li class="lbrow${c===3?' done':''}"><span class="pos">${i+1}</span>${avatar(B)}<span class="nm"><b>${esc(B.name)}${flagHTML(ccOf(B))}</b><small>${esc(B.tag)}</small></span>
           <span class="rec">${crownsHTML(c)}<small>${rc.w+rc.l+rc.d?`W ${rc.w} · L ${rc.l} · D ${rc.d}`:'Not played yet'}</small></span><span class="rt">${B.show||B.elo}</span>
           <span class="act"></span></li>`;}).join('')}</ol>
       ${[[true,ic('star')+' Celebrity bots'],[false,ic('sparkle')+' Special games']].map(([cel,title])=>`<h3 class="lbsec${cel?' celeb':''}">${title} <small style="color:var(--muted);font-weight:500">· unrated</small></h3>
       <ol class="lb">${SPECIALS.filter(B=>!!B.celeb===cel).map(B=>{const rc=vsRecord(B.id),c=bestCrowns(B.id);
-        return`<li class="lbrow${B.celeb?' celeb':''}${c===3?' done':''}"><span class="pos">${ic(B.celeb?'star':'orb')}</span>${avatar(B)}<span class="nm"><b>${esc(B.name)}</b><small>${esc(B.tag)}</small></span>
+        return`<li class="lbrow${B.celeb?' celeb':''}${c===3?' done':''}"><span class="pos">${ic(B.celeb?'star':'orb')}</span>${avatar(B)}<span class="nm"><b>${esc(B.name)}${flagHTML(ccOf(B))}</b><small>${esc(B.tag)}</small></span>
           <span class="rec">${crownsHTML(c)}<small>${rc.w+rc.l+rc.d?`W ${rc.w} · L ${rc.l} · D ${rc.d}`:'Not played yet'}</small></span><span class="rt">${B.show||B.elo}</span>
           <span class="act"></span></li>`;}).join('')}</ol>`).join('')}`
     :`<div id="worldList" class="lbworld"><div class="empty">Loading…</div></div>`}`;
@@ -3535,6 +3585,7 @@ function renderHome(){
     </div>`;
   }else if(HOME.view==='look'){
     v.innerHTML=lookHTML();
+    {const cs=$('ccSel');if(cs)cs.onchange=()=>{setMyCC(cs.value);renderHome();};}
   }else if(HOME.view==='friends'){
     v.innerHTML=friendsHTML();
   }else if(HOME.view==='coaches'){
@@ -3581,7 +3632,7 @@ function ratingChart(H){
     <path d="${d} L${x(pts.length-1)} ${Hh} L${x(0)} ${Hh}Z" fill="url(#rg)"/><path d="${d}" fill="none" stroke="#e4b54e" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
     <circle cx="${x(pts.length-1)}" cy="${y(pts[pts.length-1])}" r="4" fill="#e4b54e"/></svg></div>`;
 }
-let WORLD=(()=>{const c=store.get('worldReal',null);return{real:c&&Array.isArray(c.rows)?c.rows:[],loaded:!!(c&&Array.isArray(c.rows)),at:0,err:null,busy:false};})();
+let WORLD=(()=>{const c=store.get('worldReal',null);return{cc:store.get('worldCC',null)||{},ccAt:0,real:c&&Array.isArray(c.rows)?c.rows:[],loaded:!!(c&&Array.isArray(c.rows)),at:0,err:null,busy:false};})();
 let WROWS=[];
 function drawWorld(){
   const el=$('worldList');if(!el)return;
@@ -3599,7 +3650,7 @@ function drawWorld(){
     `<ol class="lb">${shown.map(x=>{const i=rows.indexOf(x),d=x.delta||0;
       const av=x.photo?`<span class="av"><img src="${esc(x.photo)}" alt="" referrerpolicy="no-referrer"></span>`:avatar({id:'w'+(x.id||x.uid||i),name:x.name||'?',col:x.col||'#6b5a3e'});
       return`<li class="lbrow click${x.uid&&x.uid===myId?' me':''}${i===0?' gl1':''}" data-wi="${i}"><span class="pos">${i+1}</span>${av}
-        <span class="nm"><b>${esc(x.name||'Player')}${badge(x,i)}</b>${rankBadge(x.rating)}</span>
+        <span class="nm"><b>${esc(x.name||'Player')}${flagHTML(rowCC(x))}${badge(x,i)}</b>${rankBadge(x.rating)}</span>
         <span class="rec"><small>${x.games||0} games</small>${x.crowns?`<small>${CROWN(true)} ${x.crowns}</small>`:''}</span>
         <span class="rt">${x.rating}${d?`<small class="${d>0?'up':'dn'}">${d>0?'▲':'▼'}${Math.abs(d)}</small>`:''}</span>
         <span class="act"></span></li>`;}).join('')}</ol>`+
@@ -3622,6 +3673,7 @@ async function loadWorld(force){
       try{rows=await CCx.fetchLeaderboard(100);}catch(e){last=e;await sleep(1200*(t+1));}
     }
     try{if(CCx.liveList){const L=await CCx.liveList();LIVE_REAL={};L.forEach(g=>{if(g&&g.uid)LIVE_REAL[g.uid]=g;});}}catch(e){}
+    if(Date.now()-WORLD.ccAt>30000)try{const cr=await fetch('https://knightfall-accounts.phelypsam.workers.dev/countries',{cache:'no-store'});if(cr.ok){const m=(await cr.json()).map;if(m&&typeof m==='object'){WORLD.cc=m;WORLD.ccAt=Date.now();store.set('worldCC',m);syncMyCC();}}}catch(e){}
     if(rows){WORLD.real=rows;WORLD.loaded=true;WORLD.at=Date.now();WORLD.err=null;store.set('worldReal',{rows,t:Date.now()});}
     else WORLD.err=last==='offline'?'You\'re offline. Connect to the internet to see the worldwide leaderboard.':'Couldn\'t load the worldwide leaderboard. Check your connection and try again.';
   }finally{WORLD.busy=false;if(homeOpen()&&HOME.tab==='world')drawWorld();}
@@ -4097,7 +4149,7 @@ setInterval(()=>{
   if(S.net&&!mine&&el>=IDLE_MS+IDLE_COUNT+5000)endGame({type:'idle',winner:S.human,them:true});
 },250);
 function netRecv(msg){
-  if(msg.t==='hi'){NET.peer=msg.name||NET.peer;if(msg.g){ONLINE.friendly=true;if(S.net)S.friendly=true;} // a guest on either side: not rated
+  if(msg.t==='hi'){NET.peer=msg.name||NET.peer;NET.peerCC=validCC(msg.cc);if(msg.g){ONLINE.friendly=true;if(S.net)S.friendly=true;} // a guest on either side: not rated
    if(typeof msg.r==='number'){NET.peerRating=msg.r;REMOTE.elo=msg.r;}REMOTE.name=NET.peer;renderNet();if(S.net)render();}
   else if(msg.t==='start'){startNetGame(msg.color,msg.mode);}
   else if(msg.t==='move'){
@@ -4193,7 +4245,7 @@ function fakeMeta(ref){
   const lo=on?t:lastOnline(S0,t),seenAt=Math.max(lo==null?-1e12:lo,lastEnd==null?-1e12:lastEnd);
   const seen=on?0:Math.max(1,Math.floor(seenAt>0?t-seenAt:1500));
   return {ref:{id:chuck?'chuck':b?b.id:null,name,base:rating},name,col:chuck?'#c9a64a':b?b.col:'#6b8fd0',chuck,rating,games,w,l,d,joined,favMode,fav,gi,g0,recent:SA.recent,curJ,playing,
-    flag:chuck?'US':FLAGS[Math.floor(r()*FLAGS.length)],bio:chuck?'you know who i am':BIOS[Math.floor(r()*BIOS.length)],online:on,seen,
+    flag:chuck?'US':(f=>nameCC(name)||f)(FLAGS[Math.floor(r()*FLAGS.length)]),bio:chuck?'you know who i am':BIOS[Math.floor(r()*BIOS.length)],online:on,seen,
     crowns:chuck?24:b?b.cr:Math.floor(r()*8)};
 }
 // the last few games a generated player has played: same answers for everyone, new games keep appearing
@@ -4276,13 +4328,13 @@ function openProfile(key){
     const ms=H.filter(g=>g.net||!g.local).slice(0,12).map(g=>({res:g.score===1||(g.net&&g.winner&&g.winner===g.side)?'W':g.score===0||(g.net&&g.winner&&g.winner!==g.side)?'L':'D',how:{mate:'checkmate',resign:'resignation',time:'time',abandon:'abandoned'}[g.type]||g.type||'',
       opp:g.net?{name:g.net,id:(findPlayerRef(g.net)||{}).id}:{name:botById(g.bot).name+' (computer)'},oppR:g.net?null:(botById(g.bot).show||botById(g.bot).elo),mode:g.mode,op:g.opening,moves:g.moves||0,t:g.t,chg:null,mv:g.mv||'',st:g.st||null,side:g.side||'w',winner:g.winner||null,type:g.type||''}));
     PROF_OWNER=meName();
-    h=`<div class="phead">${meAvatar()}<div class="pid"><h2>${esc(meName())}${profBadges({beatChuck:store.get('beatChuck',false)},isTop)}</h2>${rankBadge(r)}<small>This is you</small></div><div class="prt"><b>${r}</b><small>rating</small></div></div>
+    h=`<div class="phead">${meAvatar()}<div class="pid"><h2>${esc(meName())}${flagHTML(myCC())}${profBadges({beatChuck:store.get('beatChuck',false)},isTop)}</h2>${rankBadge(r)}<small>This is you</small></div><div class="prt"><b>${r}</b><small>rating</small></div></div>
       <div class="ptiles"><div><b>${st.online}</b><small>Online games</small></div><div><b>${st.ow}·${st.ol}·${st.od}</b><small>W · L · D</small></div><div><b>${st.peak}</b><small>Best</small></div><div><b>${totalCrowns()}</b><small>Crowns</small></div></div>
       <h3>Recent matches</h3>${ms.length?`<ol class="pms">${ms.map(matchRow).join('')}</ol>`:'<div class="empty">No games yet.</div>'}`;
   }else if(key&&key.uid){ // a real signed-in player
     const isTop=top===rows.find(x=>x.uid===key.uid);
     h=`<div class="phead">${key.photo?`<span class="av big"><img src="${esc(key.photo)}" alt="" referrerpolicy="no-referrer"></span>`:avatar({id:'u'+key.uid,name:key.name||'?',col:'#6b5a3e'})}
-      <div class="pid"><h2>${esc(key.name||'Player')}${profBadges({beatChuck:key.chuck},isTop)}</h2>${rankBadge(key.rating||800)}${LIVE_REAL[key.uid]?`<button class="btn sm lvbtn" data-watch="1"><span class="bdg live"><i></i>LIVE</span> Watch</button>`:''}${friendBtns(pkey({uid:key.uid}),key.name||'Player')}</div><div class="prt"><b>${key.rating||800}</b><small>rating</small></div></div>
+      <div class="pid"><h2>${esc(key.name||'Player')}${flagHTML(rowCC({...key,real:true}))}${profBadges({beatChuck:key.chuck},isTop)}</h2>${rankBadge(key.rating||800)}${LIVE_REAL[key.uid]?`<button class="btn sm lvbtn" data-watch="1"><span class="bdg live"><i></i>LIVE</span> Watch</button>`:''}${friendBtns(pkey({uid:key.uid}),key.name||'Player')}</div><div class="prt"><b>${key.rating||800}</b><small>rating</small></div></div>
       <div class="ptiles"><div><b>${key.games||0}</b><small>Games</small></div><div><b>${key.crowns||0}</b><small>Crowns</small></div><div><b>#${rows.indexOf(rows.find(x=>x.uid===key.uid))+1}</b><small>World rank</small></div></div>
       <h3>Recent matches</h3><div id="pubHist"><div class="empty searching"><div class="spin"></div><span>Loading match history…</span></div></div>`;
     const uid=key.uid;PROF_OWNER=key.name||'Player';
@@ -4302,7 +4354,7 @@ function openProfile(key){
     const peak=Math.max(...pts),mine=gameHistory().filter(g=>g.online&&g.net===M.name).slice(0,5).map(g=>({res:g.winner?(g.winner===g.side?'L':'W'):'D',how:{mate:'checkmate',resign:'resignation',time:'time'}[g.type]||g.type||'',opp:{name:meName(),me:true},oppR:store.get('rating',800),mode:g.mode,op:g.opening,moves:g.moves||0,t:g.t,chg:null,mv:g.mv||'',st:g.st||null,side:g.side==='b'?'w':'b',winner:g.winner||null,type:g.type||''}));
     const ms=mine.concat(fakeMatches(M,12).map(m=>({...m,sim:true,owner:M.name,ownerR:M.rating}))).sort((a,b)=>b.t-a.t).slice(0,12);PROF_OWNER=M.name;
     const md=modeById(M.favMode),pct=Math.round(M.w/Math.max(1,M.games)*100);
-    h=`<div class="phead">${avatar({id:'p'+(M.ref.id||M.name),name:M.name,col:M.col})}<div class="pid"><h2>${esc(M.name)} <span class="flag">${M.flag}</span>${profBadges(M,isTop)}</h2>${rankBadge(M.rating)}
+    h=`<div class="phead">${avatar({id:'p'+(M.ref.id||M.name),name:M.name,col:M.col})}<div class="pid"><h2>${esc(M.name)}${flagHTML(M.flag)}${profBadges(M,isTop)}</h2>${rankBadge(M.rating)}
         <small><i class="odot ${M.online||fakeLiveMap()[M.name]?'on':''}"></i><span>${fakeLiveMap()[M.name]?'Playing a game now':M.online||fakeLiveMap()[M.name]?'Online now':'Last seen '+M.seen+'m ago'}</span></small>${fakeLiveMap()[M.name]?`<button class="btn sm lvbtn" data-watch="1"><span class="bdg live"><i></i>LIVE</span> Watch</button>`:''}${M.ref.id?friendBtns(pkey({id:M.ref.id}),M.name):''}</div><div class="prt"><b>${M.rating}</b><small>rating</small></div></div>
       ${sparkSVG(pts)}<div class="sparkl"><small>30 days ago</small><small>Peak ${peak}</small><small>Now</small></div>
       <div class="ptiles"><div><b>${M.games.toLocaleString()}</b><small>Games</small></div><div><b>${M.w.toLocaleString()}·${M.l.toLocaleString()}·${M.d.toLocaleString()}</b><small>W · L · D</small></div><div><b>${pct}%</b><small>Wins</small></div><div><b>${M.crowns}</b><small>Crowns</small></div></div>
@@ -4439,6 +4491,7 @@ function creditsHTML(){
       <dt>Chess engine</dt><dd>${A('https://stockfishchess.org','Stockfish')} by the Stockfish developers, via ${A('https://github.com/nmrugg/stockfish.js','Stockfish.js 16.1')}, ${A('engine/COPYING.txt','GPLv3')}. Other bots and the coach use Knightfall's own engine.</dd>
       <dt>Puzzles</dt><dd>Made and checked with the Knightfall engine</dd>
       <dt>Sounds</dt><dd>Made in your browser by Knightfall</dd>
+      <dt>Country flags</dt><dd>${A('https://github.com/jdecked/twemoji','Twemoji')} flag art, ${A('https://creativecommons.org/licenses/by/4.0/','CC BY 4.0')}, via ${A('https://github.com/talkjs/country-flag-emoji-polyfill','country-flag-emoji-polyfill')} (MIT)</dd>
       <dt>Title font</dt><dd>${A('https://fonts.google.com/specimen/Cinzel','Cinzel')} by Natanael Gama, ${A('https://openfontlicense.org','SIL Open Font License')}</dd>
       <dt>Online play</dt><dd>${A('https://peerjs.com','PeerJS')} (MIT), ${A('https://firebase.google.com','Firebase')} and ${A('https://workers.cloudflare.com','Cloudflare Workers')}</dd>
       <dt>Alexander speech</dt><dd>${A(ALEX_YT.url,'Edit on YouTube')}, shown with YouTube's own player</dd>
@@ -4490,6 +4543,7 @@ function lookHTML(){
     <h4 class="fr-sec">Board</h4><div class="lk-grid">${BOARD_THEMES.map(sw).join('')}</div>
     <h4 class="fr-sec">Piece shape</h4><div class="lk-grid">${PIECE_SHAPES.map(shb).join('')}</div>
     <h4 class="fr-sec">Piece material</h4><div class="lk-grid">${PIECE_STYLES.map(pc).join('')}</div>
+    ${countryHTML()}
     ${creditsHTML()}`;
 }
 /* ================= FRIENDS: follow players, friend requests, challenges ================= */
@@ -4832,8 +4886,8 @@ function onlineWatchGame(){
     ONLINE.watchTries=0;
     if(ONLINE.role==='host'&&!ONLINE.started&&d.guest){ // someone joined my game
       ONLINE.started=true;clearInterval(ONLINE.ping);clearTimeout(ONLINE.ghostT);
-      Object.assign(NET,{peer:d.guestName||'Opponent',role:'host',open:true,myRematch:false,theirRematch:false,lastHostColor:ONLINE.myColor});
-      O.send(ONLINE.code,{t:'hi',name:myNetName(),r:store.get('rating',800),g:ONLINE.friendly?1:0,from:uid,id:Math.random().toString(36).slice(2)}).catch(()=>{});
+      Object.assign(NET,{peerCC:'',peer:d.guestName||'Opponent',role:'host',open:true,myRematch:false,theirRematch:false,lastHostColor:ONLINE.myColor});
+      O.send(ONLINE.code,{t:'hi',name:myNetName(),cc:myCC(),r:store.get('rating',800),g:ONLINE.friendly?1:0,from:uid,id:Math.random().toString(36).slice(2)}).catch(()=>{});
       netOpts.mode=d.mode;startNetGame(ONLINE.myColor,d.mode);S.online=true;S.friendly=!!ONLINE.friendly;$('onlineOv').classList.remove('on');sfx('start');render();
     }
     const ev=d.events||[];
@@ -4978,7 +5032,7 @@ function p2pWire(conn){
   conn.on('data',d=>{if(conn!==P2P.conn||!(d&&typeof d==='object'&&typeof d.t==='string'&&ONLINE.p2p))return;
     netRecv(d);
     if(d.t==='hi'&&ONLINE.role==='host'&&!ONLINE.begun){ONLINE.begun=true; // the friend is listening: start the game
-      const color=ONLINE.myColor;netSend({t:'hi',name:myNetName(),r:store.get('rating',800),g:ONLINE.friendly?1:0});
+      const color=ONLINE.myColor;netSend({t:'hi',name:myNetName(),cc:myCC(),r:store.get('rating',800),g:ONLINE.friendly?1:0});
       netOpts.mode=ONLINE.mode;netSend({t:'start',color:color==='w'?'b':'w',mode:ONLINE.mode});
       startNetGame(color,ONLINE.mode);sfx('start');render();}});
   conn.on('close',()=>{if(conn===P2P.conn&&ONLINE.p2p&&ONLINE.started&&S.net&&!S.over)p2pReconnect();});
@@ -5028,7 +5082,7 @@ async function p2pHost(){
       if(ONLINE.started||!ONLINE.p2p){try{conn.close();}catch(e){}return;}
       conn.on('open',()=>{
         if(ONLINE.started)return;ONLINE.started=true;p2pWire(conn);
-        Object.assign(NET,{peer:'Friend',role:'host',open:true,myRematch:false,theirRematch:false,lastHostColor:color});
+        Object.assign(NET,{peerCC:'',peer:'Friend',role:'host',open:true,myRematch:false,theirRematch:false,lastHostColor:color});
       });
     });
     renderOnline();
@@ -5049,7 +5103,7 @@ function p2pBeginHostOn(pr,color){
     if(p2pAcceptReconnect(conn))return;
     if(ONLINE.started||!ONLINE.p2p){try{conn.close();}catch(e){}return;}
     conn.on('open',()=>{if(ONLINE.started)return;ONLINE.started=true;p2pWire(conn);
-      Object.assign(NET,{peer:'Opponent',role:'host',open:true,myRematch:false,theirRematch:false,lastHostColor:color});});
+      Object.assign(NET,{peerCC:'',peer:'Opponent',role:'host',open:true,myRematch:false,theirRematch:false,lastHostColor:color});});
   });
 }
 async function p2pQuick(){
@@ -5068,8 +5122,8 @@ async function p2pQuick(){
       const got=await new Promise(res=>{let left=tries.length,won=null;tries.forEach(t=>t.then(c=>{if(c&&!won){won=c;res(c);}else if(c)try{c.close();}catch(e){}if(--left===0&&!won)res(null);}));});
       {const conn=got;
         if(conn&&live()){P2P.conn=conn;ONLINE.started=true;ONLINE.stage='playing';ONLINE.role='guest';
-          Object.assign(NET,{peer:'Opponent',role:'guest',open:true,myRematch:false,theirRematch:false});
-          netSend({t:'hi',name:myNetName(),r:store.get('rating',800),g:1});return;}
+          Object.assign(NET,{peerCC:'',peer:'Opponent',role:'guest',open:true,myRematch:false,theirRematch:false});
+          netSend({t:'hi',name:myNetName(),cc:myCC(),r:store.get('rating',800),g:1});return;}
       }
       try{me.destroy();}catch(e){}P2P.peer=null;if(!live())return;
       // 2) nobody: wait in the first free slot for a while, then look again
@@ -5094,8 +5148,8 @@ async function p2pJoin(code){
     const conn=pr.connect(P2P_PRE+code,{reliable:true});p2pWire(conn);
     const t=setTimeout(()=>{if(ONLINE.stage==='joining'&&!ONLINE.started){ONLINE.err='Couldn\'t reach that game. Make sure the other device is still showing the code, then try again.';onlineStop(false);renderOnline();}},15000);
     conn.on('open',()=>{clearTimeout(t);ONLINE.started=true;ONLINE.stage='playing';
-      Object.assign(NET,{peer:'Friend',role:'guest',open:true,myRematch:false,theirRematch:false});
-      netSend({t:'hi',name:myNetName(),r:store.get('rating',800),g:ONLINE.friendly?1:0});});
+      Object.assign(NET,{peerCC:'',peer:'Friend',role:'guest',open:true,myRematch:false,theirRematch:false});
+      netSend({t:'hi',name:myNetName(),cc:myCC(),r:store.get('rating',800),g:ONLINE.friendly?1:0});});
   }catch(e){p2pClose();ONLINE.p2p=false;ONLINE.err='Couldn\'t connect. Check your internet connection and try again.';ONLINE.stage='idle';renderOnline();}
 }
 async function onlineHost(pub){
@@ -5129,10 +5183,10 @@ async function onlineJoinCode(code){
 function onlineBeginGuest(code,g){
   const mine=g.hostColor==='w'?'b':'w';
   Object.assign(ONLINE,{code,role:'guest',myColor:mine,seen:0,started:true,stage:'playing'});
-  Object.assign(NET,{peer:g.hostName||'Opponent',role:'guest',open:true,myRematch:false,theirRematch:false});
+  Object.assign(NET,{peerCC:'',peer:g.hostName||'Opponent',role:'guest',open:true,myRematch:false,theirRematch:false});
   netOpts.mode=g.mode;startNetGame(mine,g.mode);S.online=true;S.friendly=!!ONLINE.friendly;
   $('onlineOv').classList.remove('on');onlineWatchGame();
-  OL().send(code,{t:'hi',name:myNetName(),r:store.get('rating',800),g:ONLINE.friendly?1:0,from:OL().uid(),id:Math.random().toString(36).slice(2)}).catch(()=>{});
+  OL().send(code,{t:'hi',name:myNetName(),cc:myCC(),r:store.get('rating',800),g:ONLINE.friendly?1:0,from:OL().uid(),id:Math.random().toString(36).slice(2)}).catch(()=>{});
   render();
 }
 function openOnline(code){
@@ -5383,7 +5437,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-14d';
+const GAME_VERSION='2026-12-14e';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
