@@ -284,7 +284,7 @@ export default {
         if (op === 'resetSeen') { await env.DB.prepare('UPDATE resets SET seen=1 WHERE id=? AND uid=?').bind(parseInt(b.id) || 0, me).run(); return json(req, { ok: true }); }
         if (op === 'fpMe') { // is this player suspended from rated games while a moderator reviews them?
           const r = await env.DB.prepare('SELECT susp FROM fp_players WHERE uid=?').bind(me).first();
-          return json(req, { susp: r && r.susp ? r.susp : null });
+          return json(req, { susp: r && r.susp ? r.susp : null, admin: await fpAdmin(env, me) });
         }
         if (op === 'fpList' || op === 'fpGames' || op === 'fpGame' || op === 'fpMark') { // fair play review: only for moderator accounts (fp_admins), checked here on the server
           if (!(await fpAdmin(env, me))) return err(req, 'not-admin', 403);

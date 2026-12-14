@@ -3649,7 +3649,11 @@ $('home').addEventListener('click',e=>{
   else if(a==='board'||a==='stats'||a==='how'||a==='learn'||a==='basics')openHome(a);
   else if(a==='train')startSession(null);
   else if(a==='coaches'){HOME.view='coaches';HOME.coachSay=null;renderHome();}
-  else if(a==='look'){HOME.view='look';renderHome();}
+  else if(a==='look'){HOME.view='look';if(FPA.on)FPA.list=null;renderHome();}
+  else if(a==='fpa-toggle'){FPA.on=!FPA.on;store.set('fpAdminOn',FPA.on);FPA.list=null;FPA.err=null;sfx('ui');renderHome();}
+  else if(a==='fpa-reload'){FPA.list=null;FPA.err=null;renderHome();}
+  else if(a==='fpa-lift'){const uid=t.dataset.v;if(!confirm(`Lift the suspension for ${t.dataset.n}? Their online games will count for rating again.`))return;
+    t.disabled=true;window.ChessCoach.social('fpMark',{to:uid,status:'cleared'}).then(()=>{FPA.list=(FPA.list||[]).filter(p=>p.uid!==uid);renderHome();}).catch(()=>{t.disabled=false;alert('Couldn\'t lift it. Try again.');});}
   else if(a==='look-board'){store.set('boardTheme',t.dataset.v);applyLook();sfx('ui');renderHome();if(S&&S.mode)render();}
   else if(a==='look-menu'){store.set('menuTheme',t.dataset.v);applyLook();sfx('ui');renderHome();}
   else if(a==='look-shape'){store.set('pieceShape',t.dataset.v);applyLook();sfx('move');renderHome();if(S&&S.mode)render();}
@@ -4441,6 +4445,31 @@ function creditsHTML(){
     </dl>
     <p class="small">Celebrity bots and coaches are fan tributes. They aren't made, run or endorsed by the people they're named after.</p></div>`;
 }
+/* Admin mode (moderator accounts only, checked by the accounts server): see who is suspended from rated games and lift it. */
+const FPA={admin:false,on:!!store.get('fpAdminOn',false),list:null,busy:false,err:null};
+async function fpaLoad(){
+  if(FPA.busy)return;FPA.busy=true;FPA.err=null;
+  try{const r=await window.ChessCoach.social('fpList');FPA.list=(r.players||[]).filter(p=>p.susp).sort((a,b)=>b.susp-a.susp);}
+  catch(e){FPA.err=String(e&&e.message||e).includes('403')?'This account isn\'t a moderator.':'Couldn\'t load suspended players. Check your connection.';}
+  FPA.busy=false;if(HOME.view==='look')renderHome();
+}
+function fpAdminHTML(){
+  const day=t=>{const d=new Date(t);return d.toLocaleDateString(undefined,{month:'short',day:'numeric'})+', '+d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});};
+  let body='';
+  if(FPA.on){
+    if(!FPA.list&&!FPA.err&&!FPA.busy)setTimeout(fpaLoad,0);
+    body=FPA.err?`<div class="neterr">${esc(FPA.err)}</div>`:!FPA.list?`<p class="small">Loading suspended players…</p>`
+      :!FPA.list.length?`<p class="small">Nobody is suspended right now.</p>`
+      :`<ul style="list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:8px">${FPA.list.map(p=>`<li style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.05)">
+        <span style="flex:1;min-width:0"><b>${esc(p.uname||p.name||'Player')}</b> <small style="opacity:.75">${p.rating!=null?Math.round(p.rating)+' rating · ':''}${p.review==='cheating'?'marked as cheating':'likely cheating'} · since ${day(p.susp)}</small></span>
+        <button class="btn sm" data-a="fpa-lift" data-v="${esc(p.uid)}" data-n="${esc(p.uname||p.name||'this player')}">Lift</button></li>`).join('')}</ul>`;
+    body+=`<div class="btns" style="grid-template-columns:1fr 1fr;margin-top:10px"><button class="btn" data-a="fpa-reload">Refresh</button><a class="btn" href="fairplay.html" style="text-align:center;text-decoration:none">Open full review</a></div>`;
+  }
+  return`<h4 class="fr-sec">Admin mode</h4>
+    <div style="padding:12px;border-radius:12px;border:1px solid rgba(240,138,122,.45);margin-bottom:14px">
+      <div style="display:flex;align-items:center;gap:10px"><span style="flex:1">Only moderators see this. ${FPA.on?'Players suspended from rated games:':'Turn it on to see suspended players.'}</span>
+        <button class="btn sm${FPA.on?' pri':''}" data-a="fpa-toggle">${FPA.on?'On':'Off'}</button></div>${body}</div>`;
+}
 function lookHTML(){
   const bt=store.get('boardTheme','classic'),T=BOARD_THEMES.find(x=>x.id===bt)||BOARD_THEMES[0];
   // a little preview position
@@ -4453,6 +4482,7 @@ function lookHTML(){
   const mtb=x=>`<button class="lk-b${x.id===mt?' on':''}" data-a="look-menu" data-v="${x.id}"><span class="lk-mini lk-mt" style="background:${x.v[0]}"><i style="background:${x.v[1]}"></i><i style="background:${x.v[6]}"></i><i style="background:${x.v[2]}"></i><i style="background:${x.v[4]}"></i></span><small>${x.name}</small></button>`;
   const shb=x=>`<button class="lk-p${x.id===PIECE_SHAPE?' on':''}" data-a="look-shape" data-v="${x.id}"><span class="lk-ps" style="background:linear-gradient(90deg,${T.l} 50%,${T.d} 50%)">${PIECE_STYLE==='classic'?tintedSVG('wN',x.id)+tintedSVG('bK',x.id):styledSVG('wN',PIECE_STYLES.find(p=>p.id===PIECE_STYLE),true,x.id)+styledSVG('bK',PIECE_STYLES.find(p=>p.id===PIECE_STYLE),true,x.id)}</span><small>${x.name}</small></button>`;
   return`${vhead('Settings')}
+    ${FPA.admin?fpAdminHTML():''}
     <p class="lead">Pick how Knightfall looks. It's saved on this device.</p>
     <h4 class="fr-sec">Menu theme</h4><div class="lk-grid">${MENU_THEMES.map(mtb).join('')}</div>
     <h4 class="fr-sec">Preview</h4>
@@ -5263,6 +5293,7 @@ async function applyResets(uid){
 async function fpCheck(uid){ // suspended from rated games while a moderator reviews this account?
   let r;try{r=await social('fpMe');}catch(e){return;}
   if(!r||!state.user||state.user.uid!==uid)return;
+  if(!!r.admin!==FPA.admin){FPA.admin=!!r.admin;if(HOME.view==='look')renderHome();}
   const k='cc_u_'+uid+'_fpSusp',was=localStorage.getItem(k),now=r.susp?String(r.susp):null;
   try{if(now)localStorage.setItem(k,now);else localStorage.removeItem(k);}catch(e){}
   try{if(document.getElementById('onlineOv').classList.contains('on'))renderOnline();}catch(e){}
@@ -5352,7 +5383,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-14c';
+const GAME_VERSION='2026-12-14d';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
