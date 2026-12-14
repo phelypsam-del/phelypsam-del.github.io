@@ -363,10 +363,16 @@ body.trt-theme .sq .coord{color:rgba(255,245,225,.75);text-shadow:0 1px 2px #000
 .msign{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#221f1b;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:-4px 0 14px;font-size:13px;color:var(--muted)}
 .toprow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:-4px;min-height:36px}
 .home{font-size:13px;color:var(--muted);text-decoration:none}.home:hover{color:var(--text)}
-.upd{position:fixed;left:50%;bottom:18px;transform:translate(-50%,140%);z-index:200;display:flex;align-items:center;gap:12px;background:#2f2a24;border:1px solid var(--accent);color:var(--text);padding:10px 12px 10px 16px;border-radius:12px;box-shadow:0 10px 30px #0008;font-size:14px;transition:transform .35s ease;max-width:calc(100vw - 24px)}
+.upd{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top,0px));transform:translate(-50%,-160%);z-index:470;display:flex;align-items:center;gap:12px;background:#2f2a24;border:1px solid var(--accent);color:var(--text);padding:8px 10px 8px 16px;border-radius:12px;box-shadow:0 10px 30px #0008;font-size:14px;transition:transform .35s ease;max-width:calc(100vw - 24px);width:max-content}
 .upd.on{transform:translate(-50%,0)}
-.upd button{background:var(--accent);color:#1d1b18;border:0;border-radius:8px;padding:9px 14px;font-weight:700;cursor:pointer;min-height:40px}
+.upd button{background:var(--accent);color:#1d1b18;border:0;border-radius:8px;padding:9px 14px;font-weight:700;cursor:pointer;min-height:40px;white-space:nowrap}
 .upd .x{background:none;color:var(--muted);padding:6px 8px;font-size:18px;min-height:0}
+.upd #updTxt b{color:var(--accent)}
+#nbOv{z-index:440}#nbOv .modal{text-align:center;border-color:var(--accent)}#nbOv .nbtag{display:inline-block;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#1d1b18;background:var(--accent);border-radius:999px;padding:3px 10px;margin-bottom:8px}
+#nbOv h2{margin:0 0 12px}.nblist{display:flex;flex-direction:column;gap:10px;max-height:60vh;overflow:auto;margin-bottom:12px}
+.nbcard{display:flex;gap:12px;align-items:center;text-align:left;padding:10px;border-radius:12px;border:1px solid var(--line);background:#302b26}
+.nbcard .av{width:64px;height:64px;flex:none}.nbcard .nbi{flex:1;min-width:0}.nbcard .nbi b{display:block;font-size:16px}.nbcard .nbi .e{color:var(--muted);font-weight:600;font-size:13px}.nbcard .nbi small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.nbcard .btn{flex:none}#nbOv .nbclose{width:100%}
 @media(prefers-reduced-motion:reduce){.upd{transition:none}}
 /* ===== Knightfall title screen ===== */
 .home{position:fixed;inset:0;z-index:60;overflow:auto;display:none;background:radial-gradient(1000px 520px at 50% -160px,#3b2d1b 0%,transparent 70%),#16130f}
@@ -5599,27 +5605,94 @@ document.addEventListener('cc:rated',async e=>{
   acct.redraw();
 });
 </script>
-<div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
+<div class="upd" id="updBar" role="status" aria-live="polite"><span id="updTxt">The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
+<div class="overlay" id="nbOv" role="dialog" aria-modal="true" aria-labelledby="nbOvT">
+  <div class="modal"><div class="nbtag">New</div><h2 id="nbOvT">New bot!</h2><div class="nblist" id="nbList"></div>
+    <button class="btn nbclose" id="nbClose" type="button">Maybe later</button></div>
+</div>
 <script>
+/* ---- updates: a bar when a newer version is live, and a "New bot!" pop-up after refreshing ----
+   Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
+   automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-14j';
-const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
-const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
-document.getElementById('updBtn').onclick=()=>location.reload();
+const GAME_VERSION='2026-12-14k';
+// bots that came out before the pop-up existed: returning players get to see these once
+const BOT_DEBUTS=['magnus','depression'];
+const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const show=(t,withBtn)=>{txt.innerHTML=t;btn.hidden=!withBtn;bar.classList.add('on');};
+btn.onclick=()=>{btn.disabled=true;btn.textContent='Refreshing…';location.reload();};
 document.getElementById('updX').onclick=()=>bar.classList.remove('on');
-// just updated? say so once
-try{const seen=localStorage.getItem('cc_ver');localStorage.setItem('cc_ver',GAME_VERSION);
-  if(seen&&seen!==GAME_VERSION){show((window.ic?ic('wrench'):'')+' Small fixes and improvements.',false);setTimeout(()=>bar.classList.remove('on'),6000);}}catch(e){}
-// a newer version was published while this page is open
-let found=false;
-async function check(){
-  if(found)return;
-  try{const r=await fetch(location.href.split('#')[0],{cache:'no-store'});if(!r.ok)return;
-    const m=(await r.text()).match(/GAME_VERSION='([^']+)'/);
-    if(m&&m[1]!==GAME_VERSION){found=true;show((window.ic?ic('star'):'')+' The game has updated! Please refresh.',true);}}catch(e){}
+const allBots=()=>{try{return BOTS.concat(SPECIALS).filter(B=>B&&B.id);}catch(e){return[];}};
+const ls={get:k=>{try{return localStorage.getItem(k);}catch(e){return null;}},set:(k,v)=>{try{localStorage.setItem(k,v);}catch(e){}}};
+
+/* ---- after a refresh: show any bots this player hasn't seen yet ---- */
+const prevVer=ls.get('cc_ver');ls.set('cc_ver',GAME_VERSION);
+let seen=null;try{seen=JSON.parse(ls.get('cc_botsSeen')||'null');}catch(e){}
+const ids=allBots().map(B=>B.id);
+if(!Array.isArray(seen)){
+  // first time with this feature: new players have seen everything; returning players get the latest debuts once
+  seen=prevVer?ids.filter(id=>!BOT_DEBUTS.includes(id)):ids.slice();
+  ls.set('cc_botsSeen',JSON.stringify(seen));
 }
-setInterval(check,60000);
+const fresh=allBots().filter(B=>!seen.includes(B.id));
+function markSeen(){const s=new Set(seen);fresh.forEach(B=>s.add(B.id));seen=[...s];ls.set('cc_botsSeen',JSON.stringify(seen));}
+function newBotPopup(){
+  const card=B=>{let av='',fl='';try{av=avatar(B);}catch(e){}try{fl=flagHTML(ccOf(B));}catch(e){}
+    const kind=B.celeb?'Celebrity bot':B.special?'Special game':'Bot';
+    return`<div class="nbcard">${av}<div class="nbi"><b>${esc(B.name)}${fl} <span class="e">${esc(B.show||B.elo||'')}</span></b><small>${kind} · ${esc(B.tag||'')}</small></div><button class="btn pri" type="button" data-v="${esc(B.id)}">Play</button></div>`;};
+  document.getElementById('nbOvT').textContent=fresh.length>1?fresh.length+' new bots!':'New bot!';
+  document.getElementById('nbList').innerHTML=fresh.map(card).join('');
+  const ov=document.getElementById('nbOv');
+  const close=()=>{ov.classList.remove('on');markSeen();};
+  document.getElementById('nbClose').onclick=close;
+  ov.onclick=e=>{if(e.target===ov)close();};
+  document.getElementById('nbList').onclick=e=>{const b=e.target.closest('button[data-v]');if(!b)return;close();
+    try{store.set('bot',b.dataset.v);openSetup(b.dataset.v);
+      setTimeout(()=>{const c=document.querySelector('#botGrid .botcard.on');if(c&&c.scrollIntoView)c.scrollIntoView({block:'center',behavior:'smooth'});},60);}catch(err){}};
+  ov.classList.add('on');
+}
+if(fresh.length){
+  // wait for a calm moment: no game being played and no other pop-up open
+  const busy=()=>{try{if(!homeOpen()&&gameInProgress())return true;}catch(e){}
+    return!![...document.querySelectorAll('.overlay.on')].some(o=>o.id!=='nbOv'&&o.id!=='setup');};
+  const t=setInterval(()=>{if(busy())return;clearInterval(t);newBotPopup();},1500);
+}else if(prevVer&&prevVer!==GAME_VERSION){
+  show((window.ic?ic('wrench'):'')+' Small fixes and improvements.',false);setTimeout(()=>bar.classList.remove('on'),6000);
+}
+
+/* ---- while the page is open: is a newer version live? ---- */
+let found=false,busyCheck=false;
+const pageUrl=()=>location.href.split('#')[0].split('?')[0];
+async function check(){
+  if(found||busyCheck||!navigator.onLine)return;busyCheck=true;
+  try{
+    // only the end of the page is needed (GAME_VERSION sits there), so ask for the last part of the file
+    let r=await fetch(pageUrl()+'?vcheck='+Date.now(),{cache:'no-store',headers:{Range:'bytes=-24000'}});
+    if(!r.ok)return;let t=await r.text(),m=t.match(/GAME_VERSION='([^']+)'/);
+    if(!m&&r.status===206){r=await fetch(pageUrl()+'?vcheck='+Date.now(),{cache:'no-store'});if(!r.ok)return;t=await r.text();m=t.match(/GAME_VERSION='([^']+)'/);}
+    if(!m||m[1]===GAME_VERSION)return;
+    found=true;
+    // a new version: fetch it once to see whether it brings new bots
+    let names=[];
+    try{if(r.status===206){const f=await fetch(pageUrl()+'?vcheck='+Date.now(),{cache:'no-store'});if(f.ok)t=await f.text();}
+      // opponents listed in the new page that this page doesn't list
+      const listed=src=>{const i=src.indexOf('const BOTS=['),j=src.indexOf('const COACHES=',i),out=[];if(i<0)return out;
+        const re=/\{id:'([\w-]+)',name:'((?:[^'\\]|\\.)*)'/g,seg=src.slice(i,j>i?j:i+400000);let x;
+        while((x=re.exec(seg)))out.push([x[1],x[2].replace(/\\(.)/g,'$1')]);return out;};
+      const mine=[...document.scripts].map(sc=>sc.text).join('\n'),have=new Set(ids.concat(listed(mine).map(x=>x[0])));
+      names=listed(t).filter(x=>!have.has(x[0])).map(x=>x[1]);}catch(e){}
+    names=[...new Set(names)];
+    const star=window.ic?ic('star')+' ':'';
+    show(names.length?`${star}New bot${names.length>1?'s':''}: <b>${names.map(esc).join(', ')}</b>! Refresh to play.`:`${star}There's an update! Refresh to get the newest version.`,true);
+  }catch(e){}finally{busyCheck=false;}
+}
+setInterval(check,120000);
+setTimeout(check,15000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)check();});
+window.addEventListener('online',check);
+// the offline helper tells open pages when a new version has been saved
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='updated')check();});
 }
 </script>
 <script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "37bd08607fb2470691dd3ccaac45bb5d"}'></script>
