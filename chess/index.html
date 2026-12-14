@@ -505,6 +505,7 @@ html:not([data-menu-theme="gold"]) .ktitle{background:linear-gradient(180deg,col
 @font-face{font-family:"Twemoji Country Flags";unicode-range:U+1F1E6-1F1FF,U+1F3F4,U+E0062-E0063,U+E0065,U+E0067,U+E006C,U+E006E,U+E0073-E0074,U+E0077,U+E007F;src:url("TwemojiCountryFlags.woff2") format("woff2");font-display:swap}
 .flag{font-family:"Twemoji Country Flags","Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;font-style:normal;font-weight:400;display:inline-block;line-height:1;vertical-align:-.1em;margin-left:5px;font-size:1.05em;letter-spacing:0;text-shadow:none}
 .ccpick{display:flex;align-items:center;gap:10px;margin:4px 0 6px}.ccpick .flag{font-size:30px;margin:0;min-width:36px;text-align:center}.ccpick .flag.none{opacity:.35}
+#ccOv{z-index:450}#ccOv .modal{text-align:center}#ccOv .ccbig{font-size:40px;opacity:.5;margin-bottom:4px}#ccOv p{color:var(--muted);margin:6px 0 14px}#ccOv .ccsel{width:100%;max-width:none;margin-bottom:12px}#ccOv .btn{width:100%}
 .ccsel{flex:1;max-width:360px;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:#302b26;color:inherit;font:15px "Twemoji Country Flags",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .odot{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%;background:#6b6256;margin-right:5px}.odot.on{background:#3fd18f;box-shadow:0 0 6px #3fd18f}
 .prt{text-align:right}.prt b{display:block;font-size:28px;font-variant-numeric:tabular-nums}.prt small{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.1em}
@@ -851,6 +852,13 @@ body.fourd #board::after{content:'4D CHESS · ' attr(data-fd) ' turns left';posi
       <div class="seg" id="sideSeg"><button data-v="w" class="on">White</button><button data-v="b">Black</button><button data-v="r">Random</button></div></div>
     <button class="btn pri full" id="startBtn">Start game</button>
   </div>
+</div>
+
+<div class="overlay" id="ccOv" role="dialog" aria-modal="true" aria-labelledby="ccOvT">
+  <div class="modal"><div class="ccbig">🏳</div><h2 id="ccOvT">Where are you from?</h2>
+    <p>Pick your country to keep playing. Your flag shows next to your name in games, on the leaderboard and to players you meet online. You can change it later in Settings.</p>
+    <select id="ccOvSel" class="ccsel" aria-label="Your country"></select>
+    <button class="btn pri" id="ccOvGo" disabled>Save and play</button></div>
 </div>
 
 <div class="overlay" id="promoOv">
@@ -1563,6 +1571,22 @@ function ccOf(B){
   return BOT_CC[B.id]||'';
 }
 const rowCC=x=>x.real?validCC(x.uid&&x.uid===myAcctId()?myCC():(WORLD.cc||{})[x.uid]):x.chuck?'US':ghostCC(x.id,x.name);
+const ccOpts=my=>CC_ALL.map(c=>[c,ccName(c)]).sort((a,b)=>a[1].localeCompare(b[1])).map(([c,n])=>`<option value="${c}"${c===my?' selected':''}>${flagEmoji(c)} ${esc(n)}</option>`).join('');
+// signed-in players must pick a country before they play (asked once, right after signing in)
+let ccChecked='';
+function ccGate(){
+  const ov=$('ccOv');if(!ov)return;
+  const need=signedIn()&&!myCC()&&(homeOpen()||!gameInProgress());
+  if(need&&myAcctId()&&ccChecked!==myAcctId()){ // they may have picked one on another device: look first
+    const id=myAcctId();ccChecked=id;
+    fetch('https://knightfall-accounts.phelypsam.workers.dev/countries',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
+      if(j&&j.map&&typeof j.map==='object'){WORLD.cc=j.map;WORLD.ccAt=Date.now();store.set('worldCC',j.map);syncMyCC();}}).catch(()=>{}).then(()=>{ccGate();if(homeOpen())renderHome();});
+    return;}
+  if(!need){if(ov.classList.contains('on'))ov.classList.remove('on');return;}
+  if(ov.classList.contains('on'))return;
+  $('ccOvSel').innerHTML=`<option value="">Choose your country…</option>${ccOpts('')}`;$('ccOvGo').disabled=true;
+  ov.classList.add('on');
+}
 function countryHTML(){
   const my=myCC(),opts=CC_ALL.map(c=>[c,ccName(c)]).sort((a,b)=>a[1].localeCompare(b[1]));
   return`<h4 class="fr-sec">Your country</h4><p class="lead small">Your flag shows next to your name in games, on the leaderboard and on your profile.${myAcctId()?'':' Sign in to show it on the worldwide leaderboard too.'}</p>
@@ -3477,7 +3501,7 @@ function renderHome(){
     </header>
     <div class="hgrid">
       <section class="pcard">
-        <div class="pc-top">${meAvatar()}<div class="pc-id"><b>${esc(PROFILE&&PROFILE.name?PROFILE.name:'You')}</b>${rankBadge(r)}</div>
+        <div class="pc-top">${meAvatar()}<div class="pc-id"><b>${esc(PROFILE&&PROFILE.name?PROFILE.name:'You')}${flagHTML(myCC())}</b>${rankBadge(r)}</div>
           <div class="pc-rt"><span>${r}</span><small>rating</small></div></div>
         <div class="prog"><div class="bar"><i style="width:${k.pct}%"></i></div>
           <small>${k.next?`${k.next.at-r} points to <b>${k.next.name}</b>`:'Top rank reached. Long live the Grandmaster!'}</small></div>
@@ -3516,6 +3540,7 @@ function renderHome(){
         <span class="chal-sub">${esc(nc.tag)} · ${crownsHTML(bestCrowns(nc.id))}${rec.w+rec.l+rec.d?` · you're ${rec.w}–${rec.l}${rec.d?'–'+rec.d:''}`:''}</span></div></div>
       <button class="btn pri" data-a="challenge" data-bot="${nc.id}">Challenge</button>
     </section>`;
+    ccGate();
   }else if(HOME.view==='board'){
     const rows=BOTS.map(B=>({bot:B,rating:B.elo})).concat([{me:true,rating:r}]).sort((a,b)=>b.rating-a.rating);
     const myPos=rows.findIndex(x=>x.me)+1;
@@ -3727,6 +3752,9 @@ $('home').addEventListener('click',e=>{
   else if(a==='clear'){if(t.dataset.sure){store.set('history',[]);renderHome();}else{t.dataset.sure='1';t.textContent='Tap again to clear all history';}}
 });
 window.ChessCoach.refreshHome=()=>{if(homeOpen())renderHome();};
+{const sel=$('ccOvSel'),go=$('ccOvGo');sel.onchange=()=>{go.disabled=!sel.value;};
+  go.onclick=()=>{if(!sel.value)return;setMyCC(sel.value);$('ccOv').classList.remove('on');if(homeOpen())renderHome();};
+  setInterval(ccGate,1500);}
 window.ChessCoach.totalCrowns=totalCrowns;
 window.ChessCoach.beatChuck=()=>!!store.get('beatChuck',false);
 window.ChessCoach.netName=()=>myNetName();
@@ -5437,7 +5465,7 @@ document.addEventListener('cc:rated',async e=>{
 <div class="upd" id="updBar" role="status"><span id="updTxt"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <script>
 {
-const GAME_VERSION='2026-12-14e';
+const GAME_VERSION='2026-12-14g';
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt');
 const show=(t,btn)=>{txt.innerHTML=t;document.getElementById('updBtn').hidden=!btn;bar.classList.add('on');};
 document.getElementById('updBtn').onclick=()=>location.reload();
