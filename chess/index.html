@@ -383,17 +383,17 @@ body.trt-theme .sq .coord{color:rgba(255,245,225,.75);text-shadow:0 1px 2px #000
 .hknight{position:absolute;right:-6vw;bottom:-8vh;width:min(62vw,640px);opacity:.07;filter:blur(.5px);transform:rotate(-8deg)}
 .hknight svg{width:100%;height:auto;display:block}
 /* famous games replaying on a board behind the title screen */
-.hfam{position:fixed;inset:0;pointer-events:none;overflow:hidden;opacity:.3;perspective:1100px;
+.hfam{position:fixed;inset:0;pointer-events:none;overflow:hidden;opacity:.3;perspective:2400px;
   -webkit-mask:radial-gradient(ellipse 70% 80% at 50% 55%,#000 35%,transparent 80%);mask:radial-gradient(ellipse 70% 80% at 50% 55%,#000 35%,transparent 80%)}
-.hfb{position:absolute;left:50%;top:max(150px,22vh);width:min(118vmin,1000px);aspect-ratio:1;margin-left:calc(min(118vmin,1000px)/-2);
-  transform:rotateX(52deg);transform-origin:50% 0;transform-style:preserve-3d;border-radius:6px;
+.hfb{position:absolute;left:50%;top:max(130px,17vh);width:min(104vmin,900px);aspect-ratio:1;margin-left:calc(min(104vmin,900px)/-2);
+  transform:rotateX(50deg);transform-origin:50% 0;transform-style:preserve-3d;border-radius:6px;
   background:repeating-conic-gradient(rgba(255,240,210,.13) 0 25%,rgba(0,0,0,.18) 0 50%) 0 0/25% 25%;
   box-shadow:0 0 0 2px rgba(240,200,94,.18),0 40px 120px rgba(0,0,0,.6)}
 .hfb .hl{position:absolute;width:12.5%;height:12.5%;left:0;top:0;background:rgba(240,200,94,.32);opacity:0;transition:opacity .4s}
 .hfb .hl.on{opacity:1}
 .hfb .fp{position:absolute;width:12.5%;height:12.5%;left:0;top:0;transform-style:preserve-3d;
   transition:transform .75s cubic-bezier(.45,.05,.25,1)}
-.hfb .fp>i{position:absolute;inset:-12% 2% 6%;display:block;transform:rotateX(-52deg);transform-origin:50% 100%;transition:opacity .5s ease}
+.hfb .fp>i{position:absolute;inset:-12% 2% 6%;display:block;transform:rotateX(-50deg);transform-origin:50% 100%;transition:opacity .5s ease}
 .hfb .fp>i>*{width:100%;height:100%;display:block;object-fit:contain}
 .hfb .fp.out>i,.hfb.fade .fp>i{opacity:0}
 .hfcap{position:fixed;left:16px;bottom:12px;max-width:min(60vw,420px);pointer-events:none;font-size:12px;line-height:1.35;color:var(--muted);opacity:.75;transition:opacity .6s}
@@ -402,7 +402,7 @@ body.trt-theme .sq .coord{color:rgba(255,245,225,.75);text-shadow:0 1px 2px #000
 html:not([data-menu-theme="gold"]) .hfb{background:repeating-conic-gradient(color-mix(in srgb,var(--accent) 14%,rgba(255,255,255,.08)) 0 25%,rgba(0,0,0,.18) 0 50%) 0 0/25% 25%;box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 25%,transparent),0 40px 120px rgba(0,0,0,.6)}
 html:not([data-menu-theme="gold"]) .hfb .hl{background:color-mix(in srgb,var(--accent) 40%,transparent)}
 html:not([data-menu-theme="gold"]) .hfcap b{color:var(--accent)}
-@media(max-width:640px){.hfb{top:max(120px,18vh)}.hfcap{font-size:11px;left:12px;bottom:8px}}
+@media(max-width:640px){.hfb{top:max(110px,15vh)}.hfcap{font-size:11px;left:12px;bottom:8px}}
 @media(prefers-reduced-motion:reduce){.hfb .fp,.hfb .fp>i,.hfb .hl,.hfcap{transition:none}}
 .hwrap{position:relative;max-width:980px;margin:0 auto;padding:16px 18px 40px}
 .htop{display:flex;justify-content:space-between;align-items:center;min-height:40px}
@@ -5723,7 +5723,7 @@ if(RM.matches)still();else begin();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-14n';
+const GAME_VERSION='2026-12-14o';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
