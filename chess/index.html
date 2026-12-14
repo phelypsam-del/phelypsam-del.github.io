@@ -379,10 +379,31 @@ body.trt-theme .sq .coord{color:rgba(255,245,225,.75);text-shadow:0 1px 2px #000
 .home.on{display:block;animation:hfade .25s ease}
 @keyframes hfade{from{opacity:0}}
 .hbg{position:fixed;inset:0;pointer-events:none;overflow:hidden;
-  background:repeating-conic-gradient(rgba(255,240,210,.025) 0 25%,transparent 0 50%) 0 0/120px 120px;
   -webkit-mask:radial-gradient(ellipse at 50% 30%,#000 10%,transparent 75%);mask:radial-gradient(ellipse at 50% 30%,#000 10%,transparent 75%)}
 .hknight{position:absolute;right:-6vw;bottom:-8vh;width:min(62vw,640px);opacity:.07;filter:blur(.5px);transform:rotate(-8deg)}
 .hknight svg{width:100%;height:auto;display:block}
+/* famous games replaying on a board behind the title screen */
+.hfam{position:fixed;inset:0;pointer-events:none;overflow:hidden;opacity:.3;perspective:1100px;
+  -webkit-mask:radial-gradient(ellipse 70% 80% at 50% 55%,#000 35%,transparent 80%);mask:radial-gradient(ellipse 70% 80% at 50% 55%,#000 35%,transparent 80%)}
+.hfb{position:absolute;left:50%;top:max(150px,22vh);width:min(118vmin,1000px);aspect-ratio:1;margin-left:calc(min(118vmin,1000px)/-2);
+  transform:rotateX(52deg);transform-origin:50% 0;transform-style:preserve-3d;border-radius:6px;
+  background:repeating-conic-gradient(rgba(255,240,210,.13) 0 25%,rgba(0,0,0,.18) 0 50%) 0 0/25% 25%;
+  box-shadow:0 0 0 2px rgba(240,200,94,.18),0 40px 120px rgba(0,0,0,.6)}
+.hfb .hl{position:absolute;width:12.5%;height:12.5%;left:0;top:0;background:rgba(240,200,94,.32);opacity:0;transition:opacity .4s}
+.hfb .hl.on{opacity:1}
+.hfb .fp{position:absolute;width:12.5%;height:12.5%;left:0;top:0;transform-style:preserve-3d;
+  transition:transform .75s cubic-bezier(.45,.05,.25,1)}
+.hfb .fp>i{position:absolute;inset:-12% 2% 6%;display:block;transform:rotateX(-52deg);transform-origin:50% 100%;transition:opacity .5s ease}
+.hfb .fp>i>*{width:100%;height:100%;display:block;object-fit:contain}
+.hfb .fp.out>i,.hfb.fade .fp>i{opacity:0}
+.hfcap{position:fixed;left:16px;bottom:12px;max-width:min(60vw,420px);pointer-events:none;font-size:12px;line-height:1.35;color:var(--muted);opacity:.75;transition:opacity .6s}
+.hfcap b{display:block;font-family:Cinzel,Georgia,"Times New Roman",serif;font-size:13px;letter-spacing:.04em;color:#e9dcc4}
+.hfcap.hide{opacity:0}
+html:not([data-menu-theme="gold"]) .hfb{background:repeating-conic-gradient(color-mix(in srgb,var(--accent) 14%,rgba(255,255,255,.08)) 0 25%,rgba(0,0,0,.18) 0 50%) 0 0/25% 25%;box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 25%,transparent),0 40px 120px rgba(0,0,0,.6)}
+html:not([data-menu-theme="gold"]) .hfb .hl{background:color-mix(in srgb,var(--accent) 40%,transparent)}
+html:not([data-menu-theme="gold"]) .hfcap b{color:var(--accent)}
+@media(max-width:640px){.hfb{top:max(120px,18vh)}.hfcap{font-size:11px;left:12px;bottom:8px}}
+@media(prefers-reduced-motion:reduce){.hfb .fp,.hfb .fp>i,.hfb .hl,.hfcap{transition:none}}
 .hwrap{position:relative;max-width:980px;margin:0 auto;padding:16px 18px 40px}
 .htop{display:flex;justify-content:space-between;align-items:center;min-height:40px}
 .hlink{color:var(--muted);text-decoration:none;font-size:14px}.hlink:hover{color:var(--text)}
@@ -841,6 +862,8 @@ body.fourd #board::after{content:'4D CHESS · ' attr(data-fd) ' turns left';posi
 
 <div class="home" id="home" aria-label="Knightfall main menu">
   <div class="hbg" aria-hidden="true"><div class="hknight"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" style="color-scheme:light only" viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"><path fill="#000" d="M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21"/><path fill="#000" d="M24 18c.38 2.91-5.55 7.37-8 9-3 2-2.82 4.34-5 4-1.04-.94 1.41-3.04 0-3-1 0 .19 1.23-1 2-1 0-4 1-4-4 0-2 6-12 6-12s1.89-1.9 2-3.5c-.73-1-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.78-2 2.5-3c1 0 1 3 1 3"/><path fill="#ececec" stroke="#ececec" d="M9.5 25.5a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0m5.43-9.75a.5 1.5 30 1 1-.86-.5.5 1.5 30 1 1 .86.5"/><path fill="#ececec" stroke="none" d="m24.55 10.4-.45 1.45.5.15c3.15 1 5.65 2.49 7.9 6.75S35.75 29.06 35.25 39l-.05.5h2.25l.05-.5c.5-10.06-.88-16.85-3.25-21.34s-5.79-6.64-9.19-7.16z"/></g></svg></div></div>
+  <div class="hfam" aria-hidden="true"><div class="hfb" id="hfBoard"></div></div>
+  <div class="hfcap hide" id="hfCap" aria-hidden="true"></div>
   <div class="hwrap">
     <div class="htop"><a class="hlink" href="../">← All games</a><div class="hright"><button class="abtn" id="abHome" type="button" aria-label="Sound settings"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button><div id="homeAccount"></div></div></div>
     <div id="homeView"></div>
@@ -5619,6 +5642,77 @@ document.addEventListener('cc:rated',async e=>{
   acct.redraw();
 });
 </script>
+<script>
+/* ---- title screen background: famous games replay move by move on a faint board ----
+   Moves are stored as from-to squares, checked legal with this page's own move code. Runs only while the
+   menu is showing and the tab is visible; with reduced motion on, it shows a finished game without moving. */
+{
+const FAMOUS=[
+    {n:"The Opera Game",p:"Morphy vs. Duke of Brunswick & Count Isouard",y:"Paris 1858",r:"1-0, checkmate",
+     u:"e2e4 e7e5 g1f3 d7d6 d2d4 c8g4 d4e5 g4f3 d1f3 d6e5 f1c4 g8f6 f3b3 d8e7 b1c3 c7c6 c1g5 b7b5 c3b5 c6b5 c4b5 b8d7 e1c1 a8d8 d1d7 d8d7 h1d1 e7e6 b5d7 f6d7 b3b8 d7b8 d1d8"},
+    {n:"The Immortal Game",p:"Anderssen vs. Kieseritzky",y:"London 1851",r:"1-0, checkmate",
+     u:"e2e4 e7e5 f2f4 e5f4 f1c4 d8h4 e1f1 b7b5 c4b5 g8f6 g1f3 h4h6 d2d3 f6h5 f3h4 h6g5 h4f5 c7c6 g2g4 h5f6 h1g1 c6b5 h2h4 g5g6 h4h5 g6g5 d1f3 f6g8 c1f4 g5f6 b1c3 f8c5 c3d5 f6b2 f4d6 c5g1 e4e5 b2a1 f1e2 b8a6 f5g7 e8d8 f3f6 g8f6 d6e7"},
+    {n:"The Game of the Century",p:"D. Byrne vs. Fischer",y:"New York 1956",r:"0-1, checkmate",
+     u:"g1f3 g8f6 c2c4 g7g6 b1c3 f8g7 d2d4 e8g8 c1f4 d7d5 d1b3 d5c4 b3c4 c7c6 e2e4 b8d7 a1d1 d7b6 c4c5 c8g4 f4g5 b6a4 c5a3 a4c3 b2c3 f6e4 g5e7 d8b6 f1c4 e4c3 e7c5 f8e8 e1f1 g4e6 c5b6 e6c4 f1g1 c3e2 g1f1 e2d4 f1g1 d4e2 g1f1 e2c3 f1g1 a7b6 a3b4 a8a4 b4b6 c3d1 h2h3 a4a2 g1h2 d1f2 h1e1 e8e1 b6d8 g7f8 f3e1 c4d5 e1f3 f2e4 d8b8 b7b5 h3h4 h7h5 f3e5 g8g7 h2g1 f8c5 g1f1 e4g3 f1e1 c5b4 e1d1 d5b3 d1c1 g3e2 c1b1 e2c3 b1c1 a2c2"},
+    {n:"The Evergreen Game",p:"Anderssen vs. Dufresne",y:"Berlin 1852",r:"1-0, checkmate",
+     u:"e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 b2b4 c5b4 c2c3 b4a5 d2d4 e5d4 e1g1 d4d3 d1b3 d8f6 e4e5 f6g6 f1e1 g8e7 c1a3 b7b5 b3b5 a8b8 b5a4 a5b6 b1d2 c8b7 d2e4 g6f5 c4d3 f5h5 e4f6 g7f6 e5f6 h8g8 a1d1 h5f3 e1e7 c6e7 a4d7 e8d7 d3f5 d7e8 f5d7 e8f8 a3e7"},
+    {n:"Kasparov's Immortal",p:"Kasparov vs. Topalov",y:"Wijk aan Zee 1999",r:"1-0, Topalov resigned",
+     u:"e2e4 d7d6 d2d4 g8f6 b1c3 g7g6 c1e3 f8g7 d1d2 c7c6 f2f3 b7b5 g1e2 b8d7 e3h6 g7h6 d2h6 c8b7 a2a3 e7e5 e1c1 d8e7 c1b1 a7a6 e2c1 e8c8 c1b3 e5d4 d1d4 c6c5 d4d1 d7b6 g2g3 c8b8 b3a5 b7a8 f1h3 d6d5 h6f4 b8a7 h1e1 d5d4 c3d5 b6d5 e4d5 e7d6 d1d4 c5d4 e1e7 a7b6 f4d4 b6a5 b2b4 a5a4 d4c3 d6d5 e7a7 a8b7 a7b7 d5c4 c3f6 a4a3 f6a6 a3b4 c2c3 b4c3 a6a1 c3d2 a1b2 d2d1 h3f1 d8d2 b7d7 d2d7 f1c4 b5c4 b2h8 d7d3 h8a8 c4c3 a8a4 d1e1 f3f4 f7f5 b1c1 d3d2 a4a7"},
+    {n:"Deep Blue's Victory",p:"Deep Blue vs. Kasparov, game 6",y:"New York 1997",r:"1-0, Kasparov resigned",
+     u:"e2e4 c7c6 d2d4 d7d5 b1c3 d5e4 c3e4 b8d7 e4g5 g8f6 f1d3 e7e6 g1f3 h7h6 g5e6 d8e7 e1g1 f7e6 d3g6 e8d8 c1f4 b7b5 a2a4 c8b7 f1e1 f6d5 f4g3 d8c8 a4b5 c6b5 d1d3 b7c6 g6f5 e6f5 e1e7 f8e7 c2c4"}];
+const home=document.getElementById('home'),board=document.getElementById('hfBoard'),cap=document.getElementById('hfCap');
+const RM=matchMedia('(prefers-reduced-motion: reduce)');
+const START='rnbqkbnrpppppppp'+' '.repeat(32)+'PPPPPPPPRNBQKBNR';
+const sqi=s=>(8-+s[1])*8+(s.charCodeAt(0)-97);
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// the player's chosen piece art, drawn the normal way even if a Great Depression game is open underneath
+const art=p=>{let r=false;try{r=REVP;REVP=false;}catch(e){}let h='';try{h=pieceSVG(p.toUpperCase(),p===p.toUpperCase());}catch(e){}try{REVP=r;}catch(e){}return h;};
+const place=(el,sq)=>{el.style.transform=`translate(${(sq&7)*100}%,${(sq>>3)*100}%)`;};
+const hl=[0,1].map(()=>{const d=document.createElement('div');d.className='hl';board.appendChild(d);return d;});
+let gi=Math.floor(Math.random()*FAMOUS.length),ply=0,moves=[],at=[],timer=0,next=null,stat=false;
+const active=()=>home.classList.contains('on')&&!document.hidden;
+// run fn after ms, but only while the menu is visible; otherwise it waits until the menu shows again
+function later(fn,ms){clearTimeout(timer);next=fn;if(active())timer=setTimeout(()=>{next=null;fn();},ms);}
+function wake(){if(RM.matches){if(!stat)still();return;}clearTimeout(timer);if(stat){stat=false;begin();return;}if(next&&active()){const fn=next;timer=setTimeout(()=>{next=null;fn();},600);}}
+function setup(pos){
+  board.querySelectorAll('.fp').forEach(e=>e.remove());hl.forEach(h=>h.classList.remove('on'));
+  const cache={};at=Array(64).fill(null);
+  for(let i=0;i<64;i++){const p=pos[i];if(p===' ')continue;const el=document.createElement('div');el.className='fp';el.dataset.p=p;
+    el.innerHTML='<i>'+(cache[p]||(cache[p]=art(p)))+'</i>';place(el,i);el.style.zIndex=1+(i>>3);board.appendChild(el);at[i]=el;}
+}
+function caption(g,extra){cap.innerHTML=`<b>${esc(g.n)}</b>${esc(g.p)} · ${esc(g.y)}${extra?`<br>${esc(extra)}`:''}`;cap.classList.remove('hide');}
+function apply(u,animate){
+  const f=sqi(u.slice(0,2)),t=sqi(u.slice(2,4)),el=at[f];if(!el)return;const p=el.dataset.p,w=p===p.toUpperCase();
+  const gone=at[t];if(gone){at[t]=null;if(animate){gone.classList.add('out');setTimeout(()=>gone.remove(),900);}else gone.remove();}
+  // en passant: a pawn moving sideways onto an empty square takes the pawn beside it
+  if(p.toUpperCase()==='P'&&(f&7)!==(t&7)&&!gone){const v=t+(w?8:-8),e=at[v];if(e){at[v]=null;e.classList.add('out');setTimeout(()=>e.remove(),900);}}
+  // castling: the rook jumps over too
+  if(p.toUpperCase()==='K'&&Math.abs((f&7)-(t&7))===2){const rf=(t&7)===6?f+3:f-4,rt=(t&7)===6?f+1:f-1,r=at[rf];if(r){at[rf]=null;at[rt]=r;place(r,rt);r.style.zIndex=1+(rt>>3);}}
+  at[f]=null;at[t]=el;place(el,t);el.style.zIndex=20;
+  if(u.length>4){const q=w?u[4].toUpperCase():u[4];el.dataset.p=q;setTimeout(()=>{el.querySelector('i').innerHTML=art(q);},animate?700:0);}
+  if(animate)setTimeout(()=>{if(at[t]===el)el.style.zIndex=1+(t>>3);},800);else el.style.zIndex=1+(t>>3);
+  hl[0].style.transform=`translate(${(f&7)*100}%,${(f>>3)*100}%)`;hl[1].style.transform=`translate(${(t&7)*100}%,${(t>>3)*100}%)`;
+  hl.forEach(h=>h.classList.add('on'));
+}
+function begin(){
+  const g=FAMOUS[gi];moves=g.u.split(' ');ply=0;board.classList.add('fade');setup(START);
+  caption(g);requestAnimationFrame(()=>requestAnimationFrame(()=>board.classList.remove('fade')));
+  later(step,1800);
+}
+function step(){
+  const g=FAMOUS[gi];
+  if(ply<moves.length){apply(moves[ply],true);ply++;caption(g,`Move ${Math.ceil(ply/2)}`);later(step,ply<moves.length?1500:600);return;}
+  caption(g,g.r);
+  later(()=>{board.classList.add('fade');cap.classList.add('hide');later(()=>{gi=(gi+1)%FAMOUS.length;begin();},900);},6000);
+}
+// reduced motion: a finished famous game, standing still
+function still(){clearTimeout(timer);next=null;stat=true;const g=FAMOUS[gi];setup(START);g.u.split(' ').forEach(u=>apply(u,false));board.classList.remove('fade');caption(g,g.r);}
+new MutationObserver(wake).observe(home,{attributes:true,attributeFilter:['class']});
+document.addEventListener('visibilitychange',wake);
+RM.addEventListener&&RM.addEventListener('change',()=>{if(RM.matches)still();else{stat=false;begin();}});
+if(RM.matches)still();else begin();
+}
+</script>
 <div class="upd" id="updBar" role="status" aria-live="polite"><span id="updTxt">The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
 <div class="overlay" id="nbOv" role="dialog" aria-modal="true" aria-labelledby="nbOvT">
   <div class="modal"><div class="nbtag">New</div><h2 id="nbOvT">New bot!</h2><div class="nblist" id="nbList"></div>
@@ -5629,7 +5723,7 @@ document.addEventListener('cc:rated',async e=>{
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-14m';
+const GAME_VERSION='2026-12-14n';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
