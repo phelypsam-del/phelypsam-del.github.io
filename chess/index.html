@@ -578,6 +578,7 @@ html:not([data-menu-theme="gold"]) .ktitle{background:linear-gradient(180deg,col
 .tbot .crowns{transform:scale(.72);transform-origin:left center;margin-right:-8px}
 .tbot.on{color:#bfeccb;border-color:rgba(127,212,143,.5);background:rgba(60,120,70,.18)}
 .tbot:hover{color:var(--text);border-color:var(--accent)}
+.ttl .tprev{margin-top:10px}
 .ttl .tnote{font-size:12.5px;color:var(--muted)}
 /* intro shown to the opponent of a titled player when a game starts */
 #tiIntro{position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;background:radial-gradient(circle at 50% 50%,rgba(0,0,0,.55),rgba(0,0,0,.88));animation:tiFade 3.2s ease forwards}
@@ -3800,7 +3801,7 @@ function titlesHTML(){
   const chips=list=>`<div class="tbots">${list.map(B=>{const n=Math.min(3,bestCrowns(B.id)||0);return`<button class="tbot${n>=3?' on':''}" data-a="challenge" data-bot="${B.id}" title="${esc(B.name)}: ${n} of 3 crowns${n<3?'. Tap to play':''}">${esc(B.name)} <small>${B.elo}</small>${crownsHTML(n)}</button>`;}).join('')}</div>`;
   const bar=(n,of,txt)=>`<div class="prog"><div class="bar"><i style="width:${Math.max(3,Math.min(100,Math.round(n/of*100)))}%"></i></div><small>${txt}</small></div>`;
   const card=(t,body)=>{const T=TITLES.find(x=>x.id===t),got=me.has(t);
-    return`<section class="ttl${got?' got':''}"><div class="ttl-h">${tiBadge(t)}<b>${T.name}</b><span class="st">${got?'✓ Earned':'Not yet'}</span></div><p>${T.how}</p>${body}</section>`;};
+    return`<section class="ttl${got?' got':''}"><div class="ttl-h">${tiBadge(t)}<b>${T.name}</b><span class="st">${got?'✓ Earned':'Not yet'}</span></div><p>${T.how}</p>${body}<button class="tbot tprev" data-a="tiprev" data-t="${t}">▶ See the intro opponents get</button></section>`;};
   const bmN=BOTS.filter(B=>beatBot(B.id)).length,smL=smBots(),smN=smL.filter(B=>beatBot(B.id)).length;
   let gl;
   if(!WORLD.loaded)gl='<p>Loading the worldwide leaderboard…</p>';
@@ -4051,6 +4052,7 @@ $('home').addEventListener('click',e=>{
   else if(a==='new')openSetup();
   else if(a==='friend')openSetup('friend');
   else if(a==='challenge')openSetup(t.dataset.bot);
+  else if(a==='tiprev')tiIntro([t.dataset.t],PROFILE&&PROFILE.name?PROFILE.name:'You');
   else if(a==='worldRetry'){WORLD.err=null;loadWorld(true);}
   else if(a==='board'||a==='stats'||a==='how'||a==='learn'||a==='basics'||a==='puzzles'||a==='titles')openHome(a);
   else if(a==='puzzle-go')startRandomPuzzle();
@@ -6009,7 +6011,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-15k';
+const GAME_VERSION='2026-12-15l';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
