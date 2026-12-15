@@ -147,6 +147,11 @@ function hl(note,extra){ // board highlights for a note: key squares, danger squ
   return H;
 }
 const moveArrow=(L,i)=>({from:L.mv[i].from,to:L.mv[i].to,col:'#4fbf5a'});
+// moves are spelled out as squares ("g1 → f3") instead of arrows on the board
+const SQN=i=>'abcdefgh'[i&7]+(8-(i>>3));
+const coTxt=(f,t)=>`<span class="ot-co">${SQN(f)} → ${SQN(t)}</span>`;
+const coL=(L,i)=>coTxt(L.mv[i].from,L.mv[i].to);
+const coSan=(s,lm)=>{const m=findSan(s,lm||legal(false));return m?coTxt(m.from,m.to):'';};
 function whyWrong(o,path,m,lm,expSan){ // explain a move that isn't the one we're looking for
   const sn=san(m,lm),n=NORM(sn),node=o&&o.tree[path];
   if(node&&node[n])return{alt:true,text:`<b>${sn}</b> is a good move too: it's the <b>${h(lineName(o,node[n].lines))}</b> line. Right now we're practising a different line.`};
@@ -172,9 +177,9 @@ function oppHTML(T,L){if(T.oppAt==null)return'';const i=T.oppAt,n=L?L.notes[i]:n
 function setCard(title,text){S.card={q:null,title,text};}
 
 /* ================= LEARN: guided pass with notes, then the same line from memory ================= */
-function startLearn(opId,lineId,phase){
+function startLearn(opId,lineId,phase,acad){
   prep();prog(true);const o=OPI[opId],L=o&&o.lineById[lineId];if(!L)return;
-  boardFor(o.side);const T={kind:'ot',mode:'learn',op:o.id,line:L.id,side:o.side,phase:phase||'guide',ply:0,miss:{},fails:0,fb:'',oppAt:null};
+  boardFor(o.side);const T={kind:'ot',mode:'learn',op:o.id,line:L.id,side:o.side,phase:phase||'guide',acad:!!acad,ply:0,miss:{},fails:0,fb:'',oppAt:null};
   S.tut=T;setTo([]);sfx('start');learnStep(T);
 }
 function learnStep(T){
@@ -190,10 +195,11 @@ function learnCard(T,state){
   if(state!=='wait')T.hl=guide?hl(n,moveArrow(L,i)):(oppN?hl(oppN):null);
   const head=`${ic('cap')} ${guide?'Learn':'From memory'} · ${h(o.name)} <small>· ${h(L.name)}</small>`;
   const txt=state==='wait'?`<div class="tut-txt">${sideWord(o.side==='w'?'b':'w')} is about to move…</div>`
-    :guide?`<div class="tut-txt">Play <b>${h(L.sans[i])}</b>. ${h(n.t)}</div>`
-    :`<div class="tut-txt">Your move: what does the ${h(L.name)} play here?${T.fails?` <i>(Hint shows the move.)</i>`:''}</div>`;
-  setCard(head,`${progressDots(T,L)}${fbHTML(T)}${oppHTML(T,L)}${txt}${ctrl([{a:'hint',t:HINT_ICO+' Hint'},{a:'restart',t:'↺ Restart line'},{a:'lib',o:o.id,t:'☰ Library'}])}`);
+    :guide?`<div class="tut-txt">Play <b>${h(L.sans[i])}</b> ${coL(L,i)}. ${h(n.t)}</div>`
+    :`<div class="tut-txt">${T.acad?`Find the next move of the ${h(o.name)} (${h(L.name)}).`:`Your move: what does the ${h(L.name)} play here?`}${T.fails?` <i>(Hint shows the move.)</i>`:''}</div>`;
+  setCard(head,`${progressDots(T,L)}${fbHTML(T)}${oppHTML(T,L)}${txt}${ctrl([{a:'hint',t:HINT_ICO+' Hint'},{a:'restart',t:'↺ Restart line'},backBtn(T,o)])}`);
 }
+const backBtn=(T,o)=>T&&T.acad?{a:'acadback',t:'☰ Academy'}:{a:'lib',o:o.id,t:'☰ Library'};
 function learnMove(T,m){
   const o=OPI[T.op],L=o.lineById[T.line],i=T.ply,lm=S.legal,exp=L.sans[i];
   if(NORM(san(m,lm))===NORM(exp)){
@@ -206,7 +212,7 @@ function learnMove(T,m){
   }
   const W=whyWrong(o,pathOf(L.sans,i),m,lm,exp);sfx('wrong');
   if(!W.alt){T.miss[i]=true;T.fails++;}
-  T.fb=`${ic('x')} ${W.text} ${W.alt?'':`The move here is <b>${h(exp)}</b>.`}`;T.fbm='bad';
+  T.fb=`${ic('x')} ${W.text} ${W.alt?'':`The move here is <b>${h(exp)}</b> ${coL(L,i)}.`}`;T.fbm='bad';
   if(T.phase==='recall'&&!W.alt){T.hl=hl(L.notes[i],moveArrow(L,i));T.fb+=` ${h(L.notes[i].t||'')}`;}
   showWrong(T,m,lm,L.sans.slice(0,i));learnCard(T);S.busy=true;render();
 }
@@ -215,13 +221,14 @@ function learnDone(T){
   const ps=myPlies(L),right=ps.filter(i=>!T.miss[i]).length;
   if(T.phase==='guide'){
     P.seen[L.id]=P.seen[L.id]||now;saveP();sfx('good');
-    setCard(`${ic('check')} You played through the ${h(L.name)}`,`<div class="tut-txt">Now play it again <b>from memory</b>. There are no arrows this time; that's what makes it stick. Get the whole line right and it's added to your reviews.</div>${ctrl([{a:'recall',o:o.id,l:L.id,t:'Play it from memory →',go:1},{a:'learn',o:o.id,l:L.id,t:'↺ Show me again'},{a:'lib',o:o.id,t:'☰ Library'}])}`);
+    setCard(`${ic('check')} You played through the ${h(L.name)}`,`<div class="tut-txt">Now play it again <b>from memory</b>. No guide this time; that's what makes it stick. Get the whole line right and it's added to your reviews.</div>${ctrl([{a:'recall',o:o.id,l:L.id,t:'Play it from memory →',go:1},{a:'learn',o:o.id,l:L.id,t:'↺ Show me again'},{a:'lib',o:o.id,t:'☰ Library'}])}`);
   }else{
     const first=!P.learned[L.id];P.learned[L.id]=P.learned[L.id]||now;P.seen[L.id]=P.seen[L.id]||now;
     ps.forEach(i=>grade(o.id,keyAt(L,i),!T.miss[i]));saveP();sfx('solved');
     const nx=o.lines.find(x=>!P.learned[x.id]);
     setCard(`${ic('star')} ${first?'Line learned':'Line reviewed'}: ${h(L.name)}`,`<div class="tut-txt">You found <b>${right} of ${ps.length}</b> moves from memory.${right<ps.length?' The ones you missed will come back sooner.':''} This line now comes back in <b>Practice</b>, spaced out further each time you get it right.</div>
-      ${ctrl([nx?{a:'learn',o:o.id,l:nx.id,t:`Next: ${h(nx.name)} →`,go:1}:{a:'drill',o:o.id,t:'Drill this opening →',go:1},{a:'recall',o:o.id,l:L.id,t:'↺ Again'},{a:'lib',o:o.id,t:'☰ Library'}])}`);
+      ${ctrl(T.acad?[nx?{a:'acad',o:o.id,l:nx.id,t:`Next: ${h(nx.name)} →`,go:1}:{a:'acadback',t:'Back to the Academy',go:1},{a:'acad',o:o.id,l:L.id,t:'↺ Again'},nx?backBtn(T,o):null]
+        :[nx?{a:'learn',o:o.id,l:nx.id,t:`Next: ${h(nx.name)} →`,go:1}:{a:'drill',o:o.id,t:'Drill this opening →',go:1},{a:'recall',o:o.id,l:L.id,t:'↺ Again'},{a:'lib',o:o.id,t:'☰ Library'}])}`);
   }
   render();
 }
@@ -273,7 +280,7 @@ function practiceMove(T,m){
   const W=whyWrong(o,pathOf(L.sans,i),m,lm,exp);sfx('wrong');
   if(!W.alt&&!T.retry){grade(o.id,key,false);T.bad++;T.miss[i]=true;T.retry=true;saveP();
     if(!T.req[L.id]){T.req[L.id]=1;T.queue.push({op:o.id,line:L.id,start:Math.max(0,i-2)});}}
-  T.fb=`${ic('x')} ${W.text}${W.alt?'':` The move is <b>${h(exp)}</b>: ${h(L.notes[i].t||'')} Play it to go on.`}`;T.fbm='bad';
+  T.fb=`${ic('x')} ${W.text}${W.alt?'':` The move is <b>${h(exp)}</b> ${coL(L,i)}: ${h(L.notes[i].t||'')} Play it to go on.`}`;T.fbm='bad';
   T.hl=W.alt?null:hl(L.notes[i],moveArrow(L,i));showWrong(T,m,lm,L.sans.slice(0,i));practiceCard(T);S.busy=true;render();
 }
 function practiceLineDone(T){
@@ -340,7 +347,7 @@ function runMove(T,m){
   grade(o.id,path+'>'+NORM(exp[0]),false);saveP();
   const L=o.lineById[node[NORM(exp[0])].lines[0]],i=S.hist.length;
   T.hl={sq:[],ar:exp.map(s=>{const x=o.lineById[node[NORM(s)].lines[0]].mv[i];return{from:x.from,to:x.to,col:'#4fbf5a'};})};
-  T.fb=`${ic('x')} ${W.text} The book move is <b>${exp.map(h).join('</b> or <b>')}</b>.`;T.fbm='bad';
+  T.fb=`${ic('x')} ${W.text} The book move is ${exp.map(s=>`<b>${h(s)}</b> ${coSan(s,lm)}`).join(' or ')}.`;T.fbm='bad';
   if(T.mode==='drill'){T.done=true;showWrong(T,m,lm,curSans());setTimeout(()=>{if(live(T))runOver(T);},1200);runCard(T);render();return;}
   T.left-=5000;T.gain=-5;if(T.left<=0){T.left=0;}
   showWrong(T,m,lm,curSans());runCard(T);render();
@@ -537,7 +544,7 @@ function exploreTo(T,k){
   const next=k<L.sans.length?L.sans[k]:null;
   setCard(`${ic('eye')} Explore · ${h(o.name)}`,`<div class="ot-chips">${o.lines.map(x=>`<button class="${x.id===L.id?'on':''}" data-ot="exline" data-l="${x.id}">${h(x.name)}</button>`).join('')}</div>
     ${fbHTML(T)}<div class="tut-txt">${k?`<b>${h(movesText([S.hist[k-1]],k-1))}</b> ${h(n.t||'')}`:h(o.sum)}</div>
-    <div class="tut-txt ot-dim">${next?`Next: <b>${h(next)}</b>. Press → or play it on the board.`:'End of the line.'}</div>
+    <div class="tut-txt ot-dim">${next?`Next: <b>${h(next)}</b> ${coL(L,k)}. Press → or play it on the board.`:'End of the line.'}</div>
     ${ctrl([{a:'exfirst',t:'|◀'},{a:'exprev',t:'◀'},{a:'exnext',t:'▶',go:1},{a:'learn',o:o.id,l:L.id,t:'Learn this line'},{a:'lib',o:o.id,t:'☰ Library'}])}`);
   T.fb='';render();
 }
@@ -554,25 +561,25 @@ const OT={
     if(T.mode==='learn')learnMove(T,m);else if(T.mode==='practice')practiceMove(T,m);else if(T.mode==='drill'||T.mode==='time')runMove(T,m);
     else if(T.mode==='puz')puzMove2(T,m);else if(T.mode==='arena')arenaMove(T,m);else if(T.mode==='view')exploreMove(T,m);},
   undo(){const T=S.tut;if(!T)return;
-    if(T.mode==='learn')startLearn(T.op,T.line,T.phase);
+    if(T.mode==='learn')startLearn(T.op,T.line,T.phase,T.acad);
     else if(T.mode==='view')exploreTo(T,T.ply-1);
     else if(T.mode==='arena'&&!T.done&&!S.busy&&S.hist.length>=2){const n=humanTurn()?2:1;setTo(curSans().slice(0,-n));S.human=T.side;T.tb++;T.fb=`${ic('undo')||''} Move taken back.`;T.fbm='';arenaCard(T);render();}
     else if(T.mode==='puz'&&!T.done&&!S.busy){T.ply=0;setTo(PZI[T.pid].preArr);S.human=T.side;T.fb='';puzCard(T);render();}},
   hint(){const T=S.tut;if(!T||S.busy||T.done||!humanTurn())return;let L,i,ar=null;
     if(T.mode==='learn'||T.mode==='practice'){const o=OPI[T.op||T.cur.op];L=o.lineById[T.line||T.cur.line];i=T.ply;ar=moveArrow(L,i);
       if(!T.miss[i]){T.miss[i]=true;if(T.mode==='practice'&&!T.retry){grade(o.id,keyAt(L,i),false);T.bad++;T.retry=true;saveP();}}
-      T.fb=`${HINT_ICO} The move is <b>${h(L.sans[i])}</b>. ${h(L.notes[i].t||'')}`;T.fbm='tip';T.hl=hl(L.notes[i],ar);
+      T.fb=`${HINT_ICO} The move is <b>${h(L.sans[i])}</b> ${coL(L,i)}. ${h(L.notes[i].t||'')}`;T.fbm='tip';T.hl=hl(L.notes[i],ar);
       T.mode==='learn'?learnCard(T):practiceCard(T);T.hl=hl(L.notes[i],ar);}
     else if(T.mode==='puz'){const P=PZI[T.pid],lm=S.legal,m=findSan(P.solSans[T.ply],lm);T.hints++;if(!m)return;
-      if(!T.hintStage){T.hintStage=1;T.hl={sq:[{i:m.from,c:'g'}],ar:[]};T.fb=`${HINT_ICO} Look at your <b>${pieceName(m.p)}</b>. Press Hint again to see the move.`;}
-      else{T.hl={sq:[],ar:[{from:m.from,to:m.to,col:'#4fbf5a'}]};T.fb=`${HINT_ICO} Play <b>${h(P.solSans[T.ply])}</b>.`;}
+      if(!T.hintStage){T.hintStage=1;T.hl={sq:[{i:m.from,c:'g'}],ar:[]};T.fb=`${HINT_ICO} Look at your <b>${pieceName(m.p)}</b> on <b>${SQN(m.from)}</b>. Press Hint again to see the move.`;}
+      else{T.hl=null;T.fb=`${HINT_ICO} Play <b>${h(P.solSans[T.ply])}</b> ${coTxt(m.from,m.to)}.`;}
       T.fbm='tip';puzCard(T);}
     else if(T.mode==='arena'){const o=OPI[T.op],node=T.inBook&&o.tree[curPath()];
-      if(node&&Object.keys(node).length){const s=Object.values(node)[0].san;T.fb=`${HINT_ICO} The book move is <b>${h(s)}</b>. (This one counts as a miss.)`;T.fbm='tip';
+      if(node&&Object.keys(node).length){const s=Object.values(node)[0].san;T.fb=`${HINT_ICO} The book move is <b>${h(s)}</b> ${coSan(s,S.legal)}. (This one counts as a miss.)`;T.fbm='tip';
         if(!T.hintAt||T.hintAt!==S.hist.length){T.hintAt=S.hist.length;grade(o.id,curPath()+'>'+NORM(s),false);saveP();}
-        const m=findSan(s,S.legal);T.hl=m?{sq:[],ar:[{from:m.from,to:m.to,col:'#4fbf5a'}]}:null;}
+        T.hl=null;}
       else T.fb=`${HINT_ICO} No hints once the opening is over. It's a real game now!`;T.fbm='tip';arenaCard(T);}
-    else if(T.mode==='view'){const o=OPI[T.op],L=o.lineById[T.line];if(T.ply<L.sans.length){T.hl=hl(L.notes[T.ply],moveArrow(L,T.ply));}}
+    else if(T.mode==='view'){const o=OPI[T.op],L=o.lineById[T.line];if(T.ply<L.sans.length){T.fb=`${HINT_ICO} Next is <b>${h(L.sans[T.ply])}</b> ${coL(L,T.ply)}.`;T.fbm='tip';exploreTo(T,T.ply);return;}}
     else{T.fb=`${HINT_ICO} No hints in ${MODE_NAME[T.mode]} mode. Learn and Practice have them.`;T.fbm='tip';runCard(T);}
     sfx('hint');render();},
   side(){const T=S.tut;return MODE_NAME[T.mode]||'Openings';},
@@ -584,7 +591,7 @@ const OT={
     return humanTurn()?(T.mode==='view'?`${sideWord(G.w?'w':'b')} to move`:`Your move (${sideWord(S.human)})`):'…';},
   overlay(board){const T=S.tut;if(!T||!T.hl||S.view!=null)return;
     for(const q of T.hl.sq||[]){const d=board.children[S.flip?63-q.i:q.i];if(d)d.insertAdjacentHTML('beforeend',`<div class="ot-sq ${q.c}"></div>`);}
-    for(const a of T.hl.ar||[])board.insertAdjacentHTML('beforeend',boardArrow(a.from,a.to,a.col));},
+  },
   dueCount:()=>{try{return allDue();}catch(e){return 0;}},
 };
 window.OT=OT;
@@ -689,8 +696,20 @@ function addMenuButton(){
   let due=0;try{due=allDue();}catch(e){}
   after.insertAdjacentHTML('afterend',`<button class="hbtn sm" data-ot="hub"><span class="hic lt">${pieceHTML('b')}</span><span><b>Opening trainer${due?` <em class="ot-badge">${due}</em>`:''}</b><small>9 openings · learn, drill, play</small></span></button>`);
 }
+// the Academy gets an "Openings" course for each opening: you find every move yourself and are corrected when it's wrong
+function startAcad(opId,lineId){
+  prep();prog(true);const o=OPI[opId];if(!o)return;let L=lineId&&o.lineById[lineId];
+  if(!L){const P=OPP(o.id);L=o.lines.find(x=>!P.learned[x.id])||o.lines.slice().sort((a,b)=>lineStat(b).due-lineStat(a).due||lineStat(b).weak-lineStat(a).weak)[0];}
+  startLearn(o.id,L.id,'recall',true);
+}
+function addAcademyOpenings(){
+  if(HOME.view!=='learn')return;const v=el('homeView');if(!v||v.querySelector('.ot-acad'))return;
+  const c=v.querySelector('.courses');if(!c)return;prep();prog(true);
+  const row=o=>{const s=opStat(o);return`<button class="course" data-ot="acad" data-o="${o.id}"><span class="hic">${pieceHTML(o.side==='w'?'B':'b')}</span><span class="cn"><b>${h(o.name)}</b><small>For ${sideWord(o.side)} · ${s.learned}/${s.lines} lines${s.due?` · ${s.due} to review`:''}</small><span class="bar"><i style="width:${pct(s.learned,s.lines)}%"></i></span></span></button>`;};
+  c.insertAdjacentHTML('afterend',`<div class="ot-acad"><h3>Openings</h3><p class="lead small">Find each move yourself. If you play a wrong one, you'll see why it's wrong and which move the opening plays, then you play it.</p><div class="courses">${OPS.map(row).join('')}</div></div>`);
+}
 const _renderHome=window.renderHome;
-window.renderHome=function(){if(HOME.view==='ot'){renderLib();return;}_renderHome.apply(this,arguments);addMenuButton();};
+window.renderHome=function(){if(HOME.view==='ot'){renderLib();return;}_renderHome.apply(this,arguments);addMenuButton();addAcademyOpenings();};
 
 /* ================= clicks ================= */
 document.addEventListener('click',e=>{
@@ -706,8 +725,10 @@ document.addEventListener('click',e=>{
   else if(a==='learnpick'){const el2=el('homeView').querySelector('.ot-ops');if(el2)el2.scrollIntoView({behavior:'smooth',block:'start'});}
   else if(a==='learn')startLearn(o,l,'guide');
   else if(a==='recall')startLearn(o,l,'recall');
+  else if(a==='acad')startAcad(o,l);
+  else if(a==='acadback')openHome('learn');
   else if(a==='explore')startExplore(o,l,k!=null?+k:0);
-  else if(a==='restart'&&T)startLearn(T.op,T.line,T.phase);
+  else if(a==='restart'&&T)startLearn(T.op,T.line,T.phase,T.acad);
   else if(a==='hint')OT.hint();
   else if(a==='prac')startPractice(o||'all',false);
   else if(a==='weak')startPractice(o||'all',true);
@@ -752,6 +773,7 @@ const css=`
 .ot-rep{background:var(--panel2);border-radius:8px;padding:8px 10px;margin:6px 0;font-size:14px;line-height:1.45}.ot-rep.bad{border-left:3px solid #e0644f}.ot-rep.good{border-left:3px solid #5bbf5a}
 .ot-rep ul{margin:6px 0 0;padding-left:18px}.ot-rep li{margin:3px 0}
 .ot-dim{color:var(--muted)}
+.ot-co{display:inline-block;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em;font-weight:700;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:0 5px;white-space:nowrap}
 .ot-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.ot-chips button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:5px 10px;font:inherit;font-size:12px;cursor:pointer}
 .ot-chips button.on{background:var(--accent);color:#1d1a15;border-color:transparent}
 .ot-badge{display:inline-block;min-width:18px;padding:0 5px;margin-left:6px;border-radius:999px;background:#e0644f;color:#fff;font-size:11px;font-style:normal;line-height:18px;text-align:center}

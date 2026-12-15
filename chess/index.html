@@ -5477,7 +5477,7 @@ render();openHome();
 (()=>{try{const id=new URLSearchParams(location.search).get('pick');if(id&&SPECIALS.concat(BOTS).some(b=>b.id===id)){history.replaceState(null,'',location.pathname);pref.bot=id;store.set('bot',id);setTimeout(()=>openSetup(),50);}}catch(e){}})(); // came back from the Medieval King's board: show the opponent list
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('../sw.js',{scope:'../'}).catch(()=>{}));
 </script><script src="openings-data.js?v=1"></script>
-<script src="openings.js?v=1"></script>
+<script src="openings.js?v=2"></script>
 
 <script type="module">
 // Google sign-in: your rating and game record follow your Google account across devices.
@@ -5757,7 +5757,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-15c';
+const GAME_VERSION='2026-12-15d';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
