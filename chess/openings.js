@@ -694,7 +694,7 @@ function addMenuButton(){
   if(HOME.view!=='main')return;const v=el('homeView');if(!v||v.querySelector('[data-ot="hub"]'))return;
   const after=v.querySelector('[data-a="how"]')||v.querySelector('[data-a="learn"]');if(!after)return;
   let due=0;try{due=allDue();}catch(e){}
-  after.insertAdjacentHTML('afterend',`<button class="hbtn sm" data-ot="hub"><span class="hic lt">${pieceHTML('b')}</span><span><b>Opening trainer${due?` <em class="ot-badge">${due}</em>`:''}</b><small>9 openings · learn, drill, play</small></span></button>`);
+  after.insertAdjacentHTML('afterend',`<button class="hbtn sm" data-ot="hub"><span class="hic lt">${pieceHTML('b')}</span><span><b>Opening trainer${due?` <em class="ot-badge">${due}</em>`:''}</b><small>${D.openings.length} openings · learn, drill, play</small></span></button>`);
 }
 // the Academy gets an "Openings" course for each opening: you find every move yourself and are corrected when it's wrong
 function startAcad(opId,lineId){
