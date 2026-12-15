@@ -564,6 +564,19 @@ html:not([data-menu-theme="gold"]) .ktitle{background:linear-gradient(180deg,col
 .pmr{display:flex;flex-direction:column;align-items:flex-end}.pmr small{font-size:11px;color:var(--muted)}.pmr small.up{color:#7de0a6;font-weight:700}.pmr small.dn{color:#ff9d93;font-weight:700}
 .plink{cursor:pointer}.plink:hover{text-decoration:underline}
 .bdg.bt{background:#2a1f3a;border:1px solid #8a6fd0;color:#d9c8ff}
+.bdg.gm{background:linear-gradient(180deg,#e8e8ee,#9ea3ad);color:#17181b;box-shadow:0 0 8px rgba(220,224,235,.35)}
+.bdg.bm{background:#123026;border:1px solid #3fbf8a;color:#9ff0cc}
+.bdg.sm{background:#2b1538;border:1px solid #b06ae0;color:#e8c8ff}
+.ttls{display:flex;flex-direction:column;gap:10px}
+.ttl{padding:12px 14px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+.ttl.got{border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
+.ttl-h{display:flex;align-items:center;gap:10px}.ttl-h .bdg{margin:0;height:26px;min-width:38px;font-size:13px;border-radius:8px}
+.ttl-h b{font-size:16px}.ttl-h .st{margin-left:auto;font-size:12px;font-weight:800;color:var(--muted)}.ttl.got .ttl-h .st{color:#7fd48f}
+.ttl p{margin:6px 0 0;color:#cfc4b2;font-size:13.5px;line-height:1.45}.ttl .prog{margin:10px 0 2px}
+.tchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.tchip{font:inherit;font-size:12px;padding:4px 9px;border-radius:20px;border:1px solid var(--line);background:#15120e;color:var(--muted);cursor:pointer}
+.tchip.on{color:#bfeccb;border-color:rgba(127,212,143,.5);background:rgba(60,120,70,.18);cursor:default}
+.tchip:not(.on):hover{color:var(--text);border-color:var(--accent)}
 @media(max-width:520px){.pinfo{grid-template-columns:1fr 1fr}.phead{flex-wrap:wrap}.phead>.av{width:52px;height:52px}.pid{flex:1 1 60%}.prt{flex-basis:100%;text-align:left;display:flex;align-items:baseline;gap:8px}.prt b{font-size:24px;display:inline}.ptiles{grid-template-columns:1fr 1fr}}
 .lbrow .rt{font-weight:800;font-size:18px;text-align:right;font-variant-numeric:tabular-nums}
 .lbrow .act{text-align:right}
@@ -3395,7 +3408,7 @@ function render(){
   updateMoods();
   const B=S.bot||BOTS.find(b=>b.id==='mira'),rating=store.get('rating',800);
   const who=side=>S.local?`${avatar(side==='w'?PW:PB,S.moods&&S.moods[side])}<span>${sideName(side)}${(G.w?'w':'b')===side&&!S.over?' <span class="elo">to move</span>':''}</span>`
-    :side===(S.human||'w')?`${meAvatar()}<span>${meName()}${flagHTML(myCC())} <span class="elo">${rating}</span></span>`:`${avatar(B,botMood())}<span>${B.name}${flagHTML(ccOf(B))}${B.chuck&&chuckIsTop()?' <span class="bdg gl" title="Global Leader: #1 in the world">GL</span>':''} <span class="elo">${B.show||B.elo||''}</span></span>`;
+    :side===(S.human||'w')?`${meAvatar()}<span>${meName()}${flagHTML(myCC())}${tiBadges(myTitles())} <span class="elo">${rating}</span></span>`:`${avatar(B,botMood())}<span>${B.name}${flagHTML(ccOf(B))}${tiBadges(oppTitles(B))} <span class="elo">${B.show||B.elo||''}</span></span>`;
   $('oppWho').innerHTML=who(topSide());$('oppWho').classList.toggle('plink',!!(S.ghost&&S.bot&&(S.bot.rid||S.bot.name)));$('meWho').innerHTML=who(bottomSide());
   // captured
   const capW=[],capB=[];for(const h of S.hist)if(h.m.cap)(isW(h.m.cap)?capW:capB).push(up(h.m.cap));
@@ -3701,6 +3714,58 @@ function openSetup(botId){
 }
 const icon=p=>`<span class="hic">${pieceHTML(p)}</span>`;
 function frTopBadge(){const b=$('frTopB');if(b)b.innerHTML=friendBadge();const t=$('frTop');if(t){const l='Friends'+(FRS.incoming.length?` (${friendSummary()})`:'');t.title=l;t.setAttribute('aria-label',l);}}
+/* ================= TITLES: BM, GL, GM and SM, shown next to players' names ================= */
+const TITLES=[
+ {id:'BM',name:'Bot Master',cls:'bm',how:'Beat every default computer opponent at least once.'},
+ {id:'GL',name:'Global Leader',cls:'gl',how:'Have the highest rating on the worldwide leaderboard. Only one player holds it at a time.'},
+ {id:'GM',name:'Grand Master',cls:'gm',how:'Reach a rating of 2000 or higher.'},
+ {id:'SM',name:'Special Master',cls:'sm',how:'Beat every special opponent rated 2000 or below.'}];
+const TI_ORDER=['GL','GM','SM','BM'],GM_AT=2000,SM_MAX=2000;
+function smBots(){return SPECIALS.filter(B=>typeof B.elo==='number'&&B.elo<=SM_MAX);}
+function beatBot(id){return bestCrowns(id)>0;} // any win against a computer opponent earns at least one crown
+function tiEarned(){return[BOTS.every(B=>beatBot(B.id))&&'BM',smBots().every(B=>beatBot(B.id))&&'SM'].filter(Boolean);}
+function tiClean(s){return String(s||'').split(',').filter((t,i,a)=>['BM','SM','GM','GL'].includes(t)&&a.indexOf(t)===i);}
+function tiBadge(t){const T=TITLES.find(x=>x.id===t);return T?`<span class="bdg ${T.cls}" title="${T.name}${t==='GL'?': #1 in the world':''}">${t}</span>`:'';}
+function tiBadges(L){const s=new Set(L||[]);return TI_ORDER.filter(t=>s.has(t)).map(tiBadge).join('');}
+let WTOP={t:0,v:null};
+function worldTop(){if(Date.now()-WTOP.t>4000){try{WTOP.v=worldRows(WORLD.real)[0]||null;}catch(e){WTOP.v=null;}WTOP.t=Date.now();}return WTOP.v;}
+function amTop(){const id=myAcctId(),t=worldTop();return!!(id&&t&&t.real&&t.uid===id);}
+function myTitles(){const L=tiEarned();if(store.get('rating',800)>=GM_AT)L.push('GM');if(amTop())L.push('GL');return L;}
+function rowTitles(x,isTop){ // a leaderboard row: a real player, an online regular or chuckisurmom
+  const L=[];if(isTop)L.push('GL');if((x.rating||0)>=GM_AT)L.push('GM');
+  if(x.real&&x.uid)(x.uid===myAcctId()?tiEarned():tiClean((WORLD.ti||{})[x.uid])).forEach(t=>{if(t==='BM'||t==='SM')L.push(t);});
+  return L;}
+function oppTitles(B){ // the opponent in a game
+  if(!B)return[];
+  if(B.id==='remote')return tiClean(NET.peerTi);
+  if(B.ghost){const t=worldTop(),L=[];if(t&&(B.chuck?t.id==='chuck'&&!t.real:B.rid&&t.id===B.rid))L.push('GL');if((B.elo||0)>=GM_AT)L.push('GM');return L;}
+  return[];}
+function tiPush(){ // tell the server which of BM / SM this account has, so other players see them
+  const id=myAcctId(),C=window.ChessCoach;if(!id||!C||!C.social)return;
+  const t=tiEarned().join(','),k=id+':'+t;if(store.get('tiPushed','')===k||TI_BUSY===k)return;
+  TI_BUSY=k;C.social('titles',{t}).then(()=>{store.set('tiPushed',k);WORLD.ti=Object.assign({},WORLD.ti||{});if(t)WORLD.ti[id]=t;else delete WORLD.ti[id];}).catch(()=>{}).finally(()=>{TI_BUSY='';});}
+let TI_BUSY='';
+function titlesHTML(){
+  const r=store.get('rating',800),me=new Set(myTitles()),id=myAcctId(),rows=(()=>{try{return worldRows(WORLD.real);}catch(e){return[];}})(),top=rows[0];
+  const chips=list=>`<div class="tchips">${list.map(B=>beatBot(B.id)?`<span class="tchip on">✓ ${esc(B.name)}</span>`:`<button class="tchip" data-a="challenge" data-bot="${B.id}" title="Play ${esc(B.name)}">${esc(B.name)} <small>${B.elo}</small></button>`).join('')}</div>`;
+  const bar=(n,of,txt)=>`<div class="prog"><div class="bar"><i style="width:${Math.max(3,Math.min(100,Math.round(n/of*100)))}%"></i></div><small>${txt}</small></div>`;
+  const card=(t,body)=>{const T=TITLES.find(x=>x.id===t),got=me.has(t);
+    return`<section class="ttl${got?' got':''}"><div class="ttl-h">${tiBadge(t)}<b>${T.name}</b><span class="st">${got?'✓ Earned':'Not yet'}</span></div><p>${T.how}</p>${body}</section>`;};
+  const bmN=BOTS.filter(B=>beatBot(B.id)).length,smL=smBots(),smN=smL.filter(B=>beatBot(B.id)).length;
+  let gl;
+  if(!WORLD.loaded)gl='<p>Loading the worldwide leaderboard…</p>';
+  else if(me.has('GL'))gl=`<p>You're <b>#1 in the world</b> with <b>${r}</b>. Keep it up to hold on to it.</p>`;
+  else{const pos=id?rows.findIndex(x=>x.uid===id):-1,tr=top?top.rating:0;
+    gl=`<p>Held by <b>${esc(top?top.name||'Player':'nobody')}</b>${top?` with <b>${tr}</b>`:''}.${pos>=0?` You're <b>#${pos+1}</b>.`:id?'':' Sign in and play rated online games to get on the board.'}${top&&top.chuck&&!top.real?' To take it you have to beat <b>chuckisurmom</b> in quick match and pass his rating.':''}</p>`+(id&&top?bar(r,Math.max(r,tr+1),r>tr?`Rating ${r}. You're ahead on points.`:`Rating ${r}. <b>${tr-r+1}</b> points to pass the leader.`):'');}
+  return`${vhead('Titles')}<p class="lead">Titles show next to your name on the leaderboard, on your profile and in your games, so everyone can see them. <span class="crtot">${me.size} / ${TITLES.length}</span></p>
+    ${signedIn()?'':'<div class="empty" style="margin-bottom:10px">You\'re playing as a guest, so your progress isn\'t saved. Sign in to keep your wins and show your titles to other players.</div>'}
+    <div class="ttls">
+      ${card('BM',bar(bmN,BOTS.length,`<b>${bmN}</b> of ${BOTS.length} opponents beaten`)+chips(BOTS))}
+      ${card('GL',gl)}
+      ${card('GM',bar(r,GM_AT,r>=GM_AT?`Rating <b>${r}</b>`:`Rating ${r}. <b>${GM_AT-r}</b> points to go.`))}
+      ${card('SM',bar(smN,smL.length,`<b>${smN}</b> of ${smL.length} special opponents beaten`)+chips(smL))}
+    </div>`;
+}
 function renderHome(){
   frTopBadge();skTopBtn();
   const v=$('homeView');
@@ -3715,7 +3780,7 @@ function renderHome(){
     </header>
     <div class="hgrid">
       <section class="pcard">
-        <div class="pc-top">${meAvatar()}<div class="pc-id"><b>${esc(PROFILE&&PROFILE.name?PROFILE.name:'You')}${flagHTML(myCC())}${skBadge()}</b>${rankBadge(r)}</div>
+        <div class="pc-top">${meAvatar()}<div class="pc-id"><b>${esc(PROFILE&&PROFILE.name?PROFILE.name:'You')}${flagHTML(myCC())}${skBadge()}${tiBadges(myTitles())}</b>${rankBadge(r)}</div>
           <div class="pc-rt"><span>${r}</span><small>rating</small></div></div>
         <div class="prog"><div class="bar"><i style="width:${k.pct}%"></i></div>
           <small>${k.next?`${k.next.at-r} points to <b>${k.next.name}</b>`:'Top rank reached. Long live the Grandmaster!'}</small></div>
@@ -3745,6 +3810,7 @@ function renderHome(){
           <button class="hbtn sm" data-a="board">${icon('R')}<span><b>Leaderboard</b><small>Ladder &amp; crowns</small></span></button>
           <button class="hbtn sm" data-a="look"><span class="hic lt">${pieceHTML('q')}</span><span><b>Settings</b><small>Themes, board &amp; pieces</small></span></button>
           <button class="hbtn sm" data-a="stats">${icon('B')}<span><b>Stats</b><small>${st.all?`${st.all} game${st.all>1?'s':''} played`:'Your history'}</small></span></button>
+          <button class="hbtn sm" data-a="titles">${icon('K')}<span><b>Titles</b><small>${(()=>{const n=myTitles().length;return n?`${n} of ${TITLES.length} earned`:'BM, GL, GM and SM';})()}</small></span></button>
         </div>
       </nav>
     </div>
@@ -3753,7 +3819,7 @@ function renderHome(){
         <span class="chal-sub">${esc(nc.tag)} · ${crownsHTML(bestCrowns(nc.id))}${rec.w+rec.l+rec.d?` · you're ${rec.w}–${rec.l}${rec.d?'–'+rec.d:''}`:''}</span></div></div>
       <button class="btn pri" data-a="challenge" data-bot="${nc.id}">Challenge</button>
     </section>`;
-    ccGate();
+    ccGate();tiPush();
   }else if(HOME.view==='board'){
     const rows=BOTS.map(B=>({bot:B,rating:B.elo})).concat([{me:true,rating:r}]).sort((a,b)=>b.rating-a.rating);
     const myPos=rows.findIndex(x=>x.me)+1;
@@ -3821,6 +3887,9 @@ function renderHome(){
       ccWire($('ccFind'),cs,'<option value="">No flag</option>',(c,enter)=>{if(!c)return;setMyCC(c);if(enter)renderHome();else{const f=document.querySelector('#homeView .ccpick .flag');if(f)f.outerHTML=flagHTML(c);}});}}
   }else if(HOME.view==='streak'){
     v.innerHTML=skHTML();
+  }else if(HOME.view==='titles'){
+    v.innerHTML=titlesHTML();tiPush();
+    if(!WORLD.busy&&(!WORLD.at||Date.now()-WORLD.at>60000)&&!HOME.tiLoad){HOME.tiLoad=1;loadWorld().finally(()=>{HOME.tiLoad=0;WTOP.t=0;if(homeOpen()&&HOME.view==='titles')renderHome();});}
   }else if(HOME.view==='friends'){
     v.innerHTML=friendsHTML();
   }else if(HOME.view==='coaches'){
@@ -3867,7 +3936,7 @@ function ratingChart(H){
     <path d="${d} L${x(pts.length-1)} ${Hh} L${x(0)} ${Hh}Z" fill="url(#rg)"/><path d="${d}" fill="none" stroke="#e4b54e" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
     <circle cx="${x(pts.length-1)}" cy="${y(pts[pts.length-1])}" r="4" fill="#e4b54e"/></svg></div>`;
 }
-let WORLD=(()=>{const c=store.get('worldReal',null);return{cc:store.get('worldCC',null)||{},ccAt:0,real:c&&Array.isArray(c.rows)?c.rows:[],loaded:!!(c&&Array.isArray(c.rows)),at:0,err:null,busy:false};})();
+let WORLD=(()=>{const c=store.get('worldReal',null);return{cc:store.get('worldCC',null)||{},ti:store.get('worldTi',null)||{},ccAt:0,real:c&&Array.isArray(c.rows)?c.rows:[],loaded:!!(c&&Array.isArray(c.rows)),at:0,err:null,busy:false};})();
 let WROWS=[];
 function drawWorld(){
   const el=$('worldList');if(!el)return;
@@ -3879,7 +3948,7 @@ function drawWorld(){
   const A=window.ChessCoach.authInfo?window.ChessCoach.authInfo():null,myId=A&&A.user&&!A.user.anon?A.user.uid:null;
   const rows=WROWS=worldRows(WORLD.real),LBN=WORLD.n||25,shown=rows.slice(0,LBN); // up to the top 100, real and regulars together
   const myPos=myId?rows.findIndex(x=>x.uid===myId):-1;
-  const badge=(x,i)=>(liveOf(x)?`<span class="bdg live" data-live="${i}" title="Playing right now. Tap to watch"><i></i>LIVE</span>`:'')+(x.chuck?`<span class="bdg bc" title="The legendary chuckisurmom">${CROWN(true)}</span>`:'')+(i===0?'<span class="bdg gl" title="Global Leader: #1 in the world">GL</span>':'');
+  const badge=(x,i)=>(liveOf(x)?`<span class="bdg live" data-live="${i}" title="Playing right now. Tap to watch"><i></i>LIVE</span>`:'')+(x.chuck?`<span class="bdg bc" title="The legendary chuckisurmom">${CROWN(true)}</span>`:'')+tiBadges(rowTitles(x,i===0));
   el.innerHTML=(myId?'':'<p class="lead txt"><b>Sign in</b> (username and password) and play rated online games to get your name on the board.</p>')+
     (myPos>=100?`<p class="lead small txt">You're <b>#${myPos+1}</b>. Reach the top 100 to appear on the board.</p>`:myPos>=LBN?`<p class="lead small txt">You're <b>#${myPos+1}</b>. Tap <b>Show more</b> to find yourself.</p>`:'')+`<p class="lead small txt">Top ${Math.min(LBN,rows.length)} players. Updates live. ${rows[0].chuck?'To take the <b>GL</b> badge you\'ll have to beat <b>chuckisurmom</b> and pass his 1550 rating. Find him in quick match, if you\'re lucky.':''}</p>`+
     `<ol class="lb">${shown.map(x=>{const i=rows.indexOf(x),d=x.delta||0;
@@ -3908,7 +3977,7 @@ async function loadWorld(force){
       try{rows=await CCx.fetchLeaderboard(100);}catch(e){last=e;await sleep(1200*(t+1));}
     }
     try{if(CCx.liveList){const L=await CCx.liveList();LIVE_REAL={};L.forEach(g=>{if(g&&g.uid)LIVE_REAL[g.uid]=g;});}}catch(e){}
-    if(Date.now()-WORLD.ccAt>30000)try{const cr=await fetch('https://knightfall-accounts.phelypsam.workers.dev/countries',{cache:'no-store'});if(cr.ok){const m=(await cr.json()).map;if(m&&typeof m==='object'){WORLD.cc=m;WORLD.ccAt=Date.now();store.set('worldCC',m);syncMyCC();}}}catch(e){}
+    if(Date.now()-WORLD.ccAt>30000)try{const cr=await fetch('https://knightfall-accounts.phelypsam.workers.dev/countries',{cache:'no-store'});if(cr.ok){const J=await cr.json(),m=J.map;if(J.titles&&typeof J.titles==='object'){WORLD.ti=J.titles;store.set('worldTi',J.titles);}if(m&&typeof m==='object'){WORLD.cc=m;WORLD.ccAt=Date.now();store.set('worldCC',m);syncMyCC();}}}catch(e){}
     if(rows){WORLD.real=rows;WORLD.loaded=true;WORLD.at=Date.now();WORLD.err=null;store.set('worldReal',{rows,t:Date.now()});}
     else WORLD.err=last==='offline'?'You\'re offline. Connect to the internet to see the worldwide leaderboard.':'Couldn\'t load the worldwide leaderboard. Check your connection and try again.';
   }finally{WORLD.busy=false;if(homeOpen()&&HOME.tab==='world')drawWorld();}
@@ -3933,7 +4002,7 @@ $('home').addEventListener('click',e=>{
   else if(a==='friend')openSetup('friend');
   else if(a==='challenge')openSetup(t.dataset.bot);
   else if(a==='worldRetry'){WORLD.err=null;loadWorld(true);}
-  else if(a==='board'||a==='stats'||a==='how'||a==='learn'||a==='basics'||a==='puzzles')openHome(a);
+  else if(a==='board'||a==='stats'||a==='how'||a==='learn'||a==='basics'||a==='puzzles'||a==='titles')openHome(a);
   else if(a==='puzzle-go')startRandomPuzzle();
   else if(a==='coaches'){HOME.view='coaches';HOME.coachSay=null;renderHome();}
   else if(a==='look'){HOME.view='look';if(FPA.on)FPA.list=null;renderHome();}
@@ -4415,7 +4484,7 @@ setInterval(()=>{
   if(S.net&&!mine&&el>=IDLE_MS+IDLE_COUNT+5000)endGame({type:'idle',winner:S.human,them:true});
 },250);
 function netRecv(msg){
-  if(msg.t==='hi'){NET.peer=msg.name||NET.peer;NET.peerCC=validCC(msg.cc);if(msg.g){ONLINE.friendly=true;if(S.net)S.friendly=true;} // a guest on either side: not rated
+  if(msg.t==='hi'){NET.peer=msg.name||NET.peer;NET.peerCC=validCC(msg.cc);NET.peerTi=tiClean(msg.ti).join(',');if(msg.g){ONLINE.friendly=true;if(S.net)S.friendly=true;} // a guest on either side: not rated
    if(typeof msg.r==='number'){NET.peerRating=msg.r;REMOTE.elo=msg.r;}REMOTE.name=NET.peer;renderNet();if(S.net)render();}
   else if(msg.t==='start'){startNetGame(msg.color,msg.mode);}
   else if(msg.t==='move'){
@@ -4578,7 +4647,7 @@ function matchRow(m){
     <span class="pmo"><b ${pr} class="${pr?'plink':''}">${esc(m.opp.name)}</b> <small>${m.opp.cpu?'Computer · '+((BOTS.find(b=>b.id===m.opp.cpu)||{}).show??m.oppR):m.oppR||''}</small><small class="pmd">${esc(m.how)} · ${m.moves} moves · ${esc(M.name)}${M.t?' '+M.sub:''}${m.op?' · '+esc(m.op):''}</small></span>
     <span class="pmr">${m.chg!=null?`<small class="${m.chg>0?'up':m.chg<0?'dn':''}">${m.chg>0?'+':''}${m.chg}</small>`:''}<small>${ago(m.t)}</small>${ri>=0?'<small class="rv">Review ›</small>':''}</span></li>`;
 }
-function profBadges(x,isTop){return(x.chuck&&x.ref&&x.ref.id==='chuck'?`<span class="bdg bc" title="The legendary chuckisurmom">${CROWN(true)}</span>`:'')+(isTop?'<span class="bdg gl" title="Global Leader: #1 in the world">GL</span>':'')+(x.beatChuck?`<span class="bdg bt" title="Has beaten chuckisurmom">${ic('swords')} chuck</span>`:'');}
+function profBadges(x,isTop){return(x.chuck&&x.ref&&x.ref.id==='chuck'?`<span class="bdg bc" title="The legendary chuckisurmom">${CROWN(true)}</span>`:'')+tiBadges(isTop)+(x.beatChuck?`<span class="bdg bt" title="Has beaten chuckisurmom">${ic('swords')} chuck</span>`:'');}
 let PROF_OWNER='';
 const VAPORIZED=new Set(); // coaches GothamChess lasered (until you refresh)
 const SIM_CACHE=(()=>{try{return JSON.parse(localStorage.getItem('cc_simGames')||'{}')||{};}catch(e){return{};}})();
@@ -4594,13 +4663,13 @@ function openProfile(key){
     const ms=H.filter(g=>g.net||!g.local).slice(0,12).map(g=>({res:g.score===1||(g.net&&g.winner&&g.winner===g.side)?'W':g.score===0||(g.net&&g.winner&&g.winner!==g.side)?'L':'D',how:{mate:'checkmate',resign:'resignation',time:'time',abandon:'abandoned',wipeout:'taking every pawn',stuck:'more pawns left'}[g.type]||g.type||'',
       opp:g.net?{name:g.net,id:(findPlayerRef(g.net)||{}).id}:{name:botById(g.bot).name+' (computer)'},oppR:g.net?null:(botById(g.bot).show||botById(g.bot).elo),mode:g.mode,op:g.opening,moves:g.moves||0,t:g.t,chg:null,mv:g.mv||'',st:g.st||null,side:g.side||'w',winner:g.winner||null,type:g.type||''}));
     PROF_OWNER=meName();
-    h=`<div class="phead">${meAvatar()}<div class="pid"><h2>${esc(meName())}${flagHTML(myCC())}${profBadges({beatChuck:store.get('beatChuck',false)},isTop)}</h2>${rankBadge(r)}<small>This is you</small></div><div class="prt"><b>${r}</b><small>rating</small></div></div>
+    h=`<div class="phead">${meAvatar()}<div class="pid"><h2>${esc(meName())}${flagHTML(myCC())}${profBadges({beatChuck:store.get('beatChuck',false)},myTitles())}</h2>${rankBadge(r)}<small>This is you</small></div><div class="prt"><b>${r}</b><small>rating</small></div></div>
       <div class="ptiles"><div><b>${st.online}</b><small>Online games</small></div><div><b>${st.ow}·${st.ol}·${st.od}</b><small>W · L · D</small></div><div><b>${st.peak}</b><small>Best</small></div><div><b>${totalCrowns()}</b><small>Crowns</small></div></div>
       <h3>Recent matches</h3>${ms.length?`<ol class="pms">${ms.map(matchRow).join('')}</ol>`:'<div class="empty">No games yet.</div>'}`;
   }else if(key&&key.uid){ // a real signed-in player
     const isTop=top===rows.find(x=>x.uid===key.uid);
     h=`<div class="phead">${key.photo?`<span class="av big"><img src="${esc(key.photo)}" alt="" referrerpolicy="no-referrer"></span>`:avatar({id:'u'+key.uid,name:key.name||'?',col:'#6b5a3e'})}
-      <div class="pid"><h2>${esc(key.name||'Player')}${flagHTML(rowCC({...key,real:true}))}${profBadges({beatChuck:key.chuck},isTop)}</h2>${rankBadge(key.rating||800)}${LIVE_REAL[key.uid]?`<button class="btn sm lvbtn" data-watch="1"><span class="bdg live"><i></i>LIVE</span> Watch</button>`:''}${friendBtns(pkey({uid:key.uid}),key.name||'Player')}</div><div class="prt"><b>${key.rating||800}</b><small>rating</small></div></div>
+      <div class="pid"><h2>${esc(key.name||'Player')}${flagHTML(rowCC({...key,real:true}))}${profBadges({beatChuck:key.chuck},rowTitles({...key,real:true},isTop))}</h2>${rankBadge(key.rating||800)}${LIVE_REAL[key.uid]?`<button class="btn sm lvbtn" data-watch="1"><span class="bdg live"><i></i>LIVE</span> Watch</button>`:''}${friendBtns(pkey({uid:key.uid}),key.name||'Player')}</div><div class="prt"><b>${key.rating||800}</b><small>rating</small></div></div>
       <div class="ptiles"><div><b>${key.games||0}</b><small>Games</small></div><div><b>${key.crowns||0}</b><small>Crowns</small></div><div><b>#${rows.indexOf(rows.find(x=>x.uid===key.uid))+1}</b><small>World rank</small></div></div>
       <h3>Recent matches</h3><div id="pubHist"><div class="empty searching"><div class="spin"></div><span>Loading match history…</span></div></div>`;
     const uid=key.uid;PROF_OWNER=key.name||'Player';
@@ -4620,7 +4689,7 @@ function openProfile(key){
     const peak=Math.max(...pts),mine=gameHistory().filter(g=>g.online&&g.net===M.name).slice(0,5).map(g=>({res:g.winner?(g.winner===g.side?'L':'W'):'D',how:{mate:'checkmate',resign:'resignation',time:'time',wipeout:'taking every pawn',stuck:'more pawns left'}[g.type]||g.type||'',opp:{name:meName(),me:true},oppR:store.get('rating',800),mode:g.mode,op:g.opening,moves:g.moves||0,t:g.t,chg:null,mv:g.mv||'',st:g.st||null,side:g.side==='b'?'w':'b',winner:g.winner||null,type:g.type||''}));
     const ms=mine.concat(fakeMatches(M,12).map(m=>({...m,sim:true,owner:M.name,ownerR:M.rating}))).sort((a,b)=>b.t-a.t).slice(0,12);PROF_OWNER=M.name;
     const md=modeById(M.favMode),pct=Math.round(M.w/Math.max(1,M.games)*100);
-    h=`<div class="phead">${avatar({id:'p'+(M.ref.id||M.name),name:M.name,col:M.col})}<div class="pid"><h2>${esc(M.name)}${flagHTML(M.flag)}${profBadges(M,isTop)}</h2>${rankBadge(M.rating)}
+    h=`<div class="phead">${avatar({id:'p'+(M.ref.id||M.name),name:M.name,col:M.col})}<div class="pid"><h2>${esc(M.name)}${flagHTML(M.flag)}${profBadges(M,rowTitles({rating:M.rating},isTop))}</h2>${rankBadge(M.rating)}
         <small><i class="odot ${M.online||fakeLiveMap()[M.name]?'on':''}"></i><span>${fakeLiveMap()[M.name]?'Playing a game now':M.online||fakeLiveMap()[M.name]?'Online now':'Last seen '+M.seen+'m ago'}</span></small>${fakeLiveMap()[M.name]?`<button class="btn sm lvbtn" data-watch="1"><span class="bdg live"><i></i>LIVE</span> Watch</button>`:''}${M.ref.id?friendBtns(pkey({id:M.ref.id}),M.name):''}</div><div class="prt"><b>${M.rating}</b><small>rating</small></div></div>
       ${sparkSVG(pts)}<div class="sparkl"><small>30 days ago</small><small>Peak ${peak}</small><small>Now</small></div>
       <div class="ptiles"><div><b>${M.games.toLocaleString()}</b><small>Games</small></div><div><b>${M.w.toLocaleString()}·${M.l.toLocaleString()}·${M.d.toLocaleString()}</b><small>W · L · D</small></div><div><b>${pct}%</b><small>Wins</small></div><div><b>${M.crowns}</b><small>Crowns</small></div></div>
@@ -5221,8 +5290,8 @@ function onlineWatchGame(){
     ONLINE.watchTries=0;
     if(ONLINE.role==='host'&&!ONLINE.started&&d.guest){ // someone joined my game
       ONLINE.started=true;clearInterval(ONLINE.ping);clearTimeout(ONLINE.ghostT);
-      Object.assign(NET,{peerCC:'',peer:d.guestName||'Opponent',role:'host',open:true,myRematch:false,theirRematch:false,lastHostColor:ONLINE.myColor});
-      O.send(ONLINE.code,{t:'hi',name:myNetName(),cc:myCC(),r:store.get('rating',800),g:ONLINE.friendly?1:0,from:uid,id:Math.random().toString(36).slice(2)}).catch(()=>{});
+      Object.assign(NET,{peerCC:'',peerTi:'',peer:d.guestName||'Opponent',role:'host',open:true,myRematch:false,theirRematch:false,lastHostColor:ONLINE.myColor});
+      O.send(ONLINE.code,{t:'hi',name:myNetName(),cc:myCC(),ti:myTitles().join(','),r:store.get('rating',800),g:ONLINE.friendly?1:0,from:uid,id:Math.random().toString(36).slice(2)}).catch(()=>{});
       netOpts.mode=d.mode;startNetGame(ONLINE.myColor,d.mode);S.online=true;S.friendly=!!ONLINE.friendly;$('onlineOv').classList.remove('on');sfx('start');render();
     }
     const ev=d.events||[];
@@ -5367,7 +5436,7 @@ function p2pWire(conn){
   conn.on('data',d=>{if(conn!==P2P.conn||!(d&&typeof d==='object'&&typeof d.t==='string'&&ONLINE.p2p))return;
     netRecv(d);
     if(d.t==='hi'&&ONLINE.role==='host'&&!ONLINE.begun){ONLINE.begun=true; // the friend is listening: start the game
-      const color=ONLINE.myColor;netSend({t:'hi',name:myNetName(),cc:myCC(),r:store.get('rating',800),g:ONLINE.friendly?1:0});
+      const color=ONLINE.myColor;netSend({t:'hi',name:myNetName(),cc:myCC(),ti:myTitles().join(','),r:store.get('rating',800),g:ONLINE.friendly?1:0});
       netOpts.mode=ONLINE.mode;netSend({t:'start',color:color==='w'?'b':'w',mode:ONLINE.mode});
       startNetGame(color,ONLINE.mode);sfx('start');render();}});
   conn.on('close',()=>{if(conn===P2P.conn&&ONLINE.p2p&&ONLINE.started&&S.net&&!S.over)p2pReconnect();});
@@ -5417,7 +5486,7 @@ async function p2pHost(){
       if(ONLINE.started||!ONLINE.p2p){try{conn.close();}catch(e){}return;}
       conn.on('open',()=>{
         if(ONLINE.started)return;ONLINE.started=true;p2pWire(conn);
-        Object.assign(NET,{peerCC:'',peer:'Friend',role:'host',open:true,myRematch:false,theirRematch:false,lastHostColor:color});
+        Object.assign(NET,{peerCC:'',peerTi:'',peer:'Friend',role:'host',open:true,myRematch:false,theirRematch:false,lastHostColor:color});
       });
     });
     renderOnline();
@@ -5438,7 +5507,7 @@ function p2pBeginHostOn(pr,color){
     if(p2pAcceptReconnect(conn))return;
     if(ONLINE.started||!ONLINE.p2p){try{conn.close();}catch(e){}return;}
     conn.on('open',()=>{if(ONLINE.started)return;ONLINE.started=true;p2pWire(conn);
-      Object.assign(NET,{peerCC:'',peer:'Opponent',role:'host',open:true,myRematch:false,theirRematch:false,lastHostColor:color});});
+      Object.assign(NET,{peerCC:'',peerTi:'',peer:'Opponent',role:'host',open:true,myRematch:false,theirRematch:false,lastHostColor:color});});
   });
 }
 async function p2pQuick(){
@@ -5457,8 +5526,8 @@ async function p2pQuick(){
       const got=await new Promise(res=>{let left=tries.length,won=null;tries.forEach(t=>t.then(c=>{if(c&&!won){won=c;res(c);}else if(c)try{c.close();}catch(e){}if(--left===0&&!won)res(null);}));});
       {const conn=got;
         if(conn&&live()){P2P.conn=conn;ONLINE.started=true;ONLINE.stage='playing';ONLINE.role='guest';
-          Object.assign(NET,{peerCC:'',peer:'Opponent',role:'guest',open:true,myRematch:false,theirRematch:false});
-          netSend({t:'hi',name:myNetName(),cc:myCC(),r:store.get('rating',800),g:1});return;}
+          Object.assign(NET,{peerCC:'',peerTi:'',peer:'Opponent',role:'guest',open:true,myRematch:false,theirRematch:false});
+          netSend({t:'hi',name:myNetName(),cc:myCC(),ti:myTitles().join(','),r:store.get('rating',800),g:1});return;}
       }
       try{me.destroy();}catch(e){}P2P.peer=null;if(!live())return;
       // 2) nobody: wait in the first free slot for a while, then look again
@@ -5483,8 +5552,8 @@ async function p2pJoin(code){
     const conn=pr.connect(P2P_PRE+code,{reliable:true});p2pWire(conn);
     const t=setTimeout(()=>{if(ONLINE.stage==='joining'&&!ONLINE.started){ONLINE.err='Couldn\'t reach that game. Make sure the other device is still showing the code, then try again.';onlineStop(false);renderOnline();}},15000);
     conn.on('open',()=>{clearTimeout(t);ONLINE.started=true;ONLINE.stage='playing';
-      Object.assign(NET,{peerCC:'',peer:'Friend',role:'guest',open:true,myRematch:false,theirRematch:false});
-      netSend({t:'hi',name:myNetName(),cc:myCC(),r:store.get('rating',800),g:ONLINE.friendly?1:0});});
+      Object.assign(NET,{peerCC:'',peerTi:'',peer:'Friend',role:'guest',open:true,myRematch:false,theirRematch:false});
+      netSend({t:'hi',name:myNetName(),cc:myCC(),ti:myTitles().join(','),r:store.get('rating',800),g:ONLINE.friendly?1:0});});
   }catch(e){p2pClose();ONLINE.p2p=false;ONLINE.err='Couldn\'t connect. Check your internet connection and try again.';ONLINE.stage='idle';renderOnline();}
 }
 async function onlineHost(pub){
@@ -5518,10 +5587,10 @@ async function onlineJoinCode(code){
 function onlineBeginGuest(code,g){
   const mine=g.hostColor==='w'?'b':'w';
   Object.assign(ONLINE,{code,role:'guest',myColor:mine,seen:0,started:true,stage:'playing'});
-  Object.assign(NET,{peerCC:'',peer:g.hostName||'Opponent',role:'guest',open:true,myRematch:false,theirRematch:false});
+  Object.assign(NET,{peerCC:'',peerTi:'',peer:g.hostName||'Opponent',role:'guest',open:true,myRematch:false,theirRematch:false});
   netOpts.mode=g.mode;startNetGame(mine,g.mode);S.online=true;S.friendly=!!ONLINE.friendly;
   $('onlineOv').classList.remove('on');onlineWatchGame();
-  OL().send(code,{t:'hi',name:myNetName(),cc:myCC(),r:store.get('rating',800),g:ONLINE.friendly?1:0,from:OL().uid(),id:Math.random().toString(36).slice(2)}).catch(()=>{});
+  OL().send(code,{t:'hi',name:myNetName(),cc:myCC(),ti:myTitles().join(','),r:store.get('rating',800),g:ONLINE.friendly?1:0,from:OL().uid(),id:Math.random().toString(36).slice(2)}).catch(()=>{});
   render();
 }
 function openOnline(code){
@@ -5890,7 +5959,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-15i';
+const GAME_VERSION='2026-12-15j';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');

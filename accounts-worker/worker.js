@@ -251,7 +251,8 @@ export default {
       }
       if (path === '/countries' && req.method === 'GET') { // the country each signed-in player picked (shown as a flag next to their name)
         const { results } = await env.DB.prepare('SELECT uid,cc FROM countries').all();
-        return new Response(JSON.stringify({ map: Object.fromEntries(results.map(r => [r.uid, r.cc])) }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=20', ...cors(req) } });
+        const tr = await env.DB.prepare('SELECT uid,t FROM titles').all().then(x => x.results).catch(() => []); // BM / SM titles players have earned
+        return new Response(JSON.stringify({ map: Object.fromEntries(results.map(r => [r.uid, r.cc])), titles: Object.fromEntries(tr.map(r => [r.uid, r.t])) }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=20', ...cors(req) } });
       }
       if (path === '/social' && req.method === 'POST') { // friends, friend requests and challenges between signed-in players
         const claims = await firebaseClaims(req);
@@ -317,6 +318,12 @@ export default {
           if (cc && !/^([A-Z]{2}|GB-(ENG|SCT|WLS))$/.test(cc)) return err(req, 'bad-country');
           if (cc) await env.DB.prepare('INSERT INTO countries(uid,cc,updated) VALUES(?,?,?) ON CONFLICT(uid) DO UPDATE SET cc=excluded.cc, updated=excluded.updated').bind(me, cc, now).run();
           else await env.DB.prepare('DELETE FROM countries WHERE uid=?').bind(me).run();
+          return json(req, { ok: true });
+        }
+        if (op === 'titles') { // the titles only the player's own game can check (BM: beat every default bot, SM: beat every special bot rated 2000 or below)
+          const t = String(b.t || '').split(',').filter((x, i, a) => (x === 'BM' || x === 'SM') && a.indexOf(x) === i).join(',');
+          if (t) await env.DB.prepare('INSERT INTO titles(uid,t,updated) VALUES(?,?,?) ON CONFLICT(uid) DO UPDATE SET t=excluded.t, updated=excluded.updated').bind(me, t, now).run();
+          else await env.DB.prepare('DELETE FROM titles WHERE uid=?').bind(me).run();
           return json(req, { ok: true });
         }
         if (op === 'dismiss') { await env.DB.prepare('DELETE FROM challenges WHERE id=? AND to_uid=?').bind(parseInt(b.id) || 0, me).run(); return json(req, { ok: true }); }
