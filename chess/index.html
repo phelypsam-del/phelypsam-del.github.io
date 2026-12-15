@@ -1693,7 +1693,7 @@ function countryHTML(){
 const pickLine=(B,k)=>{const a=B.lines[k];return a[Math.floor(Math.random()*a.length)];};
 /* Settings save for everyone. Progress (rating, crowns, history, academy…) only saves for signed-in accounts, per account;
    a player who isn't signed in starts fresh every visit. */
-const PROGRESS_KEYS=['rating','history','crowns','peak','ratedGames','beatChuck','acad','tutDone','netPending','friends'];
+const PROGRESS_KEYS=['rating','history','crowns','peak','ratedGames','beatChuck','acad','tutDone','netPending','friends','openings'];
 const store={ns:null,mem:{},
   key(k){return PROGRESS_KEYS.includes(k)?(this.ns?'cc_u_'+this.ns+'_'+k:null):'cc_'+k;},
   get(k,d){const K=this.key(k);if(K==null)return k in this.mem?this.mem[k]:d;try{const v=localStorage.getItem(K);return v==null?d:JSON.parse(v);}catch(e){return d;}},
@@ -2756,7 +2756,7 @@ function canUndo(){
   if(S.net||S.ghost)return false;
   return S.local?true:S.hist.some(h=>h.q);
 }
-function undo(){sfx('undo');if(S.tut){if(S.tut.kind==='puz'){puzzleSetup();puzCard();render();}else startLesson(S.tut.i,0);return;}S.hint=null;
+function undo(){sfx('undo');if(S.tut){if(S.tut.kind==='ot'){OT.undo();return;}if(S.tut.kind==='puz'){puzzleSetup();puzCard();render();}else startLesson(S.tut.i,0);return;}S.hint=null;
   if(!canUndo())return;
   // stop the bot if it's thinking or mid-move
   S.aiTok=(S.aiTok||0)+1;S.busy=false;S.ponder=null;S.dragFrom=null;S.premove=null;
@@ -2900,7 +2900,7 @@ function showHint(bm,bySF){
 }
 $('hintBtn').onclick=()=>{
   sfx('hint');
-  if(S.tut){if(humanTurn()&&!S.busy)(S.tut.kind==='puz'?puzHint:tutHint)();return;}
+  if(S.tut){if(S.tut.kind==='ot'){OT.hint();return;}if(humanTurn()&&!S.busy)(S.tut.kind==='puz'?puzHint:tutHint)();return;}
   if(!S.human||S.over||S.busy||!humanTurn()||S.hintBusy)return;
   if(S.hint&&S.hint.m&&S.hint.ply===S.hist.length){showHint(S.hint.m,S.hint.sf);return;}   // second press: show where it goes
   const fallback=()=>{if(!S.coach)analyze();const C=S.coach;if(!C||!C.bm)return;
@@ -3341,6 +3341,7 @@ function render(){
   else if(S.tip&&S.tip.arrow&&S.view==null&&humanTurn()&&!S.over)el.insertAdjacentHTML('beforeend',boardArrow(S.tip.arrow.from,S.tip.arrow.to,S.tip.arrow.col));
   {const ua=(MK.key===mkKey()?MK.arrows:[]).concat(MK.draw&&MK.draw.to!==MK.draw.from?[MK.draw]:[]);
    if(ua.length)el.insertAdjacentHTML('beforeend',userArrowsSVG(ua));}
+  if(S.tut&&S.tut.kind==='ot'&&window.OT)OT.overlay(el);
   // eval bar
   const evW=RV?(RV.ev[curPly()]||0):(S.evalW||0);
   const e=Math.max(-2000,Math.min(2000,evW));
@@ -3364,16 +3365,17 @@ function render(){
   const bw=bottomSide()==='w',hc=bw?capB:capW,ac=bw?capW:capB,adv=bw?mat:-mat;
   $('capBot').innerHTML=capStr(hc,bw?'b':'w',adv);
   $('capTop').innerHTML=capStr(ac,bw?'w':'b',-adv);
-  $('sideTxt').textContent=S.tut?(S.tut.kind==='puz'?'Puzzle':'Lesson'):(S.net||S.ghost)?'Online':S.local?'2 players · offline':S.human?'You: '+(humanW()?'White':'Black'):'';
+  $('sideTxt').textContent=S.tut?(S.tut.kind==='ot'?OT.side():S.tut.kind==='puz'?'Puzzle':'Lesson'):(S.net||S.ghost)?'Online':S.local?'2 players · offline':S.human?'You: '+(humanW()?'White':'Black'):'';
   $('modeTxt').innerHTML=esc(S.mode?S.mode.name+(S.mode.t?' '+S.mode.sub:''):'')+(S.human&&!S.local&&!S.over?` · <span title="Crowns for winning this game (each hint or takeback costs one)">${crownsHTML(crownsAtStake(),'sm')}</span>`:'');
   // opening
   const op=$('opening');
-  $('openTxt').innerHTML=S.tut?(S.tut.kind==='puz'?`${ic('puzzle')} Academy: <b>${THEMES[PUZ[S.tut.idx].theme].name}</b>`:`${ic('cap')} Lesson ${S.tut.i+1}: <b>${LESSONS[S.tut.i].title}</b>`):S.opening?`<span class="eco">${S.opening.eco}</span>${S.opening.name}`:'Starting position';
+  $('openTxt').innerHTML=S.tut?(S.tut.kind==='ot'?OT.open():S.tut.kind==='puz'?`${ic('puzzle')} Academy: <b>${THEMES[PUZ[S.tut.idx].theme].name}</b>`:`${ic('cap')} Lesson ${S.tut.i+1}: <b>${LESSONS[S.tut.i].title}</b>`):S.opening?`<span class="eco">${S.opening.eco}</span>${S.opening.name}`:'Starting position';
   if(S.openFlash){S.openFlash=false;op.classList.remove('flash');void op.offsetWidth;op.classList.add('flash');}
   // status
   const st=$('status');st.className='status';let txt;
   const pip=st.querySelector('.pip');pip.style.background=G.w?'#f3efe6':'#2b2925';
-  if(S.tut)txt=S.tut.done?'✓ Solved!':S.busy?'Opponent is replying…':humanTurn()?(S.tut.kind==='puz'?`Your move (${S.human==='w'?'White':'Black'})`:'Your move'):'…';
+  if(S.tut&&S.tut.kind==='ot')txt=OT.status();
+  else if(S.tut)txt=S.tut.done?'✓ Solved!':S.busy?'Opponent is replying…':humanTurn()?(S.tut.kind==='puz'?`Your move (${S.human==='w'?'White':'Black'})`:'Your move'):'…';
   else if(S.over)txt=endText().title;
   else if(S.busy&&!humanTurn())txt=`${B.name} to move`;
   else if(humanTurn()){
@@ -5008,6 +5010,7 @@ function startLesson(i,step){
   tutCard();render();
 }
 function tutMove(m){
+  if(S.tut.kind==='ot')return OT.move(m);
   if(S.tut.kind==='puz')return puzMove(m);
   const T=S.tut,L=LESSONS[T.i],st=L.steps[T.step];
   const sanStr=san(m,S.legal);
@@ -5473,7 +5476,9 @@ resetPos();S={gid:0,human:null,bot:botById(pref.bot),mode:modeById('casual'),his
 render();openHome();
 (()=>{try{const id=new URLSearchParams(location.search).get('pick');if(id&&SPECIALS.concat(BOTS).some(b=>b.id===id)){history.replaceState(null,'',location.pathname);pref.bot=id;store.set('bot',id);setTimeout(()=>openSetup(),50);}}catch(e){}})(); // came back from the Medieval King's board: show the opponent list
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('../sw.js',{scope:'../'}).catch(()=>{}));
-</script>
+</script><script src="openings-data.js?v=1"></script>
+<script src="openings.js?v=1"></script>
+
 <script type="module">
 // Google sign-in: your rating and game record follow your Google account across devices.
 import {signIn,signInUser,authMsg,saveAccountProgress,saveProgress,progressOf,fetchOldProgress,markOldProgressDone,mountAccount,onAuth,loadPlayer,savePlayer,recordChessGame,publishLeaderboard,fetchLeaderboard,publishHistory,fetchHistory,livePost,liveList,liveGet,social,state,myUid,onlineCreate,onlineJoin,onlineFindPublic,onlineSend,onlinePing,onlineClose,onlineWatch} from '../auth.js?v=fb5';
@@ -5497,6 +5502,7 @@ function mergeOldProgress(o){ // keep the best of both: more crowns, every game,
   store.set('ratedGames',Math.max(nowR,oldR));store.set('peak',Math.max(g('peak',0)||0,o.peak||0,store.get('rating',800)));
   if(o.beatChuck)store.set('beatChuck',true);if(o.tutDone)store.set('tutDone',true);
   if(o.acad&&typeof o.acad==='object')store.set('acad',Object.assign({},o.acad,g('acad',{})||{}));
+  if(o.openings&&typeof o.openings==='object'&&window.OTmerge)store.set('openings',window.OTmerge(o.openings,g('openings',null)));
   try{window.ChessCoach.refreshHome&&window.ChessCoach.refreshHome();render();}catch(e){}
 }
 function mergeProgress(uid,R){ // this device's saved progress + the account's saved copy: keep the best of both
@@ -5510,6 +5516,7 @@ function mergeProgress(uid,R){ // this device's saved progress + the account's s
   if(L.peak!=null||R.peak!=null)out.peak=Math.max(num(L.peak,0),num(R.peak,0));
   if(L.beatChuck)out.beatChuck=true;if(L.tutDone)out.tutDone=true;
   if(L.acad&&typeof L.acad==='object')out.acad=Object.assign({},L.acad,R.acad||{});
+  if(L.openings&&typeof L.openings==='object'&&window.OTmerge)out.openings=window.OTmerge(L.openings,R.openings);
   if(L.friends&&typeof L.friends==='object'){const f=R.friends&&typeof R.friends==='object'?R.friends:{},u=(a,b)=>{const m=new Map();(a||[]).concat(b||[]).forEach(x=>x&&x.k&&!m.has(x.k)&&m.set(x.k,x));return[...m.values()];};
     out.friends={bots:u(f.bots,L.friends.bots),follow:u(f.follow,L.friends.follow),pend:u(f.pend,L.friends.pend).filter(p=>!u(f.bots,L.friends.bots).some(b=>b.k===p.k))};}
   return{data:out,changed:JSON.stringify(out)!==JSON.stringify(R)};
@@ -5750,7 +5757,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-15b';
+const GAME_VERSION='2026-12-15c';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
