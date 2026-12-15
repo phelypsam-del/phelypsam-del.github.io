@@ -581,7 +581,7 @@ html:not([data-menu-theme="gold"]) .ktitle{background:linear-gradient(180deg,col
 .ttl .tprev{margin-top:10px}
 .ttl .tnote{font-size:12.5px;color:var(--muted)}
 /* intro shown to the opponent of a titled player when a game starts */
-#tiIntro{position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;background:radial-gradient(circle at 50% 50%,rgba(0,0,0,.55),rgba(0,0,0,.88));animation:tiFade 3.2s ease forwards}
+#tiIntro{position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;background:radial-gradient(circle at 50% 50%,rgba(8,7,6,.86),rgba(0,0,0,.96));backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);animation:tiFade 3.2s ease forwards}
 #tiIntro .fx{position:absolute;inset:-50%;pointer-events:none}
 #tiIntro .tic{position:relative;text-align:center;padding:28px 36px;animation:tiPop .7s cubic-bezier(.2,1.6,.4,1) both}
 #tiIntro .vs{font-size:13px;letter-spacing:.35em;text-transform:uppercase;color:#d8d2c6;opacity:.8}
@@ -6011,7 +6011,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-15m';
+const GAME_VERSION='2026-12-15n';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
