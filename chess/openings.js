@@ -709,7 +709,7 @@ function addAcademyOpenings(){
   c.insertAdjacentHTML('afterend',`<div class="ot-acad"><h3>Openings</h3><p class="lead small">Find each move yourself. If you play a wrong one, you'll see why it's wrong and which move the opening plays, then you play it.</p><div class="courses">${OPS.map(row).join('')}</div></div>`);
 }
 const _renderHome=window.renderHome;
-window.renderHome=function(){if(HOME.view==='ot'){renderLib();return;}_renderHome.apply(this,arguments);addMenuButton();addAcademyOpenings();};
+window.renderHome=function(){if(HOME.view==='ot'){renderLib();return;}_renderHome.apply(this,arguments);addMenuButton();};
 
 /* ================= clicks ================= */
 document.addEventListener('click',e=>{
@@ -726,7 +726,7 @@ document.addEventListener('click',e=>{
   else if(a==='learn')startLearn(o,l,'guide');
   else if(a==='recall')startLearn(o,l,'recall');
   else if(a==='acad')startAcad(o,l);
-  else if(a==='acadback')openHome('learn');
+  else if(a==='acadback')openHome('main');
   else if(a==='explore')startExplore(o,l,k!=null?+k:0);
   else if(a==='restart'&&T)startLearn(T.op,T.line,T.phase,T.acad);
   else if(a==='hint')OT.hint();

@@ -3292,7 +3292,7 @@ function coachNotesHTML(R){ // the coach talks you through your game
   if(worst)pts.push(`<b>Turning point:</b> ${mv(worst.i)} was a ${Q[worst.q].label.toLowerCase()}. ${worst.bestSan.includes('#')?`<b>${worst.bestSan}</b> was checkmate!`:worst.loss>=5000?`The game swung here: <b>${worst.bestSan}</b> was needed to stay safe from checkmate.`:`<b>${worst.bestSan}</b> was much stronger.`} <button class="lnk" data-show="${worst.i+1}">Show me</button>`);
   if(missedCaps)pts.push(`You missed <b>${missedCaps}</b> strong capture${missedCaps>1?'s':''}. Each move, look at every capture you have.`);
   const tip=blunders>=2?'Before every move, ask: <i>what is my opponent threatening?</i> Most of your losses came from pieces left hanging.':
-    missedCaps>=2?'Train your eye for tactics. Try my puzzles in the Academy; they focus on what you miss.':
+    missedCaps>=2?'Train your eye for tactics. Try the Puzzles on the menu; they come at your level.':
     mistakes+inacc>=5?'Slow down in the middlegame. Make a plan, then pick the move that fits it.':
     'Keep playing like this. Next step: take on a stronger bot.';
   const keys=mine.filter(d=>['brilliant','great','mistake','blunder'].includes(d.q)||(d.q==='inacc'&&d.loss>=150)).slice(0,8);
@@ -3409,7 +3409,7 @@ function render(){
   $('modeTxt').innerHTML=esc(S.mode?S.mode.name+(S.mode.t?' '+S.mode.sub:''):'')+(S.human&&!S.local&&!S.over?` · <span title="Crowns for winning this game (each hint or takeback costs one)">${crownsHTML(crownsAtStake(),'sm')}</span>`:'');
   // opening
   const op=$('opening');
-  $('openTxt').innerHTML=S.tut?(S.tut.kind==='ot'?OT.open():S.tut.kind==='puz'?`${ic('puzzle')} Academy: <b>${THEMES[PUZ[S.tut.idx].theme].name}</b>`:`${ic('cap')} Lesson ${S.tut.i+1}: <b>${LESSONS[S.tut.i].title}</b>`):S.opening?`<span class="eco">${S.opening.eco}</span>${S.opening.name}`:'Starting position';
+  $('openTxt').innerHTML=S.tut?(S.tut.kind==='ot'?OT.open():S.tut.kind==='puz'?`${ic('puzzle')} Puzzle: <b>${thName(PUZ[S.tut.idx])}</b>`:`${ic('cap')} Lesson ${S.tut.i+1}: <b>${LESSONS[S.tut.i].title}</b>`):S.opening?`<span class="eco">${S.opening.eco}</span>${S.opening.name}`:'Starting position';
   if(S.openFlash){S.openFlash=false;op.classList.remove('flash');void op.offsetWidth;op.classList.add('flash');}
   // status
   const st=$('status');st.className='status';let txt;
@@ -3736,7 +3736,7 @@ function renderHome(){
         <button class="hbtn" data-a="friend">${icon('P')}<span><b>Pass &amp; play</b><small>2 players taking turns on this screen</small></span></button>
         <h4 class="mhead">Learn</h4>
         <div class="hpair">
-          <button class="hbtn sm${!tutDone().length&&!stats().all?' learnhi':''}" data-a="learn"><span class="hic lt">${pieceHTML('n')}</span><span><b>Academy</b><small>${(()=>{const A=acad(),n=Object.keys(A.solved).length+tutDone().length;return n?`${n} done · puzzles ${A.pr}`:'Lessons &amp; puzzles';})()}</small></span></button>
+          <button class="hbtn sm" data-a="puzzles"><span class="hic lt">${pieceHTML('n')}</span><span><b>Puzzles</b><small>${(()=>{const A=acad();return A.n?`Rating ${A.pr} · ${A.n} solved`:'Random puzzles at your level';})()}</small></span></button>
           <button class="hbtn sm" data-a="coaches"><span class="hic lt cimg"><img src="${MILLER_CUT}" alt=""></span><span><b>Coaches</b><small>${coachOf()?'Your coach: '+coachOf().name:'Pick a coach'}</small></span></button>
           <button class="hbtn sm" data-a="how"><span class="hic lt">${pieceHTML('p')}</span><span><b>How to play</b><small>Coach, crowns, ranks</small></span></button>
         </div>
@@ -3799,28 +3799,22 @@ function renderHome(){
         ${g.rated?`<small class="${g.r1>=g.r0?'up':'dn'}">${g.r1>=g.r0?'+':''}${g.r1-g.r0}</small>`:g.local?'':'<small>unrated</small>'}<small>${ago(g.t)}</small>${g.mv?'<small class="rv">Review ›</small>':''}</span></li>`;}).join('')}</ul>`
     :`<div class="empty">No games yet. Finish a game and it'll show up here.</div>`}
     ${H.length?`<button class="btn sm ghost" data-a="clear">Clear history</button>`:''}`;
-  }else if(HOME.view==='learn'){
-    if(!PUZ){v.innerHTML=vhead('Academy')+'<div class="empty">Loading lessons…</div>';
-      loadPuzzles().then(()=>{if(homeOpen()&&HOME.view==='learn')renderHome();}).catch(()=>{v.innerHTML=vhead('Academy')+'<div class="empty">Couldn\'t load the puzzles. Open Knightfall once while online so they\'re saved for offline use.</div>';});return;}
-    const A=acad(),rec=recommendation(A),d=tutDone(),total=PUZ.length+LESSONS.length,done=Object.keys(A.solved).length+d.length;
-    const basics=d.length<6;
-    v.innerHTML=`${vhead('Academy')}
+  }else if(HOME.view==='puzzles'||HOME.view==='learn'){
+    if(!PUZ){v.innerHTML=vhead('Puzzles')+'<div class="empty">Loading puzzles…</div>';
+      loadPuzzles().then(()=>{if(homeOpen()&&(HOME.view==='puzzles'||HOME.view==='learn'))renderHome();}).catch(()=>{v.innerHTML=vhead('Puzzles')+'<div class="empty">Couldn\'t load the puzzles. Open Knightfall once while online so they\'re saved for offline use.</div>';});return;}
+    const A=acad(),W=puzWindow(A),bank=PUZ.filter(p=>!p.temp).length;
+    v.innerHTML=`${vhead('Puzzles')}
     <div class="acad-top">
       <div class="at-r"><small>Puzzle rating</small><b>${A.pr}</b>${rankBadge(A.pr)}</div>
-      <div><small>Completed</small><b>${done}<i>/</i>${total}</b><span>lessons &amp; puzzles</span></div>
-      <div><small>Streak</small><b>${A.streak}</b><span>best ${A.best}</span></div>
+      <div><small>Solved</small><b>${A.n}</b><span>puzzles</span></div>
+      <div><small>In a row</small><b>${A.streak}</b><span>best ${A.best}</span></div>
     </div>
     <div class="recbox">
-      <div class="rb-l"><small>${ic('target')} Recommended for you</small><b>${basics?'The Basics':THEMES[rec.theme].name}</b>
-        <p>${basics?'Start with how the pieces move and the special rules. Then the puzzles will match your level.':esc(rec.why)}</p></div>
-      <button class="btn pri" data-a="${basics?'basics-next':'train'}">${basics?'Continue the basics':'Start training · 10 puzzles'}</button>
+      <div class="rb-l"><small>${ic('target')} Picked at your level</small><b>Random puzzles rated ${W.lo}–${W.hi}</b>
+        <p>Every puzzle is picked at random from the ${W.n} puzzles nearest your rating. Solve it with no mistakes or hints and your rating goes up. Miss it, use a hint or skip it and your rating goes down.</p></div>
+      <button class="btn pri" data-a="puzzle-go">${A.n?'Next puzzle':'Start solving'}</button>
     </div>
-    <p class="lead small">Every puzzle adapts to your <b>puzzle rating</b>, and themes you struggle with, or slip up on in your games, come up more often.</p>
-    <h3>Courses</h3>
-    <div class="courses">
-      <button class="course" data-a="basics"><span class="hic">${pieceHTML('K')}</span><span class="cn"><b>The Basics</b><small>${d.length}/${LESSONS.length} lessons</small><span class="bar"><i style="width:${d.length/LESSONS.length*100}%"></i></span></span></button>
-      ${THEME_ORDER.filter(t=>themeStats(A,t).total>=5).map(t=>{const st=themeStats(A,t);return`<button class="course${(A.weak[t]||0)>=1?' weak':''}" data-course="${t}"><span class="hic">${pieceHTML(THEMES[t].icon)}</span><span class="cn"><b>${THEMES[t].name}</b><small>${st.solved}/${st.total} puzzles${st.rate!=null&&st.a>=3?` · ${Math.round(st.rate*100)}% clean`:''}${(A.weak[t]||0)>=1?' · needs practice':''}</small><span class="bar"><i style="width:${st.total?st.solved/st.total*100:0}%"></i></span></span></button>`;}).join('')}
-    </div>`;
+    <p class="lead small">Your puzzle rating starts at your game Elo, so the first puzzles match how you play. ${bank} puzzles in all, rated ${PUZ_MIN}–${PUZ_MAX}, every one checked with Stockfish.</p>`;
   }else if(HOME.view==='look'){
     v.innerHTML=lookHTML();
     {const cs=$('ccSel');if(cs){cs.onchange=()=>{setMyCC(cs.value);renderHome();};
@@ -3852,7 +3846,7 @@ function renderHome(){
         <p class="qbs">${['brilliant','great','book','best','excellent','good','inacc','mistake','blunder'].map(qb).join(' ')}</p>
         <p><b>Book</b> means a known opening move. The opening's name shows at the top of the panel.</p></section>
       <section><h3>Crowns ${crownsHTML(3)}</h3><p>Beat a computer opponent to earn crowns. A clean win, with no hints and no takebacks, earns all <b>3 crowns</b>. Each hint or takeback costs one crown, but any win earns at least one. Each opponent keeps your best result, so there are ${BOTS.length*3} crowns to collect.</p></section>
-      <section><h3>Rating and ranks</h3><p>Everyone starts at 800. Only online games change your rating: beat stronger players to climb faster. Games against the computer are unrated, so you can experiment freely. Your progress shows in your crowns, your stats and your Academy puzzle rating.</p>
+      <section><h3>Rating and ranks</h3><p>Everyone starts at 800. Only online games change your rating: beat stronger players to climb faster. Games against the computer are unrated, so you can experiment freely. Your progress shows in your crowns, your stats and your puzzle rating.</p>
         <div class="ranks">${RANKS.map(x=>`<span class="rank${x[1]==='Grandmaster'?' gm':''}"><span class="rp">${pieceHTML(x[2])}</span>${x[1]}<small>${x[0]}+</small></span>`).join('')}</div></section>
       <section><h3>Modes</h3><p><b>Casual</b> has no clock. <b>Bullet</b> (1 min), <b>Blitz</b> (3+2 or 5 min) and <b>Rapid</b> (10 min) use a clock, so run out of time and you lose. "+2" means 2 seconds are added after each move.</p></section>
       <section><h3>Pass &amp; play</h3><p>Two players take turns on one screen, with no internet needed. The board turns around after each move, and the coach rates both players.</p></section>
@@ -3939,8 +3933,8 @@ $('home').addEventListener('click',e=>{
   else if(a==='friend')openSetup('friend');
   else if(a==='challenge')openSetup(t.dataset.bot);
   else if(a==='worldRetry'){WORLD.err=null;loadWorld(true);}
-  else if(a==='board'||a==='stats'||a==='how'||a==='learn'||a==='basics')openHome(a);
-  else if(a==='train')startSession(null);
+  else if(a==='board'||a==='stats'||a==='how'||a==='learn'||a==='basics'||a==='puzzles')openHome(a);
+  else if(a==='puzzle-go')startRandomPuzzle();
   else if(a==='coaches'){HOME.view='coaches';HOME.coachSay=null;renderHome();}
   else if(a==='look'){HOME.view='look';if(FPA.on)FPA.list=null;renderHome();}
   else if(a==='fpa-toggle'){FPA.on=!FPA.on;store.set('fpAdminOn',FPA.on);FPA.list=null;FPA.err=null;sfx('ui');renderHome();}
@@ -4162,8 +4156,9 @@ const THEMES={
   endgame:{name:'Endgame mates',icon:'K',intro:'Finish the game: <b>checkmate in one</b>.',tip:'The enemy king is stuck near the edge. Your king helps by guarding his escape squares.'},
   promo:{name:'Promotion',icon:'P',intro:'Can you <b>get a new queen</b>?',tip:'Look for a pawn that can reach the last row, or clear the way for one.'},
   fork:{name:'Forks',icon:'N',intro:'Find a move that <b>attacks two things at once</b>.',tip:'Knights and queens are fork experts. Look for a square that hits two targets, especially the king.'},
-  tactic:{name:'Win material',icon:'R',intro:'There\'s a <b>tactic</b> here that wins material.',tip:'Check every check, capture and threat, in that order.'},
-  mate2:{name:'Mate in 2',icon:'R',intro:'Force <b>checkmate in two moves</b>.',tip:'Start with a forcing move, a check or a capture, so your opponent has only one answer.'}
+  tactic:{name:'Tactic',icon:'R',intro:'There\'s a <b>winning move</b> here. Find it.',tip:'Check every check, capture and threat, in that order.'},
+  mate2:{name:'Mate in 2',icon:'R',intro:'Force <b>checkmate in two moves</b>.',tip:'Start with a forcing move, a check or a capture, so your opponent has only one answer.'},
+  mateN:{name:'Checkmate',icon:'Q',intro:'There\'s a <b>forced checkmate</b>. Find every move of it.',tip:'Checks first: look for the check that leaves the king the fewest squares, even if it costs a piece.'}
 };
 THEMES.retry=THEMES.retry||{name:'Retry your mistakes',intro:'You went wrong here in your game. <b>Find the best move.</b>',tip:'Look at checks, captures and threats.',icon:'n'};
 
@@ -4171,10 +4166,13 @@ const THEME_ORDER=['mate1','hanging','defense','endgame','promo','fork','tactic'
 let PUZ=null; // loaded from puzzles.js
 function loadPuzzles(){
   if(PUZ)return Promise.resolve(PUZ);
-  if(window.KF_PUZZLES){PUZ=window.KF_PUZZLES.map(a=>({fen:a[0],theme:a[1],r:a[2],line:a[3].split(' '),alt:a[4]?a[4].split(','):[],alt2:a[5]?a[5].split(','):[]}));return Promise.resolve(PUZ);}
-  return new Promise((res,rej)=>{const s=document.createElement('script');s.src='puzzles.js';s.onload=()=>{PUZ=null;res(loadPuzzles());};s.onerror=rej;document.head.appendChild(s);});
+  if(window.KF_PUZZLES){PUZ=window.KF_PUZZLES.map(a=>({fen:a[0],theme:a[1],r:a[2],line:a[3].split(' '),alt:a[4]?a[4].split(','):[],alt2:a[5]?a[5].split(','):[],id:a[6]}));
+    PUZ_MIN=Math.min(...PUZ.map(p=>p.r));PUZ_MAX=Math.max(...PUZ.map(p=>p.r));return Promise.resolve(PUZ);}
+  return new Promise((res,rej)=>{const s=document.createElement('script');s.src='puzzles.js?v=2';s.onload=()=>{PUZ=null;res(loadPuzzles());};s.onerror=rej;document.head.appendChild(s);});
 }
-const acad=()=>Object.assign({pr:Math.min(900,store.get('rating',800)-100),solved:{},att:{},weak:{},notes:{},streak:0,best:0,n:0},store.get('acad',{})||{});
+// puzzle progress: rating (starts at the player's game Elo), solved count, streak, recently seen puzzle ids
+const acad=()=>{const A=Object.assign({pr:store.get('rating',800),solved:{},att:{},weak:{},notes:{},streak:0,best:0,n:0,seen:[]},store.get('acad',{})||{});
+  if(!A.v2){if(!(A.n>=10))A.pr=store.get('rating',800);A.v2=1;A.n=A.n||0;A.seen=[];}if(!Array.isArray(A.seen))A.seen=[];return A;};
 const saveAcad=A=>store.set('acad',A);
 const uciOf=m=>'abcdefgh'[m.from&7]+(8-(m.from>>3))+'abcdefgh'[m.to&7]+(8-(m.to>>3))+(m.promo?m.promo.toLowerCase():'');
 const findUci=u=>legal(false).find(m=>uciOf(m)===u);
@@ -4202,6 +4200,32 @@ function recommendation(A){
     !st.a?`A new skill to learn: ${THEMES[t].name.toLowerCase()}.`:`Keep building on ${THEMES[t].name.toLowerCase()}.`;
   return{theme:t,why};
 }
+let PUZ_MIN=0,PUZ_MAX=0;
+// the puzzles a player at this rating gets: the nearest ones, widening until there are enough unseen
+function puzWindow(A){
+  const seen=new Set(A.seen||[]),pr=A.pr,all=PUZ.filter(p=>!p.temp);
+  for(const w of [100,150,200,300,450,700,1200,3000]){
+    const c=[];PUZ.forEach((p,i)=>{if(!p.temp&&Math.abs(p.r-pr)<=w&&!seen.has(p.id))c.push(i);});
+    if(c.length>=25||w===3000)return{list:c,lo:Math.max(PUZ_MIN,pr-w),hi:Math.min(PUZ_MAX,pr+w),n:c.length};
+  }
+}
+function startRandomPuzzle(fb){
+  loadPuzzles().then(()=>{
+    const A=acad();let W=puzWindow(A);
+    if(!W.list.length){A.seen=[];W=puzWindow(A);}   // seen them all: start over
+    const i=W.list[Math.floor(Math.random()*W.list.length)];
+    A.seen=A.seen.concat(PUZ[i].id).slice(-800);saveAcad(A);
+    startPuzzle(i,null,fb);
+  }).catch(e=>console.warn(e));
+}
+// Elo update after a rated puzzle: score 1 = clean solve, 0 = mistake, hint or skip
+function puzRate(P,score){
+  const A=acad(),expct=1/(1+Math.pow(10,(P.r-A.pr)/400)),K=A.n<20?40:24;
+  const d=Math.round(K*(score-expct));A.pr=Math.max(100,A.pr+d);
+  if(score){A.n++;A.streak++;A.best=Math.max(A.best,A.streak);}else A.streak=0;
+  saveAcad(A);return{A,d};
+}
+const thName=P=>P.theme==='mateN'?`Mate in ${(P.line.length+1)/2}`:THEMES[P.theme].name;
 function pickPuzzle(A,theme,avoid){
   const pr=A.pr;let best=null,bw=-1;
   const w=theme?null:themeWeights(A);
@@ -4238,19 +4262,19 @@ function puzzleSetup(){
   G.st=[];S.hist=[];S.keys=[posKey()];S.last=null;S.opening=null;S.hint=null;S.sel=null;S.targets=[];S.coach=null;S.busy=false;
   S.human=G.w?'w':'b';S.flip=S.human==='b';S.legal=legal(false);
 }
-function startPuzzle(idx,session){
+function startPuzzle(idx,session,fb){
   startGame('w','friend','casual');
   S.tut={kind:'puz',idx,ply:0,fails:0,hints:0,done:false,session:session||null};
-  puzzleSetup();puzCard();render();
+  puzzleSetup();puzCard(fb,fb?'tip':'');render();
 }
 function puzCard(fb,mood){
   const T=S.tut,P=PUZ[T.idx],TH=THEMES[P.theme],A=acad();
   const ses=T.session?`<span class="dots">${T.session.list.map((x,k)=>`<i class="${k<T.session.pos?(T.session.res[k]?'ok':'no'):k===T.session.pos?'cur':''}"></i>`).join('')}</span>`:'';
   const ctrl=T.done?(T.session&&T.session.pos+1>=T.session.list.length?
-      (T.session.back?`<div class="tut-ctrl"><button class="go" data-tut="pnext">Back to the review ✓</button></div>`:`<div class="tut-ctrl"><button class="go" data-tut="acad">Finish training ✓</button></div>`):
-      `<div class="tut-ctrl"><button class="go" data-tut="pnext">Next puzzle →</button><button data-tut="acad">☰ Academy</button></div>`)
-    :`<div class="tut-ctrl"><button data-tut="phint">${HINT_ICO} Hint</button><button data-tut="pskip">Skip</button><button data-tut="acad">☰ Academy</button></div>`;
-  S.card={q:null,title:P.temp?`${ic('puzzle')} Retry your mistake <small>· move ${Math.floor(P.ply/2)+1} of your game</small>`:`${ic('puzzle')} ${TH.name} <small>· puzzle #${T.idx+1} · ${P.r}</small>`,
+      (T.session.back?`<div class="tut-ctrl"><button class="go" data-tut="pnext">Back to the review ✓</button></div>`:`<div class="tut-ctrl"><button class="go" data-tut="acad">Back to Puzzles ✓</button></div>`):
+      `<div class="tut-ctrl"><button class="go" data-tut="pnext">Next puzzle →</button><button data-tut="acad">☰ Puzzles</button></div>`)
+    :`<div class="tut-ctrl"><button data-tut="phint">${HINT_ICO} Hint</button><button data-tut="pskip">Skip</button><button data-tut="acad">☰ Puzzles</button></div>`;
+  S.card={q:null,title:P.temp?`${ic('puzzle')} Retry your mistake <small>· move ${Math.floor(P.ply/2)+1} of your game</small>`:`${ic('puzzle')} ${thName(P)} <small>· rated ${P.r}</small>`,
     text:`${ses}<div class="tut-txt">${T.ply===0?TH.intro:'Good! Now <b>finish it</b>.'} <span class="toplay">${S.human==='w'?'White':'Black'} to play.</span></div>${fb?`<div class="tut-fb ${mood||''}">${fb}</div>`:''}${ctrl}<div class="prt">Puzzle rating <b>${A.pr}</b>${A.streak>1?` · ${ic('flame')} ${A.streak} in a row`:''}</div>`};
 }
 function moveScore(m){make(m);const s=-negamax(2,-INF,INF,1);unmake(m);return s;}
@@ -4296,17 +4320,11 @@ function puzSolved(){
   sfx('solved');
   const T=S.tut,P=PUZ[T.idx],A=acad();T.done=true;
   if(P.temp){T.done=true;if(T.session)T.session.res[T.session.pos]=!T.fails&&!T.hints;puzCard(`${ic('check')} <b>${!T.fails&&!T.hints?'That\'s it! That\'s the move.':'Got it, with a little help.'}</b> ${T.session&&T.session.pos+1<T.session.list.length?'On to the next one.':'That was the last one.'}`,'good');render();return;}
-  const clean=!T.fails&&!T.hints,score=clean?1:0,expct=1/(1+Math.pow(10,(P.r-A.pr)/400));
-  const firstTry=!A.solved[T.idx];
-  const d=firstTry?Math.round(24*(score-expct)):0;
-  A.pr=Math.max(100,A.pr+d);A.n++;
-  const at=A.att[P.theme]||{a:0,s:0};at.a++;if(clean)at.s++;A.att[P.theme]=at;
-  A.solved[T.idx]=true;
-  if(clean){A.streak++;A.best=Math.max(A.best,A.streak);if(A.weak[P.theme])A.weak[P.theme]=Math.max(0,A.weak[P.theme]-.5);}else A.streak=0;
-  saveAcad(A);
+  const clean=!T.fails&&!T.hints,{A:A2,d}=puzRate(P,clean?1:0);
+  if(clean&&A2.weak[P.theme]){A2.weak[P.theme]=Math.max(0,A2.weak[P.theme]-.5);saveAcad(A2);}
   if(T.session){T.session.res[T.session.pos]=clean;}
   const msg=clean?['Brilliant!','Excellent!','Spot on!','Great eye!','Nailed it!'][Math.floor(Math.random()*5)]:'Solved, with a little help.';
-  puzCard(`${ic('check')} <b>${msg}</b> ${d?`Puzzle rating ${A.pr} <span class="${d>0?'up':'dn'}">(${d>0?'+':''}${d})</span>`:''}${!clean?' Puzzles solved without hints or mistakes raise your rating.':''}`,'good');
+  puzCard(`${ic('check')} <b>${msg}</b> Puzzle rating ${A2.pr} <span class="${d>=0?'up':'dn'}">(${d>=0?'+':''}${d})</span>${!clean?' Puzzles solved without hints or mistakes raise your rating.':''}`,'good');
   render();
 }
 function fenOfState(st){
@@ -4339,7 +4357,8 @@ function puzNext(){
   const T=S.tut;
   if(T.session&&T.session.pos+1<T.session.list.length){const s=T.session;s.pos++;startPuzzle(s.list[s.pos],s);}
   else if(T.session&&T.session.back)backToReview(T.session.back);
-  else openHome('learn');
+  else if(T.session)openHome('puzzles');
+  else startRandomPuzzle();
 }
 function puzHint(){
   const T=S.tut,P=PUZ[T.idx];T.hints++;
@@ -5162,9 +5181,10 @@ $('card').addEventListener('click',e=>{
   else if(a==='next')startLesson(Math.min(T.i+1,LESSONS.length-1),0);
   else if(a==='list')openHome('basics');
   else if(a==='phint'){if(humanTurn()&&!S.busy)puzHint();}
-  else if(a==='pskip'){if(T.session)T.session.res[T.session.pos]=false;const A=acad();A.streak=0;saveAcad(A);puzNext();}
+  else if(a==='pskip'){if(T.session){T.session.res[T.session.pos]=false;const A=acad();A.streak=0;saveAcad(A);puzNext();}
+    else{const P=PUZ[T.idx];let fb='';if(!T.done&&!P.temp){const{A,d}=puzRate(P,0);fb=`Skipped. Puzzle rating ${A.pr} <span class="dn">(${d})</span>`;}startRandomPuzzle(fb);}}
   else if(a==='pnext')puzNext();
-  else if(a==='acad')openHome('learn');
+  else if(a==='acad')openHome('puzzles');
   else if(a==='pip'){pref.bot='pip';pref.mode='casual';pref.side='w';startGame('w','pip','casual');}
 });
 
@@ -5588,7 +5608,7 @@ render();openHome();
 (()=>{try{const id=new URLSearchParams(location.search).get('pick');if(id&&SPECIALS.concat(BOTS).some(b=>b.id===id)){history.replaceState(null,'',location.pathname);pref.bot=id;store.set('bot',id);setTimeout(()=>openSetup(),50);}}catch(e){}})(); // came back from the Medieval King's board: show the opponent list
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('../sw.js',{scope:'../'}).catch(()=>{}));
 </script><script src="openings-data.js?v=2"></script>
-<script src="openings.js?v=3"></script>
+<script src="openings.js?v=4"></script>
 
 <script type="module">
 // Google sign-in: your rating and game record follow your Google account across devices.
@@ -5870,7 +5890,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-15g';
+const GAME_VERSION='2026-12-15h';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
