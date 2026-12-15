@@ -573,10 +573,47 @@ html:not([data-menu-theme="gold"]) .ktitle{background:linear-gradient(180deg,col
 .ttl-h{display:flex;align-items:center;gap:10px}.ttl-h .bdg{margin:0;height:26px;min-width:38px;font-size:13px;border-radius:8px}
 .ttl-h b{font-size:16px}.ttl-h .st{margin-left:auto;font-size:12px;font-weight:800;color:var(--muted)}.ttl.got .ttl-h .st{color:#7fd48f}
 .ttl p{margin:6px 0 0;color:#cfc4b2;font-size:13.5px;line-height:1.45}.ttl .prog{margin:10px 0 2px}
-.tchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.tchip{font:inherit;font-size:12px;padding:4px 9px;border-radius:20px;border:1px solid var(--line);background:#15120e;color:var(--muted);cursor:pointer}
-.tchip.on{color:#bfeccb;border-color:rgba(127,212,143,.5);background:rgba(60,120,70,.18);cursor:default}
-.tchip:not(.on):hover{color:var(--text);border-color:var(--accent)}
+.tbots{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.tbot{font:inherit;font-size:12px;padding:4px 9px;border-radius:20px;border:1px solid var(--line);background:#15120e;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.tbot .crowns{transform:scale(.72);transform-origin:left center;margin-right:-8px}
+.tbot.on{color:#bfeccb;border-color:rgba(127,212,143,.5);background:rgba(60,120,70,.18)}
+.tbot:hover{color:var(--text);border-color:var(--accent)}
+.ttl .tnote{font-size:12.5px;color:var(--muted)}
+/* intro shown to the opponent of a titled player when a game starts */
+#tiIntro{position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;background:radial-gradient(circle at 50% 50%,rgba(0,0,0,.55),rgba(0,0,0,.88));animation:tiFade 3.2s ease forwards}
+#tiIntro .fx{position:absolute;inset:-50%;pointer-events:none}
+#tiIntro .card{position:relative;text-align:center;padding:28px 36px;animation:tiPop .7s cubic-bezier(.2,1.6,.4,1) both}
+#tiIntro .vs{font-size:13px;letter-spacing:.35em;text-transform:uppercase;color:#d8d2c6;opacity:.8}
+#tiIntro .nm{font-family:var(--display,Georgia,serif);font-size:clamp(30px,6vw,56px);font-weight:700;margin:6px 0 10px;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.6)}
+#tiIntro .tl{font-size:clamp(15px,2.6vw,21px);font-weight:800;letter-spacing:.18em;text-transform:uppercase}
+#tiIntro .sub{font-size:13.5px;color:#e6dfd2;margin-top:6px;opacity:.85}
+#tiIntro .bds{display:flex;gap:8px;justify-content:center;margin-bottom:14px}
+#tiIntro .bds .bdg{margin:0;height:auto;padding:8px 14px;font-size:22px;border-radius:12px;animation:tiBadge .9s .25s cubic-bezier(.2,1.8,.4,1) both}
+#tiIntro .bds .bdg:nth-child(2){animation-delay:.4s}#tiIntro .bds .bdg:nth-child(3){animation-delay:.55s}#tiIntro .bds .bdg:nth-child(4){animation-delay:.7s}
+#tiIntro .skip{position:absolute;bottom:22px;left:0;right:0;text-align:center;font-size:12px;color:#bdb6aa;opacity:.7}
+#tiIntro.gl .fx{background:repeating-conic-gradient(from 0deg,rgba(255,205,90,.22) 0 8deg,transparent 8deg 20deg);animation:tiSpin 9s linear infinite;-webkit-mask:radial-gradient(circle,#000 10%,transparent 55%);mask:radial-gradient(circle,#000 10%,transparent 55%)}
+#tiIntro.gl .tl{color:#ffd36b;text-shadow:0 0 18px rgba(255,200,80,.7)}
+#tiIntro.gl .crownBig{font-size:64px;line-height:1;filter:drop-shadow(0 0 18px rgba(255,200,80,.8));animation:tiDrop .8s cubic-bezier(.2,1.5,.4,1) both}
+#tiIntro.gm .fx{background:linear-gradient(115deg,transparent 40%,rgba(235,240,255,.28) 50%,transparent 60%);background-size:250% 100%;animation:tiShine 1.6s .3s ease-in-out 2 both}
+#tiIntro.gm .tl{background:linear-gradient(90deg,#9ea3ad,#fff,#9ea3ad);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:tiShine 1.6s linear infinite}
+#tiIntro.gm .nm{text-shadow:0 0 22px rgba(220,226,240,.55)}
+#tiIntro.sm .fx{background:radial-gradient(circle,rgba(176,106,224,.0) 18%,rgba(176,106,224,.35) 22%,transparent 26%),radial-gradient(circle,transparent 30%,rgba(120,70,210,.25) 34%,transparent 38%),radial-gradient(circle,transparent 44%,rgba(176,106,224,.18) 48%,transparent 52%);animation:tiPulse 1.4s ease-out infinite}
+#tiIntro.sm .tl{color:#e2b8ff;text-shadow:0 0 16px rgba(176,106,224,.9)}
+#tiIntro.sm .star{position:absolute;color:#e8c8ff;font-size:18px;animation:tiTwinkle 1.2s ease-in-out infinite;text-shadow:0 0 10px #b06ae0}
+#tiIntro.bm .fx{background:linear-gradient(rgba(63,191,138,.14) 1px,transparent 1px),linear-gradient(90deg,rgba(63,191,138,.14) 1px,transparent 1px);background-size:34px 34px;animation:tiGrid 2.5s linear infinite;-webkit-mask:radial-gradient(circle,#000 15%,transparent 50%);mask:radial-gradient(circle,#000 15%,transparent 50%)}
+#tiIntro.bm .tl{color:#7ff0bb;font-family:ui-monospace,Menlo,Consolas,monospace;text-shadow:0 0 12px rgba(63,191,138,.9)}
+#tiIntro.bm .scan{position:absolute;left:0;right:0;height:3px;background:rgba(127,240,187,.55);box-shadow:0 0 16px #3fbf8a;animation:tiScan 1.6s ease-in-out 2 both}
+@keyframes tiFade{0%{opacity:0}8%{opacity:1}82%{opacity:1}100%{opacity:0;visibility:hidden}}
+@keyframes tiPop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+@keyframes tiBadge{from{transform:scale(0) rotate(-20deg)}to{transform:none}}
+@keyframes tiDrop{from{transform:translateY(-60px) scale(.4);opacity:0}to{transform:none;opacity:1}}
+@keyframes tiSpin{to{transform:rotate(360deg)}}
+@keyframes tiShine{from{background-position:150% 0}to{background-position:-50% 0}}
+@keyframes tiPulse{from{transform:scale(.55);opacity:1}to{transform:scale(1.25);opacity:0}}
+@keyframes tiTwinkle{0%,100%{opacity:.2;transform:scale(.7)}50%{opacity:1;transform:scale(1.2)}}
+@keyframes tiGrid{to{background-position:0 34px,34px 0}}
+@keyframes tiScan{from{top:10%}to{top:90%}}
+@media(prefers-reduced-motion:reduce){#tiIntro,#tiIntro *,#tiIntro .fx{animation-duration:.01s!important;animation-iteration-count:1!important}#tiIntro{animation:none}}
 @media(max-width:520px){.pinfo{grid-template-columns:1fr 1fr}.phead{flex-wrap:wrap}.phead>.av{width:52px;height:52px}.pid{flex:1 1 60%}.prt{flex-basis:100%;text-align:left;display:flex;align-items:baseline;gap:8px}.prt b{font-size:24px;display:inline}.ptiles{grid-template-columns:1fr 1fr}}
 .lbrow .rt{font-weight:800;font-size:18px;text-align:right;font-variant-numeric:tabular-nums}
 .lbrow .act{text-align:right}
@@ -3716,13 +3753,13 @@ const icon=p=>`<span class="hic">${pieceHTML(p)}</span>`;
 function frTopBadge(){const b=$('frTopB');if(b)b.innerHTML=friendBadge();const t=$('frTop');if(t){const l='Friends'+(FRS.incoming.length?` (${friendSummary()})`:'');t.title=l;t.setAttribute('aria-label',l);}}
 /* ================= TITLES: BM, GL, GM and SM, shown next to players' names ================= */
 const TITLES=[
- {id:'BM',name:'Bot Master',cls:'bm',how:'Beat every default computer opponent at least once.'},
- {id:'GL',name:'Global Leader',cls:'gl',how:'Have the highest rating on the worldwide leaderboard. Only one player holds it at a time.'},
- {id:'GM',name:'Grand Master',cls:'gm',how:'Reach a rating of 2000 or higher.'},
- {id:'SM',name:'Special Master',cls:'sm',how:'Beat every special opponent rated 2000 or below.'}];
+ {id:'BM',name:'Bot Master',cls:'bm',how:'Get all 3 crowns against every default computer opponent.',fx:'Beat every computer opponent with 3 crowns'},
+ {id:'GL',name:'Global Leader',cls:'gl',how:'Have the highest rating on the worldwide leaderboard. Only one player holds it at a time.',fx:'#1 in the world'},
+ {id:'GM',name:'Grand Master',cls:'gm',how:'Reach a rating of 2000 or higher.',fx:'Rated 2000 or higher'},
+ {id:'SM',name:'Special Master',cls:'sm',how:'Get all 3 crowns against every special opponent rated 2000 or below.',fx:'Beat every special opponent with 3 crowns'}];
 const TI_ORDER=['GL','GM','SM','BM'],GM_AT=2000,SM_MAX=2000;
 function smBots(){return SPECIALS.filter(B=>typeof B.elo==='number'&&B.elo<=SM_MAX);}
-function beatBot(id){return bestCrowns(id)>0;} // any win against a computer opponent earns at least one crown
+function beatBot(id){return bestCrowns(id)>=3;} // the bot titles need all 3 crowns: a win with no hints and no takebacks
 function tiEarned(){return[BOTS.every(B=>beatBot(B.id))&&'BM',smBots().every(B=>beatBot(B.id))&&'SM'].filter(Boolean);}
 function tiClean(s){return String(s||'').split(',').filter((t,i,a)=>['BM','SM','GM','GL'].includes(t)&&a.indexOf(t)===i);}
 function tiBadge(t){const T=TITLES.find(x=>x.id===t);return T?`<span class="bdg ${T.cls}" title="${T.name}${t==='GL'?': #1 in the world':''}">${t}</span>`:'';}
@@ -3745,9 +3782,22 @@ function tiPush(){ // tell the server which of BM / SM this account has, so othe
   const t=tiEarned().join(','),k=id+':'+t;if(store.get('tiPushed','')===k||TI_BUSY===k)return;
   TI_BUSY=k;C.social('titles',{t}).then(()=>{store.set('tiPushed',k);WORLD.ti=Object.assign({},WORLD.ti||{});if(t)WORLD.ti[id]=t;else delete WORLD.ti[id];}).catch(()=>{}).finally(()=>{TI_BUSY='';});}
 let TI_BUSY='';
+function tiIntro(L,name){ // the opponent of a titled player sees this when the game starts
+  L=TI_ORDER.filter(t=>(L||[]).includes(t));if(!L.length)return;
+  const old=$('tiIntro');if(old)old.remove();
+  const T=TITLES.find(x=>x.id===L[0]),d=document.createElement('div');
+  d.id='tiIntro';d.className=T.cls;d.setAttribute('role','dialog');d.setAttribute('aria-label',`${name}, ${L.map(t=>TITLES.find(x=>x.id===t).name).join(', ')}`);
+  let extra='';
+  if(T.id==='SM')for(let i=0;i<14;i++)extra+=`<span class="star" style="left:${8+Math.random()*84}%;top:${8+Math.random()*84}%;animation-delay:${(Math.random()*1.2).toFixed(2)}s">✦</span>`;
+  if(T.id==='BM')extra='<div class="scan"></div>';
+  d.innerHTML=`<div class="fx"></div>${extra}<div class="card">${T.id==='GL'?'<div class="crownBig">👑</div>':''}<div class="bds">${L.map(tiBadge).join('')}</div><div class="vs">You're up against</div><div class="nm">${esc(name)}</div><div class="tl">${T.name}</div><div class="sub">${T.fx}</div></div><div class="skip">Tap to skip</div>`;
+  const close=()=>{if(d.isConnected)d.remove();};
+  d.addEventListener('click',close);d.addEventListener('animationend',e=>{if(e.target===d)close();});setTimeout(close,3600);
+  document.body.appendChild(d);
+}
 function titlesHTML(){
   const r=store.get('rating',800),me=new Set(myTitles()),id=myAcctId(),rows=(()=>{try{return worldRows(WORLD.real);}catch(e){return[];}})(),top=rows[0];
-  const chips=list=>`<div class="tchips">${list.map(B=>beatBot(B.id)?`<span class="tchip on">✓ ${esc(B.name)}</span>`:`<button class="tchip" data-a="challenge" data-bot="${B.id}" title="Play ${esc(B.name)}">${esc(B.name)} <small>${B.elo}</small></button>`).join('')}</div>`;
+  const chips=list=>`<div class="tbots">${list.map(B=>{const n=Math.min(3,bestCrowns(B.id)||0);return`<button class="tbot${n>=3?' on':''}" data-a="challenge" data-bot="${B.id}" title="${esc(B.name)}: ${n} of 3 crowns${n<3?'. Tap to play':''}">${esc(B.name)} <small>${B.elo}</small>${crownsHTML(n)}</button>`;}).join('')}</div>`;
   const bar=(n,of,txt)=>`<div class="prog"><div class="bar"><i style="width:${Math.max(3,Math.min(100,Math.round(n/of*100)))}%"></i></div><small>${txt}</small></div>`;
   const card=(t,body)=>{const T=TITLES.find(x=>x.id===t),got=me.has(t);
     return`<section class="ttl${got?' got':''}"><div class="ttl-h">${tiBadge(t)}<b>${T.name}</b><span class="st">${got?'✓ Earned':'Not yet'}</span></div><p>${T.how}</p>${body}</section>`;};
@@ -3757,13 +3807,13 @@ function titlesHTML(){
   else if(me.has('GL'))gl=`<p>You're <b>#1 in the world</b> with <b>${r}</b>. Keep it up to hold on to it.</p>`;
   else{const pos=id?rows.findIndex(x=>x.uid===id):-1,tr=top?top.rating:0;
     gl=`<p>Held by <b>${esc(top?top.name||'Player':'nobody')}</b>${top?` with <b>${tr}</b>`:''}.${pos>=0?` You're <b>#${pos+1}</b>.`:id?'':' Sign in and play rated online games to get on the board.'}${top&&top.chuck&&!top.real?' To take it you have to beat <b>chuckisurmom</b> in quick match and pass his rating.':''}</p>`+(id&&top?bar(r,Math.max(r,tr+1),r>tr?`Rating ${r}. You're ahead on points.`:`Rating ${r}. <b>${tr-r+1}</b> points to pass the leader.`):'');}
-  return`${vhead('Titles')}<p class="lead">Titles show next to your name on the leaderboard, on your profile and in your games, so everyone can see them. <span class="crtot">${me.size} / ${TITLES.length}</span></p>
+  return`${vhead('Titles')}<p class="lead">Titles show next to your name on the leaderboard, on your profile and in your games, and your online opponents see a special intro when a game against you starts. For the bot titles, a clean win (no hints, no takebacks) earns all 3 crowns. <span class="crtot">${me.size} / ${TITLES.length}</span></p>
     ${signedIn()?'':'<div class="empty" style="margin-bottom:10px">You\'re playing as a guest, so your progress isn\'t saved. Sign in to keep your wins and show your titles to other players.</div>'}
     <div class="ttls">
-      ${card('BM',bar(bmN,BOTS.length,`<b>${bmN}</b> of ${BOTS.length} opponents beaten`)+chips(BOTS))}
+      ${card('BM',bar(bmN,BOTS.length,`<b>${bmN}</b> of ${BOTS.length} opponents with all 3 crowns`)+chips(BOTS))}
       ${card('GL',gl)}
       ${card('GM',bar(r,GM_AT,r>=GM_AT?`Rating <b>${r}</b>`:`Rating ${r}. <b>${GM_AT-r}</b> points to go.`))}
-      ${card('SM',bar(smN,smL.length,`<b>${smN}</b> of ${smL.length} special opponents beaten`)+chips(smL))}
+      ${card('SM',bar(smN,smL.length,`<b>${smN}</b> of ${smL.length} special opponents with all 3 crowns`)+chips(smL))}
     </div>`;
 }
 function renderHome(){
@@ -4462,7 +4512,7 @@ function startNetGame(color,mode){
   S.net=true;S.friendly=!!ONLINE.friendly;if(ONLINE.p2p){S.online=true;$('onlineOv').classList.remove('on');}S.chat={text:`Connected to ${esc(REMOTE.name)}. Good luck!`};
   if(!humanTurn())S.busy=true;
   S.card={q:null,title:'Online game',text:`You're playing <b>${esc(REMOTE.name)}</b> online. You have ${color==='w'?'White, so you move first':'Black'}.`};
-  render();
+  render();tiIntro(oppTitles(S.bot),REMOTE.name);
 }
 /* ---- online games: 2 minutes without moving starts a 10 second countdown; at zero you lose for inactivity ---- */
 const IDLE_MS=120000,IDLE_COUNT=10000;
@@ -5394,7 +5444,7 @@ function ghostStart(side,mode){
   startGame(side,'ghost',mode);
   S.ghost=true;S.ghostLeft=false;S.ghostAsk=false;if(fpSusp()){S.friendly=true;S.ghostUnrated=true;}S.chat={text:`Connected to ${esc(GHOST.name)}. Good luck!`};
   S.card={q:null,title:'Online game',text:`You're playing <b>${esc(GHOST.name)}</b> online. You have ${side==='w'?'White, so you move first':'Black'}.`};
-  render();
+  render();tiIntro(oppTitles(S.bot),GHOST.name);
 }
 function ghostMatch(){
   if(ONLINE.stage!=='searching'||ONLINE.started)return;
@@ -5959,7 +6009,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-15j';
+const GAME_VERSION='2026-12-15k';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
