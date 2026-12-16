@@ -3774,6 +3774,11 @@ function openSetup(botId){
   $('home').classList.remove('on');openMenu();
 }
 const icon=p=>`<span class="hic">${pieceHTML(p)}</span>`;
+// Menu icons drawn like the black chess pieces (follow the piece shape's tint): a jigsaw piece for Puzzles, a coach's whistle for Coaches.
+const MENU_ICO={
+  puzzle:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45" aria-hidden="true"><g transform="translate(-3.6 -.4)" stroke-linejoin="round" stroke-linecap="round"><path d="M9 14h10.5a4.5 4.5 0 1 1 5 0H35v10.5a4.5 4.5 0 1 1 0 5V40H24.5a4.5 4.5 0 1 0-5 0H9V29.5a4.5 4.5 0 1 0 0-5z" fill="#000" stroke="#000" stroke-width="1.5"/></g></svg>',
+  whistle:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45" aria-hidden="true"><g transform="translate(-.5 -1.5)" stroke-linejoin="round" stroke-linecap="round"><circle cx="9" cy="15" r="3.5" fill="none" stroke="#000" stroke-width="2"/><path d="M18 16h21a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H28.5A11 11 0 1 1 18 16z" fill="#000" stroke="#000" stroke-width="1.5"/><path d="M11.5 27a6.5 6.5 0 0 1 6.5-6.5" fill="none" stroke="#fff" stroke-width="1.5"/><path d="M23 19.5h4.5" stroke="#fff" stroke-width="2"/></g></svg>'};
+const menuIco=k=>{const v=MENU_ICO[k]||'',T=(PIECE_SHAPES.find(x=>x.id===PIECE_SHAPE)||{}).tint;return T?v.replace(/fill="#000"/g,`fill="${T}"`):v;};
 function frTopBadge(){const b=$('frTopB');if(b)b.innerHTML=friendBadge();const t=$('frTop');if(t){const l='Friends'+(FRS.incoming.length?` (${friendSummary()})`:'');t.title=l;t.setAttribute('aria-label',l);}}
 /* ================= TITLES: BM, GL, GM and SM, shown next to players' names ================= */
 const TITLES=[
@@ -3875,8 +3880,8 @@ function renderHome(){
         <button class="hbtn" data-a="friend">${icon('P')}<span><b>Pass &amp; play</b><small>2 players taking turns on this screen</small></span></button>
         <h4 class="mhead">Learn</h4>
         <div class="hpair">
-          <button class="hbtn sm" data-a="puzzles"><span class="hic lt">${pieceHTML('n')}</span><span><b>Puzzles</b><small>${(()=>{const A=acad();return A.n?`Rating ${A.pr} · ${A.n} solved`:'Random puzzles at your level';})()}</small></span></button>
-          <button class="hbtn sm" data-a="coaches"><span class="hic lt cimg"><img src="${MILLER_CUT}" alt=""></span><span><b>Coaches</b><small>${coachOf()?'Your coach: '+coachOf().name:'Pick a coach'}</small></span></button>
+          <button class="hbtn sm" data-a="puzzles"><span class="hic lt">${menuIco('puzzle')}</span><span><b>Puzzles</b><small>${(()=>{const A=acad();return A.n?`Rating ${A.pr} · ${A.n} solved`:'Random puzzles at your level';})()}</small></span></button>
+          <button class="hbtn sm" data-a="coaches"><span class="hic lt">${menuIco('whistle')}</span><span><b>Coaches</b><small>${coachOf()?'Your coach: '+coachOf().name:'Pick a coach'}</small></span></button>
           <button class="hbtn sm" data-a="how"><span class="hic lt">${pieceHTML('p')}</span><span><b>How to play</b><small>Coach, crowns, ranks</small></span></button>
         </div>
         <h4 class="mhead">Progress</h4>
