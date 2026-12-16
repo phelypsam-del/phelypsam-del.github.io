@@ -13,13 +13,15 @@ let auth = null, db = null, fb = {};
 // The browser scrambles the password (100k rounds of PBKDF2, salted with the username) before sending it.
 const ACCT_API = 'https://knightfall-accounts.phelypsam.workers.dev';
 let cfUser = null, fbUser = null;
+// players who picked their own picture for the game (by account id)
+const PHOTO_FOR = { Kar3kVVyuGSpkSsn09AijAJsglw2: new URL('avatars/chesschess.webp', import.meta.url).href };
 const cfMake = u => ({ uid: 'cf_' + u.id, name: u.name, username: u.name, photo: '', email: '@' + u.name, anon: false, cf: true });
 function setUser(u) {
   const g = u && ((u.providerData || []).find(p => p.providerId === 'google.com') || (u.providerData || []).find(p => p.providerId === 'apple.com'));
   const pw = u && (u.providerData || []).some(p => p.providerId === 'password');
   const uname = pw ? (u.displayName || String(u.email || '').split('@')[0]) : null;
   let claimed = null; try { claimed = u ? localStorage.getItem('hf_uname_' + u.uid) : null; } catch (e) {}
-  fbUser = u ? { uid: u.uid, name: claimed || uname || u.displayName || (g && g.displayName) || 'Player', photo: u.photoURL || (g && g.photoURL) || '',
+  fbUser = u ? { uid: u.uid, name: claimed || uname || u.displayName || (g && g.displayName) || 'Player', photo: PHOTO_FOR[u.uid] || u.photoURL || (g && g.photoURL) || '',
     email: pw ? '@' + uname : (u.email || (g && g.email) || ''), anon: !!u.isAnonymous, username: uname || undefined } : null;
   state.user = cfUser || fbUser;
   if (u && !u.isAnonymous) claimUsername(u, uname || (g && g.displayName) || u.displayName || '');
@@ -282,7 +284,7 @@ async function fetchFirebaseLeaderboard(n) {
   if (!db) throw new Error(state.error || 'not-ready');
   const q = fb.query(fb.collection(db, 'leaderboard'), fb.orderBy('rating', 'desc'), fb.limit(n));
   const snap = await fb.getDocs(q);
-  return snap.docs.map(d => ({ uid: d.id, ...d.data() }));
+  return snap.docs.map(d => { const x = { uid: d.id, ...d.data() }; if (PHOTO_FOR[d.id]) x.photo = PHOTO_FOR[d.id]; return x; });
 }
 async function fetchAccountLeaderboard(n) { // username (non-Google) accounts, kept on Cloudflare
   const r = await fetch(`${ACCT_API}/leaderboard?n=${n}`);
