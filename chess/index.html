@@ -3014,7 +3014,7 @@ $('resignBtn').onclick=()=>{
   if(!S.human||S.over)return;
   const b=$('resignBtn');
   if(!b.classList.contains('warn')){b.textContent='Confirm?';b.classList.add('warn');resignTimer=setTimeout(resetResign,3000);return;}
-  resetResign();if(S.net)netSend({t:'resign'});endGame(S.local?{type:'resign',winner:G.w?'b':'w',loser:G.w?'w':'b'}:{type:'resign',winner:aiSide()});
+  resetResign();if(S.net)netFinal({t:'resign'});endGame(S.local?{type:'resign',winner:G.w?'b':'w',loser:G.w?'w':'b'}:{type:'resign',winner:aiSide()});
 };
 /* ---- input: click-to-move and drag-and-drop ---- */
 let D=null; // active drag
@@ -4499,6 +4499,24 @@ const NET={pc:null,dc:null,role:null,peer:'Friend',open:false,myRematch:false,th
 const myNetName=()=>(PROFILE&&PROFILE.name?PROFILE.name.split(' ')[0]:store.get('netName',''))||'Player';
 function netReset(){try{NET.dc&&NET.dc.close();}catch(e){}try{NET.pc&&NET.pc.close();}catch(e){}Object.assign(NET,{pc:null,dc:null,role:null,open:false,myRematch:false,theirRematch:false,step:'idle',err:null});}
 const netSend=o=>{if(typeof ONLINE!=='undefined'&&ONLINE.p2p){try{P2P.conn&&P2P.conn.open&&P2P.conn.send(o);}catch(e){}return;}if(typeof ONLINE!=='undefined'&&ONLINE.code&&ONLINE.started&&OL()){OL().send(ONLINE.code,{...o,from:OL().uid(),id:Math.random().toString(36).slice(2)}).catch(()=>{});return;}};
+/* "I lost" messages (resign, idle) must reach the other player, or their side later calls it a lost connection.
+   On a direct connection: resend until they confirm, and reconnect for it if the line drops right then. */
+const NETFIN={msg:null,gid:null,t:0,iv:null};
+const netFinPending=()=>!!(NETFIN.msg&&NETFIN.gid===S.gid&&typeof ONLINE!=='undefined'&&ONLINE.p2p&&Date.now()-NETFIN.t<45000);
+function netFinDone(){clearInterval(NETFIN.iv);NETFIN.msg=null;NETFIN.iv=null;}
+function netSendFin(){if(!netFinPending())return;try{P2P.conn&&P2P.conn.open&&P2P.conn.send(NETFIN.msg);}catch(e){}}
+function netFinal(o){
+  const msg={...o,fin:1,s:S.human,mv:encMoves()};
+  if(!(typeof ONLINE!=='undefined'&&ONLINE.p2p)){netSend(msg);return;}
+  netFinDone();Object.assign(NETFIN,{msg,gid:S.gid,t:Date.now()});netSendFin();
+  NETFIN.iv=setInterval(()=>{if(!netFinPending())netFinDone();else netSendFin();},1500);
+}
+function netFinOk(msg){ // a repeated end message must be for this game, not a rematch that just started
+  if(!msg.fin)return true;
+  if(msg.s&&msg.s===S.human)return false;
+  if(typeof msg.mv==='string'){const a=msg.mv,b=encMoves();if(!(a.startsWith(b)||b.startsWith(a)))return false;}
+  return true;
+}
 // host decides colours and clock
 let netOpts={color:'w',mode:'casual'};
 function netStartFromHost(){
@@ -4510,6 +4528,7 @@ function netStartFromHost(){
   startNetGame(hc,netOpts.mode);
 }
 function startNetGame(color,mode){
+  netFinDone();
   REMOTE.name=NET.peer||'Friend';
   startGame(color,'remote',mode);
   S.net=true;S.friendly=!!ONLINE.friendly;if(ONLINE.p2p){S.online=true;$('onlineOv').classList.remove('on');}S.chat={text:`Connected to ${esc(REMOTE.name)}. Good luck!`};
@@ -4530,7 +4549,7 @@ setInterval(()=>{
     const left=Math.max(0,Math.ceil((IDLE_MS+IDLE_COUNT-el)/1000));
     let b=bar;if(!b){b=document.createElement('div');b.id='idleBar';document.body.appendChild(b);}
     if(b.dataset.n!==String(left)){b.dataset.n=left;b.innerHTML=`<b>Are you still there?</b> Make a move in <span>${left}</span> or you lose for inactivity.`;if(left>0)sfx('tick');}
-    if(el>=IDLE_MS+IDLE_COUNT){b.remove();if(S.net)netSend({t:'idle'});endGame({type:'idle',winner:opp});}
+    if(el>=IDLE_MS+IDLE_COUNT){b.remove();if(S.net)netFinal({t:'idle'});endGame({type:'idle',winner:opp});}
     return;}
   if(bar)bar.remove();
   // the other player went quiet for too long (they also see their own countdown)
@@ -4549,8 +4568,12 @@ function netRecv(msg){
       S.busy=false;beginHumanTurn();};
     if(typeof animateMove==='function'&&!homeOpen())animateMove(m,420,go);else go();
   }
-  else if(msg.t==='resign'){if(S.net&&!S.over)endGame({type:'resign',winner:S.human,them:true});}
-  else if(msg.t==='idle'){if(S.net&&!S.over)endGame({type:'idle',winner:S.human,them:true});}
+  else if(msg.t==='resign'||msg.t==='idle'){if(msg.fin&&ONLINE.p2p)netSend({t:'finack'});
+    if(!S.net||!netFinOk(msg))return;
+    if(S.over&&S.over.type==='abandon'&&!S.over.winner)S.over=null; // the connection was given up on, but the result got through after all
+    if(!S.over){if(msg.mv&&msg.mv.length>encMoves().length)netRecv({t:'sync',mv:msg.mv}); // play a last move this side missed
+      endGame({type:msg.t,winner:S.human,them:true});}}
+  else if(msg.t==='finack'){netFinDone();}
   else if(msg.t==='flag'){if(S.net&&!S.over){S.clock[msg.side]=0;endGame({type:'time',winner:msg.side==='w'?'b':'w',loser:msg.side});}}
   else if(msg.t==='rematch'){NET.theirRematch=true;
     if(NET.myRematch){if(NET.role==='host')netStartFromHost();}
@@ -5459,7 +5482,7 @@ function ghostMatch(){
 }
 function ghostLeave(){
   if(!S.ghost||S.ghostLeft)return;S.ghostLeft=true;
-  S.card={q:null,title:'Connection lost',text:`The connection to ${esc(GHOST.name)} dropped (they left the game). You can start a new game from the menu: Play online.`};
+  S.card={q:null,title:S.over?endText().title:'Game over',text:`${esc(GHOST.name)} has left. You can start a new game from the menu: Play online.`};
   if($('endOv').classList.contains('on'))$('rematchBtn').textContent='Rematch';render();
 }
 function ghostAfterGame(){ // what the other "player" does once the game is over
@@ -5492,19 +5515,20 @@ function p2pWire(conn){
       const color=ONLINE.myColor;netSend({t:'hi',name:myNetName(),cc:myCC(),ti:myTitles().join(','),r:store.get('rating',800),g:ONLINE.friendly?1:0});
       netOpts.mode=ONLINE.mode;netSend({t:'start',color:color==='w'?'b':'w',mode:ONLINE.mode});
       startNetGame(color,ONLINE.mode);sfx('start');render();}});
-  conn.on('close',()=>{if(conn===P2P.conn&&ONLINE.p2p&&ONLINE.started&&S.net&&!S.over)p2pReconnect();});
+  conn.on('close',()=>{if(conn===P2P.conn&&ONLINE.p2p&&ONLINE.started&&S.net&&(!S.over||netFinPending()))p2pReconnect();});
 }
 /* a dropped direct connection is often just a short Wi-Fi or mobile-data blip: try to reconnect for 25 seconds before calling it lost */
 const P2P_GRACE=25000;
 function p2pReconnect(){
   if(P2P.rc)return;const gid=S.gid,t0=Date.now();P2P.rc={gid,t0};
-  S.card={q:null,title:'Reconnecting…',text:`The connection to ${esc(NET.peer)} dropped for a moment. Reconnecting…`};S.busy=true;render();
-  const iAmGuest=ONLINE.role==='guest',done=ok=>{clearInterval(P2P.rcT);P2P.rc=null;if(S.gid!==gid||S.over)return;
+  if(!S.over){S.card={q:null,title:'Reconnecting…',text:`The connection to ${esc(NET.peer)} dropped for a moment. Reconnecting…`};S.busy=true;render();}
+  const iAmGuest=ONLINE.role==='guest',done=ok=>{clearInterval(P2P.rcT);P2P.rc=null;if(S.gid!==gid)return;
+    if(S.over){if(ok)netSendFin();return;} // the game ended (you resigned) while the line was down: just deliver that
     if(ok){S.busy=false;S.card={q:null,title:'Reconnected',text:`You're connected to ${esc(NET.peer)} again.`};netSend({t:'sync',mv:encMoves()});if(humanTurn())beginHumanTurn&&beginHumanTurn();render();}
     else netLost(true);};
   P2P.rcDone=done;
   const tryOnce=()=>{
-    if(S.gid!==gid||S.over||!ONLINE.p2p){done(false);return;}
+    if(S.gid!==gid||(S.over&&!netFinPending())||!ONLINE.p2p){done(false);return;}
     if(Date.now()-(P2P.rc?P2P.rc.t0:t0)>P2P_GRACE){done(false);return;}
     const pr=P2P.peer;if(!pr||pr.destroyed){return;}
     if(pr.disconnected){try{pr.reconnect();}catch(e){}return;}
@@ -5513,9 +5537,13 @@ function p2pReconnect(){
   };
   tryOnce();P2P.rcT=setInterval(tryOnce,3000);
 }
-function p2pAcceptReconnect(conn){ // the host side: the same player calling back mid-game
-  if(!P2P.rc||!ONLINE.started||conn.peer!==P2P.remoteId)return false;
-  conn.on('open',()=>{if(!P2P.rc)return;p2pWire(conn);NET.open=true;P2P.rcDone&&P2P.rcDone(true);});return true;
+function p2pAcceptReconnect(conn){ // the host side: the same player calling back mid-game (maybe before this side noticed the drop)
+  if(!ONLINE.started||conn.peer!==P2P.remoteId||!S.net||!(P2P.rc||!S.over||netFinPending()))return false;
+  conn.on('open',()=>{const old=P2P.conn;
+    if(P2P.rc){p2pWire(conn);NET.open=true;P2P.rcDone&&P2P.rcDone(true);}
+    else{p2pWire(conn);NET.open=true;if(old&&old!==conn)try{old.close();}catch(e){}
+      if(!S.over)netSend({t:'sync',mv:encMoves()});else netSendFin();}});
+  return true;
 }
 function p2pOpenPeer(id){return new Promise((res,rej)=>{const pr=new Peer(id,{debug:0});let ok=false;
   pr.on('open',()=>{ok=true;res(pr);});
@@ -6016,7 +6044,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-16b';
+const GAME_VERSION='2026-12-16c';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
