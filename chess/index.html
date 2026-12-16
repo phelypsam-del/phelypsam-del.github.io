@@ -522,8 +522,6 @@ html:not([data-menu-theme="gold"]) .ktitle{background:linear-gradient(180deg,col
 /* ===== menu polish: soft blurred background, hover lift + glow, opening fade-in, shinier profile card ===== */
 .home{--hg:color-mix(in srgb,var(--accent) 50%,transparent)}
 html[data-menu-theme="gold"] .home{--hg:rgba(240,195,90,.5)}
-.hflayer{filter:blur(4px);transform:translateZ(0)}
-@media(max-width:600px){.hflayer{filter:blur(3px)}}
 .home .hbtn,.home .pcard,.home .chal{transition:transform .25s cubic-bezier(.2,.8,.3,1.25),box-shadow .25s ease,background .15s,border-color .15s}
 @media(hover:hover){
   .home .hbtn:hover{transform:translateY(-3px);box-shadow:0 12px 24px rgba(0,0,0,.38),0 0 0 1px var(--hg),0 0 20px color-mix(in srgb,var(--hg) 70%,transparent)}
@@ -561,7 +559,7 @@ html:not([data-menu-theme="gold"]) .pcard .prog .bar{background:linear-gradient(
   .rank.big::after,.pcard .prog .bar i::after{animation:none;display:none}
 }
 /* a dragged piece sways as it follows the pointer (angle set by the sway spring in JS) */
-.pc.ghost .sway{display:block;width:100%;height:100%;transform:rotate(var(--sw,0deg));transform-origin:50% 12%}
+.pc.ghost .sway{display:block;width:100%;height:100%;transform:rotate(var(--sw,0deg));transform-origin:50% 5%}
 .lk-mt{grid-template-columns:1fr 1fr;padding:6px;gap:4px}.lk-mt i{border-radius:4px}
 .credits{font-size:14px;line-height:1.5;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:24px}
 .credits p{margin:0 0 10px}.credits b{color:var(--text)}.credits dl{margin:0;display:grid;grid-template-columns:minmax(120px,190px) 1fr;gap:6px 14px}
@@ -3361,9 +3359,9 @@ function swayFeed(x){
 function swayTick(now){
   SWAY.raf=0;const g=SWAY.g;if(!D||D.ghost!==g||!g.isConnected){SWAY.g=null;return;}
   const f=Math.min(3,(now-(SWAY.lf||now))/16.67)||1;SWAY.lf=now;
-  if(now-SWAY.lt>40)SWAY.vx*=Math.pow(.8,f); // the pointer stopped: ease the lean away
-  const target=Math.max(-20,Math.min(20,SWAY.vx*15));
-  SWAY.v+=((target-SWAY.a)*.13-SWAY.v*.24)*f;SWAY.a+=SWAY.v*f;
+  if(now-SWAY.lt>50)SWAY.vx*=Math.pow(.86,f); // the pointer stopped: ease the lean away
+  const target=Math.max(-40,Math.min(40,SWAY.vx*30));
+  SWAY.v+=((target-SWAY.a)*.12-SWAY.v*.12)*f;SWAY.a+=SWAY.v*f;
   g.style.setProperty('--sw',SWAY.a.toFixed(2)+'deg');
   if(Math.abs(SWAY.a)>.05||Math.abs(SWAY.v)>.05||Math.abs(SWAY.vx)>.002)SWAY.raf=requestAnimationFrame(swayTick);
   else{SWAY.a=SWAY.v=SWAY.vx=0;g.style.setProperty('--sw','0deg');}
@@ -6424,7 +6422,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-16p';
+const GAME_VERSION='2026-12-16q';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
