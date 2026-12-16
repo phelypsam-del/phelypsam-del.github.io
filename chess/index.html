@@ -2344,12 +2344,16 @@ function jxPackMaybe(){
 }
 function jxPackCSS(){
   if(document.getElementById('jxCss'))return;const st=document.createElement('style');st.id='jxCss';
-  st.textContent=`#jxPack{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;background:rgba(6,8,10,.78);backdrop-filter:blur(3px);animation:jxIn .25s ease}
-#jxPack .jxb{width:min(360px,92vw);background:linear-gradient(#1b1f24,#101317);border:1px solid #3fd13a55;border-radius:16px;padding:16px 16px 14px;color:#eee;text-align:center;box-shadow:0 20px 60px #000a,0 0 40px #3fd13a22}
+  st.textContent=`#jxPack{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,#2a3a52 0,#121a26 38%,#05070b 78%);animation:jxIn .25s ease}
+#jxPack::before{content:'';position:absolute;left:50%;top:42%;width:170vmax;height:170vmax;margin:-85vmax 0 0 -85vmax;background:repeating-conic-gradient(from 0deg,#ffb5470f 0 6deg,transparent 6deg 18deg);animation:jxSpin 24s linear infinite;pointer-events:none}
+#jxPack::after{content:'';position:absolute;inset:0;background:radial-gradient(circle at 20% 80%,#ff8a2a22 0,transparent 30%),radial-gradient(circle at 80% 20%,#5f8bd622 0,transparent 35%),linear-gradient(transparent 60%,#000a);pointer-events:none}
+#jxPack .jxe{position:absolute;bottom:-10px;width:4px;height:4px;border-radius:50%;background:#ffb547;box-shadow:0 0 8px #ff8a2a;opacity:0;animation:jxEmber linear infinite;pointer-events:none}
+#jxPack .jxb{position:relative;z-index:1;width:min(380px,92vw);background:linear-gradient(#141a22cc,#0a0d12dd);border:1px solid #ffb54744;border-radius:16px;padding:16px 16px 14px;color:#eee;text-align:center;box-shadow:0 20px 60px #000a,0 0 40px #3fd13a22}
 #jxPack .jxh{display:flex;align-items:center;gap:10px;text-align:left}#jxPack .jxh img{width:44px;height:44px;border-radius:50%;border:2px solid #3fd13a}
 #jxPack .jxh b{display:block;font-size:16px}#jxPack .jxh small{color:#aab}
-#jxPack .jxs{position:relative;height:170px;margin:12px 0 6px;display:flex;align-items:center;justify-content:center}
-#jxPack .jxc{width:130px;height:130px;animation:jxShake .16s linear infinite;filter:drop-shadow(0 0 14px #ffb54788)}
+#jxPack .jxs{position:relative;height:200px;margin:12px 0 6px;display:flex;align-items:center;justify-content:center}
+#jxPack .jxc{width:170px;height:164px;animation:jxShake .16s linear infinite;filter:drop-shadow(0 0 18px #ff8a2a77)}
+#jxPack .jxcore{animation:jxPulse .5s ease-in-out infinite alternate}
 #jxPack.go .jxc{animation:jxPop .35s ease forwards}
 #jxPack .jxf{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,#fff 0,#ffd36b 25%,transparent 65%);opacity:0;pointer-events:none}
 #jxPack.go .jxf{animation:jxFlash .7s ease}
@@ -2361,10 +2365,10 @@ function jxPackCSS(){
 #jxPack .jxy{font-weight:800;font-size:22px;letter-spacing:.02em;color:#ff5a4e;min-height:30px;margin:4px 0 10px;transform:scale(0)}#jxPack.said .jxy{animation:jxYell .35s ease forwards}
 body.jxQuake{animation:jxQuake .09s linear infinite}
 @keyframes jxQuake{0%{transform:translate(0,0)}25%{transform:translate(-7px,4px) rotate(-.4deg)}50%{transform:translate(6px,-5px)}75%{transform:translate(-5px,-3px) rotate(.4deg)}100%{transform:translate(0,0)}}
-@keyframes jxIn{from{opacity:0}}@keyframes jxShake{0%{transform:rotate(-4deg)}50%{transform:rotate(4deg) translateY(-2px)}100%{transform:rotate(-4deg)}}
+@keyframes jxIn{from{opacity:0}}@keyframes jxSpin{to{transform:rotate(360deg)}}@keyframes jxPulse{to{opacity:.55}}@keyframes jxEmber{10%{opacity:.9}100%{transform:translate(var(--dx),-105vh);opacity:0}}@keyframes jxShake{0%{transform:rotate(-4deg)}50%{transform:rotate(4deg) translateY(-2px)}100%{transform:rotate(-4deg)}}
 @keyframes jxPop{to{transform:scale(1.5);opacity:0}}@keyframes jxFlash{0%{opacity:0;transform:scale(.4)}30%{opacity:1}100%{opacity:0;transform:scale(1.6)}}
 @keyframes jxCard{to{opacity:1;transform:none}}@keyframes jxYell{60%{transform:scale(1.25)}to{transform:scale(1)}}
-@media (prefers-reduced-motion:reduce){#jxPack .jxc{animation:none}}`;
+@media (prefers-reduced-motion:reduce){#jxPack .jxc,#jxPack::before,#jxPack .jxe{animation:none}}`;
   document.head.appendChild(st);
 }
 function jxQuake(ms){   // shakes the whole screen
@@ -2374,17 +2378,32 @@ function jxQuake(ms){   // shakes the whole screen
 function jxPackShow(){
   jxPackCSS();const old=document.getElementById('jxPack');if(old)old.remove();
   const it=JX_ITEMS[Math.floor(Math.random()*JX_ITEMS.length)],rc=it.r==='Uncommon'?'#4fbf5a':'#9aa3ad';
-  const crate=`<svg class="jxc" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="jxg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a525c"/><stop offset="1" stop-color="#20252b"/></linearGradient>
-    <radialGradient id="jxr"><stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#ff9a1f"/></radialGradient></defs>
-    <path d="M50 4l40 22v48L50 96 10 74V26z" fill="url(#jxg)" stroke="#11151a" stroke-width="3"/><path d="M10 26l40 22 40-22M50 48v48" fill="none" stroke="#0006" stroke-width="2"/>
-    <path d="M18 34l8 4M18 44l8 4M74 38l8-4M74 48l8-4" stroke="#ffb547" stroke-width="3" stroke-linecap="round"/>
-    <circle cx="50" cy="46" r="17" fill="url(#jxr)" stroke="#fff6" stroke-width="2"/>
-    <path d="M44 56h14l-1-4c-1-4 1-8 3-11 1-4-2-9-7-10l-3-3-1 3c-4 1-8 5-9 9l4 1 3-2-4 7c0 2 1 3 3 3l3-3c1 3-1 6-5 10z" fill="#3a2a10"/></svg>`;
+  const crate=`<svg class="jxc" viewBox="0 0 112 108" aria-hidden="true"><defs>
+    <linearGradient id="jxt" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5d6672"/><stop offset="1" stop-color="#2c323a"/></linearGradient>
+    <linearGradient id="jxl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#363d46"/><stop offset="1" stop-color="#15191e"/></linearGradient>
+    <linearGradient id="jxrt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#262c33"/><stop offset="1" stop-color="#0d1013"/></linearGradient>
+    <linearGradient id="jxo" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff7a1a"/><stop offset=".5" stop-color="#ffd27a"/><stop offset="1" stop-color="#ff7a1a"/></linearGradient>
+    <radialGradient id="jxr"><stop offset="0" stop-color="#fff3c4"/><stop offset=".45" stop-color="#ffb02e"/><stop offset="1" stop-color="#ff6a00" stop-opacity="0"/></radialGradient>
+    <filter id="jxgl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+    <ellipse cx="56" cy="98" rx="40" ry="6" fill="#000" opacity=".55"/>
+    <path d="M14 36L56 20l42 16-42 16z" fill="url(#jxt)" stroke="#0a0c0f" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M14 36l42 16v42L14 78z" fill="url(#jxl)" stroke="#0a0c0f" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M56 52l42-16v42L56 94z" fill="url(#jxrt)" stroke="#0a0c0f" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M26 31.5l42 16M44 25l42 16" stroke="#1a1f25" stroke-width="3"/><path d="M26 31.5l42 16M44 25l42 16" stroke="#7a8592" stroke-width=".8" opacity=".6"/>
+    <g filter="url(#jxgl)" fill="none" stroke-linecap="round"><path d="M14 45l42 16 42-16" stroke="url(#jxo)" stroke-width="2.6"/>
+    <path d="M56 61v31" stroke="#ff9a2a" stroke-width="1.6" opacity=".8"/><path d="M14 36L56 20l42 16" stroke="#ffb547" stroke-width="1" opacity=".55"/></g>
+    <path d="M14 36l7 2.7v41.6L14 78zM91 38.7l7-2.7v42l-7 2.7zM52 50.5l4 1.5 4-1.5v43.5l-4 1.5-4-1.5z" fill="#0b0d10" opacity=".85"/>
+    <g fill="#9aa4b0"><circle cx="17.5" cy="50" r="1.2"/><circle cx="17.5" cy="72" r="1.2"/><circle cx="94.5" cy="50" r="1.2"/><circle cx="94.5" cy="72" r="1.2"/></g>
+    <rect x="30" y="47" width="10" height="5" rx="1" transform="skewY(21)" fill="#20252b" stroke="#ff9a2a" stroke-width=".8"/>
+    <circle cx="77" cy="66" r="13" fill="url(#jxr)" class="jxcore"/>
+    <path d="M73.5 73h8l-.6-2.3c-.5-2.3.6-4.6 1.7-6.3.6-2.3-1.1-5.1-4-5.7l-1.7-1.7-.6 1.7c-2.3.6-4.6 2.9-5.1 5.1l2.3.6 1.7-1.1-2.3 4c0 1.1.6 1.7 1.7 1.7l1.7-1.7c.6 1.7-.6 3.4-2.9 5.7z" fill="#3a2208"/>
+    <path d="M33 70l9 3.4M33 76l9 3.4" stroke="#ff9a2a" stroke-width="1.4" stroke-linecap="round" opacity=".7"/></svg>`;
   const ov=document.createElement('div');ov.id='jxPack';ov.setAttribute('role','dialog');ov.setAttribute('aria-label','Jynxi opens a pack');
   ov.innerHTML=`<div class="jxb"><div class="jxh"><img src="${FACES.jynxi.normal}" alt="Jynxi"><div><b>Jynxi is opening a pack</b></div></div>
     <div class="jxs">${crate}<div class="jxf"></div><div class="jxi" style="--rc:${rc}"><svg viewBox="0 0 64 64" aria-hidden="true">${JX_ICO[it.i]}</svg><em>${it.r}</em><b>${it.n}</b><small>${it.k}</small></div></div>
     <div class="jxw">Black Ice… Black Ice… come on…</div><div class="jxy">&nbsp;</div>
     <button class="btn pri" type="button" id="jxBack">Back to the game</button></div>`;
+  for(let i=0;i<18;i++){const e=document.createElement('i');e.className='jxe';e.style.left=(Math.random()*100)+'%';e.style.setProperty('--dx',(Math.random()*80-40)+'px');e.style.animationDuration=(4+Math.random()*5)+'s';e.style.animationDelay=(-Math.random()*8)+'s';ov.appendChild(e);}
   document.body.appendChild(ov);
   const clk=S.mode&&S.mode.t&&S.clockOn;if(clk)S.clockOn=false;
   const close=()=>{if(!ov.isConnected)return;ov.remove();document.removeEventListener('keydown',esc_);if(clk&&!S.over){S.clockOn=true;S.tickLast=performance.now();}
@@ -6341,7 +6360,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-16n';
+const GAME_VERSION='2026-12-16o';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
