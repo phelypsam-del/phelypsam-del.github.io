@@ -2247,6 +2247,27 @@ function animateMove(m,dur0,done){
     requestAnimationFrame(step);
   },dur0>500?170:90);
 }
+/* ---- online opponents: how they take a lost game, and the odd really good move ---- */
+// grit: 'never' plays on to the end, 'stubborn' only gives up when it's truly hopeless, 'quick' resigns like before
+function ghostTemper(B,sloppy){const x=Math.random();
+  B.grit=B.chuck?(x<.6?'stubborn':'never'):sloppy?(x<.6?'never':'stubborn'):(x<.3?'never':x<.75?'stubborn':'quick');
+  B.spark=B.chuck?.1:sloppy?.05:.07; // chance per move of finding the best move they can see
+  return B;}
+function ghostSpark(B){
+  if(S.hist.length<8)return false; // openings come from what they know anyway
+  const p=(B.spark||.07)*((S.gScore||0)<-250?2:1); // a player who's behind digs deeper
+  return Math.random()<p;}
+const ghostSharp=B=>({...B,depth:Math.min(4,Math.max(3,(B.depth||1)+1)),noise:0,rand:0,book:0,aggr:null});
+function ghostResigns(B,score){
+  S.gScore=score;
+  if(score>-700){S.gLost=0;return false;}
+  S.gLost=(S.gLost||0)+1; // moves in a row they've seen themselves losing badly
+  const n=S.hist.length,mated=score<=-(MATE-200),g=B.grit||'stubborn';
+  if(g==='never')return false;
+  if(g==='quick')return n>24&&S.gLost>=2&&Math.random()<.25;
+  if(mated)return Math.random()<.35;                      // stubborn: may give up once mate is coming
+  return n>40&&score<-1200&&S.gLost>=4&&Math.random()<.12; // or when it's been hopeless for a while
+}
 function botSearch(B){
   const ms=order(legal(false));
   const bm=B.book&&Math.random()<B.book?bookMove(ms):null;
@@ -2482,7 +2503,7 @@ function aiTurn(){
       sfThink(ms).then(r=>{if(S.gid!==gid||S.aiTok!==tok||S.over)return;S.sfPick=r||{none:true};aiTurn();});return;
     }
     const t0=performance.now(),pick=S.sfPick;S.sfPick=null;
-    let{move,score,book}=pick&&pick.move?{move:pick.move,score:pick.score,book:false}:botSearch(B);
+    let{move,score,book}=pick&&pick.move?{move:pick.move,score:pick.score,book:false}:botSearch(B.ghost&&ghostSpark(B)?ghostSharp(B):B);
     let gSac=false,wSac=false;
     if(B.witty&&!wittySacked()){const w=wittyPlan(score);if(w){move=w.move;score=w.score;book=false;wSac=!!w.sac;}}
     if(B.gotham&&!gothamSacked()){const r=gothamFindSac();if(r){move=r.move;score=r.score;book=false;gSac=true;}else if(!book&&S.hist.length>=6){const p=gothamRookPrep(score);if(p){move=p.move;score=p.score;}}}
@@ -2492,7 +2513,7 @@ function aiTurn(){
         const f=sqi(want[0]),t=sqi(want[1]),bm=legal(false).find(x=>x.from===f&&x.to===t);
         if(bm){move=bm;book=false;make(bm);score=-qs(-INF,INF,0);unmake(bm);hBong=up(G.b[f])==='K';}else S.bong=false;}}
     if(B.gpt){const h=gptHallucinate();if(h){gptPlay(h,gid,tok);return;}}
-    if(B.ghost&&score<-700&&S.hist.length>24&&Math.random()<.3){S.busy=false;setTimeout(()=>{if(S.gid===gid&&!S.over)endGame({type:'resign',winner:S.human,them:true});},1200+Math.random()*2500);return;}
+    if(B.ghost&&ghostResigns(B,score)){S.busy=false;setTimeout(()=>{if(S.gid===gid&&!S.over)endGame({type:'resign',winner:S.human,them:true});},1200+Math.random()*2500);return;}
     const lm=legal(false);const aiW=G.w;const sanStr=san(move,lm);
     const others=order(lm.slice()).filter(m=>!(m.from===move.from&&m.to===move.to));
     const pool=others.slice(0,8).sort(()=>Math.random()-.5);
@@ -5453,8 +5474,8 @@ function chuckAt(t){return Math.max(1550,Math.min(1600,Math.round(1575+19*Math.s
 const CHUCK={name:'chuckisurmom',get rating(){return chuckAt(Date.now()/60000);}};
 const chuckRow=()=>({id:'chuck',name:CHUCK.name,col:'#c9a64a',bot:true,chuck:true,rating:CHUCK.rating,delta:CHUCK.rating-chuckAt(Date.now()/60000-15),games:fakeMeta({id:'chuck'}).games,crowns:24});
 function chuckBot(){const V=BOTS.find(b=>b.id==='viktor')||BOTS[4],q=[''];
-  return {id:'ghost',ghost:true,chuck:true,rid:'chuck',name:CHUCK.name,elo:CHUCK.rating,col:REMOTE.col,tag:'Online player',depth:V.depth,noise:V.noise*.85,rand:0,book:1,aggr:V.aggr,
-    think:[900,3600],lines:QUIET_LINES};}
+  return ghostTemper({id:'ghost',ghost:true,chuck:true,rid:'chuck',name:CHUCK.name,elo:CHUCK.rating,col:REMOTE.col,tag:'Online player',depth:V.depth,noise:V.noise*.85,rand:0,book:1,aggr:V.aggr,
+    think:[900,3600],lines:QUIET_LINES},false);}
 function chuckIsTop(){try{const t=worldRows(WORLD.real)[0];return!!t&&t.id==='chuck'&&!t.real;}catch(e){return true;}}
 // who's #1: chuck stays on top unless a real player has beaten him AND passed his rating
 function worldRows(real){
@@ -5491,14 +5512,14 @@ function strengthFor(R){
 }
 function ghostFromPick(pick,elo){
   if(pick&&pick.sloppy){const z=pick.slop; // a beginner: shallow, noisy, and often just plays something random
-    return {id:'ghost',ghost:true,rid:pick.id,name:pick.name,elo,col:REMOTE.col,tag:'Online player',
-      depth:1,noise:260+z*180,rand:.2+z*.18,book:0,aggr:.4+z*.4,think:[500+Math.random()*700,2200+Math.random()*3000],lines:QUIET_LINES};}
+    return ghostTemper({id:'ghost',ghost:true,rid:pick.id,name:pick.name,elo,col:REMOTE.col,tag:'Online player',
+      depth:1,noise:260+z*180,rand:.2+z*.18,book:0,aggr:.4+z*.4,think:[500+Math.random()*700,2200+Math.random()*3000],lines:QUIET_LINES},true);}
   const st=strengthFor(elo);
   const cols=['#5b8fd0','#d0795b','#6fb37d','#a777c9','#c9a64a','#5bb6c9','#c95b7e','#8a9a5b'];
-  return {id:'ghost',ghost:true,rid:pick?pick.id:null,name:pick?pick.name:ghostName(),elo,col:REMOTE.col,tag:'Online player',
+  return ghostTemper({id:'ghost',ghost:true,rid:pick?pick.id:null,name:pick?pick.name:ghostName(),elo,col:REMOTE.col,tag:'Online player',
     depth:st.depth,noise:st.noise*(.94+Math.random()*.12),rand:st.rand,book:st.book,aggr:null,
     think:[700+Math.random()*600,2600+Math.random()*3400],
-    lines:QUIET_LINES};
+    lines:QUIET_LINES},false);
 }
 function ghostStart(side,mode){
   startGame(side,'ghost',mode);
@@ -6078,7 +6099,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-16e';
+const GAME_VERSION='2026-12-16f';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
