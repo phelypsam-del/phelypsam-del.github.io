@@ -5018,10 +5018,11 @@ function openProfile(key){
   }else if(key&&key.uid){ // a real signed-in player
     const isTop=top===rows.find(x=>x.uid===key.uid);
     h=`<div class="phead">${key.photo?`<span class="av big"><img src="${esc(key.photo)}" alt="" referrerpolicy="no-referrer"></span>`:avatar({id:'u'+key.uid,name:key.name||'?',col:'#6b5a3e'})}
-      <div class="pid"><h2>${esc(key.name||'Player')}${flagHTML(rowCC({...key,real:true}))}${profBadges({beatChuck:key.chuck},rowTitles({...key,real:true},isTop))}</h2>${rankBadge(key.rating||800)}${(pr=>pr.known?`<small><i class="odot ${pr.online?'on':''}"></i><span>${LIVE_REAL[key.uid]?'Playing a game now':pr.online?'Online now':pr.ago!=null?'Last seen '+agoText(pr.ago)+' ago':'Offline'}</span></small>`:'')(realPresence(key.uid))}${LIVE_REAL[key.uid]?`<button class="btn sm lvbtn" data-watch="1"><span class="bdg live"><i></i>LIVE</span> Watch</button>`:''}${friendBtns(pkey({uid:key.uid}),key.name||'Player')}</div><div class="prt"><b>${key.rating||800}</b><small>rating</small></div></div>
+      <div class="pid"><h2>${esc(key.name||'Player')}${flagHTML(rowCC({...key,real:true}))}${profBadges({beatChuck:key.chuck},rowTitles({...key,real:true},isTop))}</h2>${rankBadge(key.rating||800)}<small id="pPres">${presInner(key.uid)}</small>${LIVE_REAL[key.uid]?`<button class="btn sm lvbtn" data-watch="1"><span class="bdg live"><i></i>LIVE</span> Watch</button>`:''}${friendBtns(pkey({uid:key.uid}),key.name||'Player')}</div><div class="prt"><b>${key.rating||800}</b><small>rating</small></div></div>
       <div class="ptiles"><div><b>${key.games||0}</b><small>Games</small></div><div><b>${key.crowns||0}</b><small>Crowns</small></div><div><b>#${rows.indexOf(rows.find(x=>x.uid===key.uid))+1}</b><small>World rank</small></div></div>
       <h3>Recent matches</h3><div id="pubHist"><div class="empty searching"><div class="spin"></div><span>Loading match history…</span></div></div>`;
     const uid=key.uid;PROF_OWNER=key.name||'Player';
+    presLookup(uid); // online / offline shows for every player, not only friends
     setTimeout(async()=>{
       let html;
       try{const CCx=window.ChessCoach;if(!CCx.fetchHistory)throw 0;
@@ -5318,9 +5319,22 @@ function friendBtns(k,name){
 }
 const friendBadge=()=>FRS.incoming.length?`<span class="nbadge">${FRS.incoming.length}</span>`:'';
 function friendSummary(){const n=FRD().bots.length+FRS.friends.length;return FRS.incoming.length?`${FRS.incoming.length} friend request${FRS.incoming.length>1?'s':''}`:n?`${n} friend${n>1?'s':''}`:'Follow & challenge players';}
-// a real friend counts as online while their game is open (it checks in every 10 s)
-function realPresence(uid){const f=FRS.friends.find(x=>x.uid===uid);if(!f||!f.seen)return{known:!!f,online:!!LIVE_REAL[uid],ago:null};
-  const ago=Math.max(0,Date.now()+(FRS.skew||0)-f.seen);return{known:true,online:!!LIVE_REAL[uid]||ago<45000,ago};}
+// a real player counts as online while their game is open (it checks in every 10 s).
+// Friends come with the friends list; anyone else is looked up when you open their profile (PSEEN).
+const PSEEN={};
+function realPresence(uid){const f=FRS.friends.find(x=>x.uid===uid);
+  if(f&&f.seen){const ago=Math.max(0,Date.now()+(FRS.skew||0)-f.seen);return{known:true,online:!!LIVE_REAL[uid]||ago<45000,ago};}
+  const P=PSEEN[uid];
+  if(P&&P.ok){if(!P.seen)return{known:true,online:!!LIVE_REAL[uid],ago:null};const ago=Math.max(0,Date.now()+P.skew-P.seen);return{known:true,online:!!LIVE_REAL[uid]||ago<45000,ago};}
+  return{known:!!f||!!LIVE_REAL[uid],online:!!LIVE_REAL[uid],ago:null};}
+function presInner(uid){const pr=realPresence(uid);if(!pr.known)return'';
+  return`<i class="odot ${pr.online?'on':''}"></i><span>${LIVE_REAL[uid]?'Playing a game now':pr.online?'Online now':pr.ago!=null?'Last seen '+agoText(pr.ago)+' ago':'Offline'}</span>`;}
+function presLookup(uid){ // ask the server when this player's game last checked in, then update the profile's status line
+  const C=window.ChessCoach;if(!uid||!C||!C.social||!myAcct())return;
+  const P=PSEEN[uid];if(P&&P.ok&&Date.now()-P.at<15000)return;
+  C.social('seen',{to:uid}).then(r=>{if(!r||!('seen' in r))return;
+    PSEEN[uid]={ok:true,seen:r.seen||null,skew:r.now?r.now-Date.now():0,at:Date.now()};
+    const el=$('pPres');if(el&&PROF_KEY&&PROF_KEY.uid===uid)el.innerHTML=presInner(uid);}).catch(()=>{});}
 const agoText=ms=>{const m=Math.max(1,Math.round(ms/60000));return m<60?m+'m':m<2880?Math.round(m/60)+'h':Math.round(m/1440)+'d';};
 function playerOf(k){ // what we know about a player right now
   if(k.startsWith('r:')){const id=k.slice(2);let M=null;try{M=fakeMeta({id});}catch(e){}
@@ -6422,7 +6436,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-16r';
+const GAME_VERSION='2026-12-16s';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');

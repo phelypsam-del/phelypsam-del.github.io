@@ -331,6 +331,11 @@ export default {
           else await env.DB.prepare('DELETE FROM titles WHERE uid=?').bind(me).run();
           return json(req, { ok: true });
         }
+        if (op === 'seen') { // when another player's game last checked in (read-only, shown as online / offline on their profile)
+          if (!to) return err(req, 'bad-user');
+          const r = await env.DB.prepare('SELECT t FROM presence WHERE uid=?').bind(to).first();
+          return json(req, { seen: r && r.t ? r.t : null, now });
+        }
         if (op === 'dismiss') { await env.DB.prepare('DELETE FROM challenges WHERE id=? AND to_uid=?').bind(parseInt(b.id) || 0, me).run(); return json(req, { ok: true }); }
         if (op === 'get') {
           // the game asks for this every 10 s while it's open, so it doubles as "I'm online"
