@@ -537,8 +537,11 @@ html:not([data-menu-theme="gold"]) .ktitle{background:linear-gradient(180deg,col
 .frrow .acts .btn{padding:6px 10px;font-size:13px}.frsearch{width:100%;padding:10px 12px;border-radius:10px;border:1px solid #3b3127;background:#1a1612;color:inherit;font:inherit}
 .fdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#6b6156;margin-right:6px}.fdot.on{background:#7fc26b}
 .nbadge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;border-radius:9px;background:#d23a2f;color:#fff;font-size:11px;font-weight:900;margin-left:6px;padding:0 5px;vertical-align:middle}
-#invPop{position:fixed;left:50%;top:16px;transform:translate(-50%,calc(-100% - 40px));visibility:hidden;z-index:500;background:#2a231c;border:2px solid #e4b54e;border-radius:16px;padding:14px 16px;width:min(420px,92vw);box-shadow:0 18px 50px rgba(0,0,0,.6);transition:transform .35s cubic-bezier(.2,1.3,.5,1),visibility 0s .35s}
-#invPop.on{transform:translate(-50%,0);visibility:visible;transition:transform .35s cubic-bezier(.2,1.3,.5,1)}#invPop p{margin:0 0 10px;font-size:16px;font-weight:700;line-height:1.35}#invPop .ib{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#invPop,#invHold{position:fixed;left:50%;top:16px;transform:translate(-50%,calc(-100% - 40px));visibility:hidden;z-index:500;background:#2a231c;border:2px solid #e4b54e;border-radius:16px;padding:14px 16px;width:min(420px,92vw);box-shadow:0 18px 50px rgba(0,0,0,.6);transition:transform .35s cubic-bezier(.2,1.3,.5,1),visibility 0s .35s}
+#invPop.on,#invHold.on{transform:translate(-50%,0);visibility:visible;transition:transform .35s cubic-bezier(.2,1.3,.5,1)}#invPop p,#invHold p{margin:0 0 10px;font-size:16px;font-weight:700;line-height:1.35}#invPop .ib,#invHold .ib{display:grid;grid-template-columns:1fr 1fr;gap:8px}#invHold{z-index:501}#invHold small{display:block;font-weight:500;color:var(--muted);font-size:13px;margin-top:4px}
+#invChip{position:fixed;left:12px;bottom:12px;z-index:498;display:none;align-items:center;gap:6px;background:#2a231c;border:1px solid #a37c2c;border-radius:999px;padding:5px 6px 5px 12px;box-shadow:0 8px 24px rgba(0,0,0,.5);font-size:13px;font-weight:600;max-width:calc(100vw - 24px)}#invChip.on{display:flex}#invChip.ready{border-color:#e4b54e;animation:invGlow 1.6s ease-in-out infinite}
+#invChip .ict{cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#invChip .ict b{font-family:ui-monospace,monospace;letter-spacing:2px;color:#f3d892}#invChip button{border:0;border-radius:999px;padding:5px 10px;font:inherit;font-size:12px;cursor:pointer;background:#3a3026;color:inherit}#invChip button.pri{background:#e4b54e;color:#1b150f}#invChip .icx{padding:5px 8px}
+@keyframes invGlow{50%{box-shadow:0 0 0 3px rgba(228,181,78,.35),0 8px 24px rgba(0,0,0,.5)}}
 #frToast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,160%);z-index:499;background:#2a231c;border:1px solid #4a3d2e;border-radius:12px;padding:10px 16px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.5);transition:transform .3s;max-width:92vw;text-align:center}
 #frToast.on{transform:translate(-50%,0)}#liveOv .modal{padding-top:58px;position:relative}#liveOv .mback{position:absolute;top:14px;right:14px;left:auto;margin:0}.lvbtn{margin-top:6px;display:inline-flex;align-items:center;gap:6px}.lvbtn .bdg{margin:0}
 #profOv{z-index:300}#profOv .modal.prof{padding-top:58px;position:relative}#profOv .mback{position:absolute;top:14px;right:14px;left:auto;margin:0}
@@ -941,7 +944,7 @@ body.fourd #board::after{content:'4D CHESS · ' attr(data-fd) ' turns left';posi
   </div>
 </div>
 
-<div id="invPop" role="dialog" aria-live="assertive"></div><div id="frToast" role="status"></div>
+<div id="invPop" role="dialog" aria-live="assertive"></div><div id="invHold" role="dialog" aria-live="assertive"></div><div id="invChip" role="status"></div><div id="frToast" role="status"></div>
 <div class="overlay" id="liveOv">
   <div class="modal wide livew">
     <button class="mback" type="button" data-lv="close">✕ Close</button>
@@ -2087,7 +2090,7 @@ function startGame(side,botId,modeId){
   if(!['friend','remote','ghost'].includes(botId)&&!signedIn()){needSignIn();return;}
   if(botId==='mking'){location.href='realistic/?side='+(side==='r'?(Math.random()<.5?'w':'b'):side==='b'?'b':'w')+'&mode='+encodeURIComponent(modeId||'casual');return;} // the Medieval King plays realistic chess (16×16)
   forfeitOnline();if(S.netPend)store.set('netPending',null);
-  if(botId!=='remote'&&typeof ONLINE!=='undefined'&&ONLINE.code)onlineStop(true);
+  if(botId!=='remote'&&typeof ONLINE!=='undefined'&&ONLINE.code&&!invWaiting())onlineStop(true); // a friend invite waiting in the background stays open
   resetPos();
   document.querySelectorAll('.pc.ghost').forEach(g=>g.remove());
   if(side==='r')side=Math.random()<.5?'w':'b';
@@ -4618,7 +4621,8 @@ setInterval(()=>{
 function netRecv(msg){
   if(msg.t==='hi'){NET.peer=msg.name||NET.peer;NET.peerCC=validCC(msg.cc);NET.peerTi=tiClean(msg.ti).join(',');if(msg.g){ONLINE.friendly=true;if(S.net)S.friendly=true;} // a guest on either side: not rated
    if(typeof msg.r==='number'){NET.peerRating=msg.r;REMOTE.elo=msg.r;}REMOTE.name=NET.peer;renderNet();if(S.net)render();}
-  else if(msg.t==='start'){startNetGame(msg.color,msg.mode);}
+  else if(msg.t==='start'){if(typeof ONLINE!=='undefined'){ONLINE.held=null;ONLINE.begun=true;}startNetGame(msg.color,msg.mode);}
+  else if(msg.t==='hold'){if(typeof ONLINE!=='undefined'&&ONLINE.role==='guest'&&!ONLINE.begun){ONLINE.held={name:msg.name||NET.peer,why:msg.why||'busy'};renderOnline();}}
   else if(msg.t==='move'){
     if(!S.net||S.over||humanTurn())return; // only the opponent's own moves
     const m=legal(false).find(x=>uciOf(x)===msg.u);if(!m)return;
@@ -5188,11 +5192,13 @@ async function challengeFriend(k,name){
     setTimeout(()=>{if(ok)startFriendGame(k.slice(2),mode);else frToast(`${esc(name)} declined your challenge.`);},2000+Math.random()*3500);
     return;}
   const CCx=window.ChessCoach;
-  if(gameInProgress()&&!confirm('Leave your current game?'))return;
-  ONLINE.color='r';openOnline();await onlineHost(false);
+  if(!(invWaiting()&&!ONLINE.pend&&(ONLINE.invMode||ONLINE.mode)===mode)){ // reuse a waiting invite with the same time control
+    if(ONLINE.stage!=='idle')onlineStop(true);
+    ONLINE.color='r';await onlineHost(false);}
   for(let i=0;i<60&&!(ONLINE.stage==='invite'&&ONLINE.code);i++)await new Promise(r=>setTimeout(r,250));
   if(!(ONLINE.stage==='invite'&&ONLINE.code)){frToast('Couldn\'t set up the game. Try again.');return;}
-  try{await CCx.social('challenge',{to:k.slice(2),code:ONLINE.code,mode});frToast(`Invite sent to <b>${esc(name)}</b>. The game starts as soon as they accept.`);}
+  invUI();
+  try{await CCx.social('challenge',{to:k.slice(2),code:ONLINE.code,mode});frToast(`Invite sent to <b>${esc(name)}</b>. Keep playing: you'll get a pop-up when they join.`);}
   catch(e){frToast('Couldn\'t send the invite. Check your connection.');}
 }
 function friendAction(a,ds){
@@ -5409,8 +5415,9 @@ function onlineMsg(e){
   return m;
 }
 function onlineStop(sendBye){
-  if(ONLINE.p2p){clearTimeout(ONLINE.ghostT);if(sendBye&&ONLINE.started)netSend({t:'bye'});setTimeout(p2pClose,300);
-    Object.assign(ONLINE,{code:null,role:null,stage:'idle',started:false,p2p:false});return;}
+  if(ONLINE.p2p){clearTimeout(ONLINE.ghostT);if(sendBye&&ONLINE.started)netSend({t:'bye'});
+    {const pc=P2P.conn,pp=P2P.peer;setTimeout(()=>{try{pc&&pc.close();}catch(e){}try{pp&&pp.destroy();}catch(e){}if(P2P.conn===pc)P2P.conn=null;if(P2P.peer===pp)P2P.peer=null;},300);} // close only this game's line: a new invite or join may already be starting
+    Object.assign(ONLINE,{code:null,role:null,stage:'idle',started:false,p2p:false,begun:false,pend:null,held:null});invUI();return;}
   const O=OL();
   if(sendBye&&ONLINE.code&&O){if(ONLINE.started)O.send(ONLINE.code,{t:'bye',from:O.uid(),id:Math.random().toString(36).slice(2)}).catch(()=>{});else O.close(ONLINE.code).catch(()=>{});}
   if(ONLINE.unsub)try{ONLINE.unsub();}catch(e){}
@@ -5570,12 +5577,13 @@ function p2pClose(){try{P2P.conn&&P2P.conn.close();}catch(e){}try{P2P.peer&&P2P.
 function p2pWire(conn){
   P2P.conn=conn;P2P.remoteId=conn.peer;
   conn.on('data',d=>{if(conn!==P2P.conn||!(d&&typeof d==='object'&&typeof d.t==='string'&&ONLINE.p2p))return;
+    if(d.t==='bye'&&!ONLINE.begun){if(ONLINE.role==='host')invFriendLeft();else{const n=(ONLINE.held&&ONLINE.held.name)||(NET.peer&&NET.peer!=='Friend'?NET.peer:'Your friend');ONLINE.err=`${n} cancelled the invite.`;onlineStop(false);renderOnline();}return;} // left before the game began
     netRecv(d);
-    if(d.t==='hi'&&ONLINE.role==='host'&&!ONLINE.begun){ONLINE.begun=true; // the friend is listening: start the game
-      const color=ONLINE.myColor;netSend({t:'hi',name:myNetName(),cc:myCC(),ti:myTitles().join(','),r:store.get('rating',800),g:ONLINE.friendly?1:0});
-      netOpts.mode=ONLINE.mode;netSend({t:'start',color:color==='w'?'b':'w',mode:ONLINE.mode});
-      startNetGame(color,ONLINE.mode);sfx('start');render();}});
-  conn.on('close',()=>{if(conn===P2P.conn&&ONLINE.p2p&&ONLINE.started&&S.net&&(!S.over||netFinPending()))p2pReconnect();});
+    if(d.t==='hi'&&ONLINE.role==='host'&&!ONLINE.begun){ // the friend is listening
+      if(invAway()){invHold();return;} // busy with something else: ask first, the friend waits
+      invBegin();}});
+  conn.on('close',()=>{if(conn===P2P.conn&&ONLINE.p2p&&ONLINE.role==='host'&&ONLINE.started&&!ONLINE.begun){invFriendLeft();return;}
+    if(conn===P2P.conn&&ONLINE.p2p&&ONLINE.started&&S.net&&(!S.over||netFinPending()))p2pReconnect();});
 }
 /* a dropped direct connection is often just a short Wi-Fi or mobile-data blip: try to reconnect for 25 seconds before calling it lost */
 const P2P_GRACE=25000;
@@ -5621,7 +5629,7 @@ async function p2pHost(){
     if(!pr)throw new Error('unavailable');
     P2P.peer=pr;
     const color=ONLINE.color==='r'?(Math.random()<.5?'w':'b'):ONLINE.color;
-    Object.assign(ONLINE,{code,role:'host',myColor:color,stage:'invite',p2p:true,started:false,begun:false,friendly:true}); // games with a friend (invite code) are never rated
+    Object.assign(ONLINE,{code,role:'host',myColor:color,stage:'invite',p2p:true,started:false,begun:false,friendly:true,pend:null,invMode:ONLINE.mode}); // games with a friend (invite code) are never rated
     pr.on('connection',conn=>{
       if(p2pAcceptReconnect(conn))return;
       if(ONLINE.started||!ONLINE.p2p){try{conn.close();}catch(e){}return;}
@@ -5689,12 +5697,12 @@ async function p2pJoin(code){
   try{
     await p2pLib();p2pClose();
     const pr=await p2pOpenPeer(undefined);P2P.peer=pr;
-    Object.assign(ONLINE,{code,role:'guest',p2p:true,started:false,friendly:true}); // joined with a friend's code: not rated
+    Object.assign(ONLINE,{code,role:'guest',p2p:true,started:false,friendly:true,begun:false,held:null}); // joined with a friend's code: not rated
     const conn=pr.connect(P2P_PRE+code,{reliable:true});p2pWire(conn);
     const t=setTimeout(()=>{if(ONLINE.stage==='joining'&&!ONLINE.started){ONLINE.err='Couldn\'t reach that game. Make sure the other device is still showing the code, then try again.';onlineStop(false);renderOnline();}},15000);
     conn.on('open',()=>{clearTimeout(t);ONLINE.started=true;ONLINE.stage='playing';
       Object.assign(NET,{peerCC:'',peerTi:'',peer:'Friend',role:'guest',open:true,myRematch:false,theirRematch:false});
-      netSend({t:'hi',name:myNetName(),cc:myCC(),ti:myTitles().join(','),r:store.get('rating',800),g:ONLINE.friendly?1:0});});
+      netSend({t:'hi',name:myNetName(),cc:myCC(),ti:myTitles().join(','),r:store.get('rating',800),g:ONLINE.friendly?1:0});renderOnline();});
   }catch(e){p2pClose();ONLINE.p2p=false;ONLINE.err='Couldn\'t connect. Check your internet connection and try again.';ONLINE.stage='idle';renderOnline();}
 }
 async function onlineHost(pub){
@@ -5737,6 +5745,7 @@ function onlineBeginGuest(code,g){
 function openOnline(code){
   $('home').classList.remove('on');$('onlineOv').classList.add('on');
   if(code)ONLINE.prefill=code;
+  if(code&&invWaiting()){onlineStop(true);frToast('Your own invite was cancelled so you can join this game.');}
   renderOnline();setTimeout(musicSync,0);
   const A=window.ChessCoach.authInfo?window.ChessCoach.authInfo():null;
   if(code&&ONLINE.stage==='idle')onlineJoinCode(code);
@@ -5779,11 +5788,21 @@ function renderOnline(){
   }else if(st==='creating'||st==='joining'){h=`<div class="empty">${st==='joining'?'Joining the game…':'Setting up your game…'}</div>`;}
   else if(st==='searching'){h=`<div class="empty searching"><div class="spin"></div><span><b>Looking for an opponent…</b><br>${esc(m.name)}${m.t?' '+m.sub:''}${ONLINE.p2p?' · unrated':''} · this can take a minute. You'll be matched with the next player who searches.</span></div>
     <button class="btn full" data-o="cancel">Cancel</button>`;}
+  else if(st==='invite'&&ONLINE.pend&&!ONLINE.begun){
+    h=`<div class="invite"><div class="code">${ONLINE.code}</div><small>Game code</small></div>
+    <p class="lead"><b>${esc(NET.peer||'Your friend')}</b> has joined and is waiting for you.</p>
+    <button class="btn pri full" data-o="invgo">Start the game</button>
+    <button class="btn full" data-o="cancel" style="margin-top:6px">Cancel invite</button>`;}
+  else if(st==='playing'&&ONLINE.role==='guest'&&ONLINE.p2p&&!ONLINE.begun){
+    h=`<div class="empty searching"><div class="spin"></div><span><b>Connected to ${esc((ONLINE.held&&ONLINE.held.name)||NET.peer||'your friend')}!</b><br>${ONLINE.held?(ONLINE.held.why==='game'?'They\'re finishing another game. Your match starts as soon as they\'re ready.':'They\'ve been told you joined. Your match starts as soon as they\'re ready.'):'Starting the game…'}</span></div>
+    <button class="btn full" data-o="cancel">Leave</button>`;}
   else if(st==='invite'){const link=inviteLink(ONLINE.code);
     h=`<p class="lead">Send this to your friend. The game starts as soon as they join.</p>
     <div class="invite"><div class="code">${ONLINE.code}</div><small>Game code</small></div>
     <div class="linkrow"><input readonly id="olLink" value="${esc(link)}"><button class="btn pri" data-o="share">${navigator.share?'Share link':'Copy link'}</button></div>
     <div class="empty searching"><div class="spin"></div><span>Waiting for your friend to join… You'll play <b>${ONLINE.myColor==='w'?'White':'Black'}</b>, ${esc(m.name)}${m.t?' '+m.sub:''}.</span></div>
+    <button class="btn pri full" data-o="invbg">Play something else while you wait</button>
+    <p class="txt" style="margin:6px 0 8px;font-size:13px;color:var(--muted);text-align:center">Your invite stays open. You'll get a pop-up when your friend joins.</p>
     <button class="btn full" data-o="cancel">Cancel invite</button>`;}
   v.innerHTML=h;
   const mo=$('olMode');if(mo)mo.onclick=e=>{const b=e.target.closest('button');if(!b)return;ONLINE.mode=b.dataset.v;store.set('onlineMode',ONLINE.mode);renderOnline();};
@@ -5806,8 +5825,76 @@ $('onlineOv').addEventListener('click',e=>{
   else if(a==='share'){const link=inviteLink(ONLINE.code);
     if(navigator.share)navigator.share({title:'Play me in Knightfall',text:`Join my chess game! Code ${ONLINE.code}`,url:link}).catch(()=>{});
     else{try{navigator.clipboard.writeText(link);b.textContent='Copied!';}catch(err){$('olLink').select();}}}
+  else if(a==='invbg'||(a==='close'&&invWaiting())){$('onlineOv').classList.remove('on');openHome('main');invUI();if(ONLINE.pend)invHold();else frToast('Your invite stays open while you play. You\'ll get a pop-up when your friend joins.');}
+  else if(a==='invgo')invBegin();
   else if(a==='close'){$('onlineOv').classList.remove('on');if(!ONLINE.started)onlineStop(true);openHome('main');}
 });
+/* ---- a friend invite can wait in the background: play anything meanwhile; a pop-up asks when the friend joins ---- */
+function invWaiting(){return ONLINE.stage==='invite'&&ONLINE.p2p&&ONLINE.role==='host'&&!!ONLINE.code&&!ONLINE.begun;}
+function invAway(){return !$('onlineOv').classList.contains('on')||gameInProgress();}
+function invCopy(btn){const link=inviteLink(ONLINE.code);
+  const ok=()=>{if(btn){btn.textContent='Copied!';setTimeout(()=>invUI(true),1500);}};
+  try{navigator.clipboard.writeText(link).then(ok,()=>{prompt('Copy this link:',link);});}catch(e){prompt('Copy this link:',link);}}
+function invUI(force){ // the small chip that keeps the waiting invite in view
+  const c=$('invChip');if(!c)return;
+  const on=invWaiting()&&!$('onlineOv').classList.contains('on');
+  const key=on?(ONLINE.code+'|'+(ONLINE.pend?'p'+NET.peer:'w')):'';
+  if(c.dataset.k===key&&!force){c.classList.toggle('on',on);return;}
+  c.dataset.k=key;c.classList.toggle('on',on);c.classList.toggle('ready',!!(on&&ONLINE.pend));
+  if(!on){c.innerHTML='';return;}
+  c.innerHTML=ONLINE.pend?`<span class="ict" data-ic="open">${ic('mail')} <span><b style="font-family:inherit;letter-spacing:0">${esc(NET.peer||'Your friend')}</b> is waiting</span></span><button class="pri" data-ic="go">Play</button><button class="icx" data-ic="x" title="Cancel invite" aria-label="Cancel invite">✕</button>`
+    :`<span class="ict" data-ic="open" title="Show invite">${ic('mail')} Invite <b>${esc(ONLINE.code)}</b> · waiting</span><button data-ic="copy">Copy link</button><button class="icx" data-ic="x" title="Cancel invite" aria-label="Cancel invite">✕</button>`;
+}
+$('invChip').addEventListener('click',e=>{const b=e.target.closest('[data-ic]');if(!b)return;const a=b.dataset.ic;
+  if(a==='copy')invCopy(b);
+  else if(a==='go')invAsk(true);
+  else if(a==='open'){if(ONLINE.pend){invHold();return;}$('home').classList.remove('on');$('onlineOv').classList.add('on');renderOnline();invUI();}
+  else if(a==='x'){if(!confirm(ONLINE.pend?`Cancel the invite? ${NET.peer||'Your friend'} is waiting for you.`:'Cancel your invite?'))return;invCloseHold();onlineStop(true);renderOnline();frToast('Invite cancelled.');}
+});
+function invCloseHold(){const P=$('invHold');P.classList.remove('on');P.onclick=null;}
+function invHold(){ // the friend joined while you were busy
+  if(!ONLINE.pend){ONLINE.pend={at:Date.now(),after:false};sfx('good');
+    if(document.hidden&&!invHold.title){invHold.title=document.title;document.title='♞ '+(NET.peer||'Your friend')+' joined!';}}
+  netSend({t:'hold',name:myNetName(),why:gameInProgress()?'game':'busy'});
+  invUI();invAsk(false);
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&invHold.title){document.title=invHold.title;invHold.title=null;}});
+function invAsk(fromChip){
+  if(!ONLINE.pend||ONLINE.begun)return;
+  if(fromChip&&!gameInProgress()){invBegin();return;}
+  const P=$('invHold'),name=esc(NET.peer||'Your friend'),busy=gameInProgress(),rated=busy&&ratedOnlineLive(),md=modeById(ONLINE.invMode||ONLINE.mode);
+  P.innerHTML=`<p>${name} joined your ${esc(md.name)}${md.t?' '+esc(md.sub):''} game!${busy?`<small>${rated?'Leaving this rated game now counts as a loss.':'You can finish this game first. They\'ll wait.'}</small>`:''}</p>
+    <div class="ib">${busy?`<button class="btn pri" data-ih="after">Finish this game</button><button class="btn" data-ih="go">${rated?'Leave (loss)':'Leave and play'}</button>`
+      :`<button class="btn pri" data-ih="go">Play now</button><button class="btn" data-ih="later">Not now</button>`}</div>`;
+  P.classList.add('on');
+  P.onclick=e=>{const b=e.target.closest('[data-ih]');if(!b)return;const a=b.dataset.ih;invCloseHold();
+    if(a==='go')invBegin();
+    else if(a==='after'){ONLINE.pend.after=true;ONLINE.pend.done=0;netSend({t:'hold',name:myNetName(),why:'game'});frToast(`${name} will wait. You'll get the game when this one ends.`);}
+    else frToast(`${name} is still waiting. Tap <b>Play</b> at the bottom when you're ready.`);};
+}
+function invFriendLeft(){
+  const name=esc(NET.peer||'Your friend'),was=!!ONLINE.pend;
+  const old=P2P.conn;ONLINE.started=false;ONLINE.pend=null;ONLINE.begun=false;P2P.conn=null;NET.open=false;invCloseHold();try{old&&old.close();}catch(e){}
+  if(invHold.title){document.title=invHold.title;invHold.title=null;}
+  frToast(was?`${name} left before the game started. Your invite is still open.`:'Your friend couldn\'t connect. Your invite is still open.');
+  invUI();if($('onlineOv').classList.contains('on'))renderOnline();
+}
+function invBegin(){ // start the friend game now
+  if(!ONLINE.started||ONLINE.begun||ONLINE.role!=='host')return;
+  ONLINE.begun=true;ONLINE.pend=null;invCloseHold();
+  if(invHold.title){document.title=invHold.title;invHold.title=null;}
+  document.querySelectorAll('.overlay.on').forEach(o=>o.classList.remove('on'));
+  const color=ONLINE.myColor,mode=ONLINE.invMode||ONLINE.mode;ONLINE.mode=mode;
+  netSend({t:'hi',name:myNetName(),cc:myCC(),ti:myTitles().join(','),r:store.get('rating',800),g:ONLINE.friendly?1:0});
+  netOpts.mode=mode;netSend({t:'start',color:color==='w'?'b':'w',mode});
+  startNetGame(color,mode);sfx('start');render();invUI();
+}
+setInterval(()=>{
+  invUI();
+  const p=ONLINE.pend;
+  if(p&&p.after&&!ONLINE.begun&&!gameInProgress()){ // your other game just ended: offer the friend game
+    if(!p.done)p.done=Date.now();else if(Date.now()-p.done>1800){p.after=false;invAsk(false);}}
+},500);
 // an invite link opens straight into the game
 (()=>{try{const j=new URLSearchParams(location.search).get('join');if(j){history.replaceState(null,'',location.pathname);setTimeout(()=>openOnline(j.toUpperCase()),300);}}catch(e){}})();
 
@@ -6104,7 +6191,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-16h';
+const GAME_VERSION='2026-12-16i';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
