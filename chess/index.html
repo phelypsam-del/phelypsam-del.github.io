@@ -2337,7 +2337,7 @@ const JX_ICO={helm:'<path d="M14 40c0-12 8-22 18-22s18 10 18 22v6H14z" fill="cur
   charm:'<circle cx="32" cy="16" r="5" fill="none" stroke="currentColor" stroke-width="3"/><path d="M32 21v6"/><circle cx="32" cy="38" r="13" fill="currentColor"/><path d="M27 38h10M32 33v10" stroke="#0008" stroke-width="3"/>',
   skin:'<rect x="8" y="26" width="40" height="9" rx="2" fill="currentColor"/><rect x="46" y="28" width="12" height="4" fill="currentColor"/><path d="M18 35l-4 14h8l4-14z" fill="currentColor"/><path d="M14 30h30" stroke="#0007" stroke-width="2"/>'};
 function jxPackMaybe(){
-  if(!S.bot||!S.bot.jynxiCoach||S.jxPackDone||S.over||S.net||S.ghost||S.local)return;
+  if(!S.bot||!S.bot.jynxi||S.jxPackDone||S.over||S.net||S.ghost||S.local)return;
   if(S.jxPackAt==null)S.jxPackAt=12+Math.floor(Math.random()*7);   // somewhere between move 6 and move 9
   if(S.hist.length<S.jxPackAt)return;
   S.jxPackDone=true;const g=S.gid;setTimeout(()=>{if(S.gid===g&&!S.over)jxPackShow();},900);
@@ -2359,11 +2359,17 @@ function jxPackCSS(){
 #jxPack .jxi b{display:block;font-size:17px;margin-top:2px}#jxPack .jxi small{color:#bbb;font-size:12px}
 #jxPack .jxw{font-size:13px;color:#aab;min-height:18px}#jxPack .jxw s{color:#e57373}
 #jxPack .jxy{font-weight:800;font-size:22px;letter-spacing:.02em;color:#ff5a4e;min-height:30px;margin:4px 0 10px;transform:scale(0)}#jxPack.said .jxy{animation:jxYell .35s ease forwards}
+body.jxQuake{animation:jxQuake .09s linear infinite}
+@keyframes jxQuake{0%{transform:translate(0,0)}25%{transform:translate(-7px,4px) rotate(-.4deg)}50%{transform:translate(6px,-5px)}75%{transform:translate(-5px,-3px) rotate(.4deg)}100%{transform:translate(0,0)}}
 @keyframes jxIn{from{opacity:0}}@keyframes jxShake{0%{transform:rotate(-4deg)}50%{transform:rotate(4deg) translateY(-2px)}100%{transform:rotate(-4deg)}}
 @keyframes jxPop{to{transform:scale(1.5);opacity:0}}@keyframes jxFlash{0%{opacity:0;transform:scale(.4)}30%{opacity:1}100%{opacity:0;transform:scale(1.6)}}
 @keyframes jxCard{to{opacity:1;transform:none}}@keyframes jxYell{60%{transform:scale(1.25)}to{transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){#jxPack .jxc{animation:none}}`;
   document.head.appendChild(st);
+}
+function jxQuake(ms){   // shakes the whole screen
+  jxPackCSS();const b=document.body;b.classList.remove('jxQuake');void b.offsetWidth;b.classList.add('jxQuake');
+  clearTimeout(jxQuake.t);jxQuake.t=setTimeout(()=>b.classList.remove('jxQuake'),ms||600);
 }
 function jxPackShow(){
   jxPackCSS();const old=document.getElementById('jxPack');if(old)old.remove();
@@ -2375,20 +2381,20 @@ function jxPackShow(){
     <circle cx="50" cy="46" r="17" fill="url(#jxr)" stroke="#fff6" stroke-width="2"/>
     <path d="M44 56h14l-1-4c-1-4 1-8 3-11 1-4-2-9-7-10l-3-3-1 3c-4 1-8 5-9 9l4 1 3-2-4 7c0 2 1 3 3 3l3-3c1 3-1 6-5 10z" fill="#3a2a10"/></svg>`;
   const ov=document.createElement('div');ov.id='jxPack';ov.setAttribute('role','dialog');ov.setAttribute('aria-label','Jynxi opens a pack');
-  ov.innerHTML=`<div class="jxb"><div class="jxh"><img src="${FACES.jynxi.normal}" alt="Jynxi"><div><b>Jynxi is opening a pack</b><small>Mid-game, obviously.</small></div></div>
+  ov.innerHTML=`<div class="jxb"><div class="jxh"><img src="${FACES.jynxi.normal}" alt="Jynxi"><div><b>Jynxi is opening a pack</b></div></div>
     <div class="jxs">${crate}<div class="jxf"></div><div class="jxi" style="--rc:${rc}"><svg viewBox="0 0 64 64" aria-hidden="true">${JX_ICO[it.i]}</svg><em>${it.r}</em><b>${it.n}</b><small>${it.k}</small></div></div>
     <div class="jxw">Black Ice… Black Ice… come on…</div><div class="jxy">&nbsp;</div>
     <button class="btn pri" type="button" id="jxBack">Back to the game</button></div>`;
   document.body.appendChild(ov);
   const clk=S.mode&&S.mode.t&&S.clockOn;if(clk)S.clockOn=false;
-  const close=()=>{if(!ov.isConnected)return;ov.remove();document.removeEventListener('keydown',esc_);if(clk&&!S.over){S.clockOn=true;S.tickLast=performance.now();}render();};
+  const close=()=>{if(!ov.isConnected)return;ov.remove();document.removeEventListener('keydown',esc_);if(clk&&!S.over){S.clockOn=true;S.tickLast=performance.now();}
+    if(!S.over&&S.bot&&S.bot.jynxi){S.chat={text:'NO BLACK ICE?!',played:S.chat&&S.chat.played,extra:S.chat&&S.chat.extra};jxQuake(500);}render();};
   const esc_=e=>{if(e.key==='Escape')close();};document.addEventListener('keydown',esc_);
   ov.querySelector('#jxBack').onclick=close;ov.onclick=e=>{if(e.target===ov)close();};
   try{sfx('select');}catch(e){}
-  setTimeout(()=>{if(!ov.isConnected)return;ov.classList.add('go');try{sfx('promote');}catch(e){}},1700);
+  setTimeout(()=>{if(!ov.isConnected)return;ov.classList.add('go');try{sfx('promote');}catch(e){}jxQuake(450);},1700);
   setTimeout(()=>{if(!ov.isConnected)return;ov.classList.add('said');
-    ov.querySelector('.jxw').innerHTML=`${it.n} · ${it.k}. <s>Jäger Black Ice</s>`;ov.querySelector('.jxy').textContent='NO BLACK ICE?!';try{sfx('nope');}catch(e){}
-    S.chat={text:'NO BLACK ICE?! AGAIN?!',played:S.chat&&S.chat.played,extra:S.chat&&S.chat.extra};render();},2500);
+    ov.querySelector('.jxw').innerHTML=`${it.n} · ${it.k}. <s>Jäger Black Ice</s>`;ov.querySelector('.jxy').textContent='NO BLACK ICE?!';try{sfx('nope');}catch(e){}jxQuake(800);},2500);
 }
 function botSearch(B){
   const ms=order(legal(false));
@@ -2678,7 +2684,7 @@ function aiTurn(){
         else if(B.noah&&Math.random()<.4)say=pickLine(B,'rant');
         S.chat={text:B.ghost?null:say||(S.chat&&!S.chat.played?S.chat.text:null),played:sanStr,extra:move.cap?`took your ${pieceName(move.cap)}`:move.castle?'castled':null};
         S.busy=false;beginHumanTurn();
-        if(B.jynxiCoach)jxPackMaybe();
+        if(B.jynxi)jxPackMaybe();
       });
     };
     next();
@@ -6335,7 +6341,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-16k';
+const GAME_VERSION='2026-12-16m';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
