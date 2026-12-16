@@ -4158,6 +4158,25 @@ function pad(t,notes,dur,vol,dest,cut){
     g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(vol,t+dur*.35);g.gain.linearRampToValueAtTime(.0001,t+dur);
     o.connect(f);f.connect(g);g.connect(dest);g.connect(AU.verb);o.start(t);o.stop(t+dur+.05);}));
 }
+function piano(t,n,vol,dest,dur,verb){ // soft felt piano: slightly stretched partials, quick hammer, long fade
+  const c=AU.ctx,f=mtof(n);dur=dur||2.2;
+  const bright=Math.max(.35,Math.min(1,1.25-(n-60)/48)); // low notes richer, high notes purer
+  const parts=[[1,1],[2,.42*bright],[3,.2*bright],[4,.1*bright],[5,.05*bright],[6,.025*bright]];
+  const sum=parts.reduce((a,p)=>a+p[1],0)+.35;
+  const g=c.createGain();g.gain.value=vol/sum;
+  const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(Math.min(9000,f*7),t);lp.frequency.exponentialRampToValueAtTime(Math.max(500,f*2.2),t+dur*.6);
+  g.connect(lp);lp.connect(dest);if(verb!==false&&AU.verb){const vg=c.createGain();vg.gain.value=.55;lp.connect(vg);vg.connect(AU.verb);}
+  parts.forEach(([k,a],i)=>{
+    const os=c.createOscillator();os.type='sine';os.frequency.value=f*k*Math.sqrt(1+.00035*k*k);
+    const pg=c.createGain(),d=dur/(1+i*.7);
+    pg.gain.setValueAtTime(.0001,t);pg.gain.exponentialRampToValueAtTime(a,t+.004);pg.gain.exponentialRampToValueAtTime(a*.45,t+.004+d*.12);pg.gain.exponentialRampToValueAtTime(.0001,t+.004+d);
+    os.connect(pg);pg.connect(g);os.start(t);os.stop(t+d+.05);
+    if(i===0){const o2=c.createOscillator();o2.type='sine';o2.frequency.value=f*1.0012;const g2=c.createGain();
+      g2.gain.setValueAtTime(.0001,t);g2.gain.exponentialRampToValueAtTime(.35,t+.004);g2.gain.exponentialRampToValueAtTime(.0001,t+.004+dur);
+      o2.connect(g2);g2.connect(g);o2.start(t);o2.stop(t+dur+.05);}
+  });
+  noise(t,.018,'lowpass',Math.min(4000,f*4),.7,vol*.12,dest); // the felt hammer
+}
 function drum(t,vol,dest,low){tone(t,low?70:120,.28,'sine',vol,dest,{to:low?38:60,glide:.18});noise(t,.06,'lowpass',900,.7,vol*.35,dest);}
 // ---------- sound effects ----------
 function sfx(name,opt){
@@ -4190,8 +4209,8 @@ function sfxNow(name,opt){
     case'good':bell(t,76,.13,D,.8);bell(t+.08,83,.11,D,.9);break;
     case'wrong':tone(t,220,.14,'triangle',.18,D,{to:180});tone(t+.12,180,.2,'triangle',.16,D,{to:150});break;
     case'solved':[76,79,83,88].forEach((n,i)=>bell(t+i*.06,n,.13,D,1));break;
-    case'ui':noise(t,.02,'bandpass',3200,2,.12,D);break;
-    case'select':noise(t,.018,'bandpass',2600,2,.08,D);break;
+    case'ui':piano(t,[76,79,81,84,88][Math.floor(Math.random()*5)],.11,D,.7,false);break;
+    case'select':piano(t,[79,84][Math.floor(Math.random()*2)],.07,D,.5,false);break;
     case'poison':tone(t,180,1.4,'sawtooth',.08,D,{to:70,lp:700,verb:true});noise(t,1.2,'bandpass',500,4,.12,D,true);break;
     case'psychic':tone(t,300,1.3,'sine',.12,D,{to:1200,verb:true});tone(t+.05,450,1.3,'sine',.08,D,{to:1800,verb:true});break;
   }
@@ -4199,7 +4218,8 @@ function sfxNow(name,opt){
 // ---------- music: generative tracks ----------
 const TRACKS={
   // medieval: D dorian, lute arpeggios, drone, recorder-ish bells, frame drum
-  menu:{bpm:84,prog:[[50,53,57],[48,52,55],[46,50,53],[45,49,52]],scale:[62,64,65,67,69,71,72,74,76],lute:.11,mel:.08,drone:.035,drum:.12,arp:[0,1,2,3,2,1,2,1]},
+  // title screen: soft piano in C major (F, G, Em, Am), left-hand bass, broken chords and a slow melody
+  menu:{bpm:76,piano:true,prog:[[53,57,60],[55,59,62],[52,55,59],[57,60,64]],scale:[72,74,76,77,79,81,83,84,86,88],arp:[0,1,2,3,2,1,2,1],keys:.075,mel:.09,bass:.11},
   game:{bpm:72,prog:[[50,53,57],[46,50,53],[48,52,55],[45,49,52]],scale:[62,64,65,67,69,70,72,74],lute:.06,mel:0,drone:.022,drum:0,arp:[0,2,1,3,0,2,1,2],sparse:true},
   traitor:{bpm:66,prog:[[50,53,57],[51,55,58],[50,53,57],[48,51,55]],scale:[62,63,65,67,69,70,72,74],lute:.07,mel:.05,drone:.04,drum:.2,heart:true,arp:[0,2,1,2,3,2,1,2]},
   space:{bpm:56,prog:[[48,52,55,59],[50,54,57,60],[48,52,55,59],[45,52,55,59]],scale:[72,74,76,78,79,81,83,84,86],lute:0,mel:.07,drone:0,pad:.03,drum:0,sparkle:true}
@@ -4214,6 +4234,19 @@ function musicStart(name){
 function musicStop(st){if(!st)return;st.on=false;clearInterval(st.iv);const c=AU.ctx,t=c.currentTime;st.g.gain.cancelScheduledValues(t);st.g.gain.setValueAtTime(st.g.gain.value,t);st.g.gain.linearRampToValueAtTime(.0001,t+1.5);setTimeout(()=>{try{st.g.disconnect();}catch(e){}},1700);}
 function musicStep(st,step,t){
   const T=st.T,D=st.g,e=step%8,bar=Math.floor(step/8),ch=T.prog[bar%T.prog.length],beat=60/T.bpm;
+  if(T.piano){
+    const hum=()=>.85+Math.random()*.3,lag=()=>Math.random()*.012;
+    if(e===0){piano(t,ch[0]-12,T.bass*hum(),D,beat*7);piano(t+.01,ch[0]-5,T.bass*.55*hum(),D,beat*6);}
+    if(e===4&&Math.random()<.6)piano(t+lag(),ch[2]-12,T.bass*.5*hum(),D,beat*4);
+    const tones=[ch[0]+12,ch[1]+12,ch[2]+12,ch[0]+24];
+    if(e===0||Math.random()<.88)piano(t+lag(),tones[T.arp[e]],T.keys*(e===0?1.15:e%2?.8:1)*hum(),D,beat*3);
+    if(e%2===0&&(bar%4<3||e===0)&&Math.random()<(e%4===0?.75:.35)){
+      let i=st.melLast+[-2,-1,-1,0,1,1,2][Math.floor(Math.random()*7)];i=Math.max(0,Math.min(T.scale.length-1,i));
+      let n=T.scale[i];if(e===0){const ct=ch.map(x=>x+24);n=ct.reduce((a,b)=>Math.abs(b-n)<Math.abs(a-n)?b:a);i=Math.max(0,T.scale.indexOf(n));}
+      st.melLast=i;piano(t+lag(),n,T.mel*hum(),D,beat*4);
+    }
+    return;
+  }
   if(e===0){
     if(T.drone)pad(t,[ch[0]-12,ch[0]-5],beat*4.2,T.drone,D,420);
     if(T.pad)pad(t,ch.map(n=>n+12),beat*4.4,T.pad,D,900);
@@ -4258,7 +4291,7 @@ function audioPop(btn){
     document.addEventListener('pointerdown',e=>{if(p.classList.contains('on')&&!p.contains(e.target)&&!e.target.closest('.abtn'))p.classList.remove('on');});}
   p.dataset.for=btn.id;
   const row=(k,l,s)=>`<label class="ap-row"><span><b>${l}</b><small>${s}</small></span><input type="checkbox" data-k="${k}" ${AU.set[k]?'checked':''}></label>`;
-  p.innerHTML=`<div class="ap-h">${ic('vol')} Sound</div>${row('sfx','Sound effects','Moves, captures, check and more')}${row('music','Menu music','Medieval theme on the title screen')}${row('gameMusic','Music during games','Quiet theme while you play')}
+  p.innerHTML=`<div class="ap-h">${ic('vol')} Sound</div>${row('sfx','Sound effects','Moves, captures, check and more')}${row('music','Menu music','Soft piano on the title screen')}${row('gameMusic','Music during games','Quiet theme while you play')}
     <label class="ap-vol"><span>Volume</span><input type="range" min="0" max="1" step="0.05" value="${AU.set.vol}" data-k="vol"></label>`;
   p.oninput=p.onchange=e=>{const k=e.target.dataset.k;if(!k)return;AU.set[k]=k==='vol'?+e.target.value:e.target.checked;saveAudio();auInit();auApply();musicSync();updAudioBtns();if(k==='sfx'&&AU.set.sfx)sfx('ui');};
   const r=btn.getBoundingClientRect();p.style.top=(r.bottom+8)+'px';p.style.left=Math.max(8,Math.min(window.innerWidth-280,r.right-270))+'px';
@@ -6045,7 +6078,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-16d';
+const GAME_VERSION='2026-12-16e';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
