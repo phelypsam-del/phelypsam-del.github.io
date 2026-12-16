@@ -4809,7 +4809,7 @@ function openProfile(key){
   }else if(key&&key.uid){ // a real signed-in player
     const isTop=top===rows.find(x=>x.uid===key.uid);
     h=`<div class="phead">${key.photo?`<span class="av big"><img src="${esc(key.photo)}" alt="" referrerpolicy="no-referrer"></span>`:avatar({id:'u'+key.uid,name:key.name||'?',col:'#6b5a3e'})}
-      <div class="pid"><h2>${esc(key.name||'Player')}${flagHTML(rowCC({...key,real:true}))}${profBadges({beatChuck:key.chuck},rowTitles({...key,real:true},isTop))}</h2>${rankBadge(key.rating||800)}${LIVE_REAL[key.uid]?`<button class="btn sm lvbtn" data-watch="1"><span class="bdg live"><i></i>LIVE</span> Watch</button>`:''}${friendBtns(pkey({uid:key.uid}),key.name||'Player')}</div><div class="prt"><b>${key.rating||800}</b><small>rating</small></div></div>
+      <div class="pid"><h2>${esc(key.name||'Player')}${flagHTML(rowCC({...key,real:true}))}${profBadges({beatChuck:key.chuck},rowTitles({...key,real:true},isTop))}</h2>${rankBadge(key.rating||800)}${(pr=>pr.known?`<small><i class="odot ${pr.online?'on':''}"></i><span>${LIVE_REAL[key.uid]?'Playing a game now':pr.online?'Online now':pr.ago!=null?'Last seen '+agoText(pr.ago)+' ago':'Offline'}</span></small>`:'')(realPresence(key.uid))}${LIVE_REAL[key.uid]?`<button class="btn sm lvbtn" data-watch="1"><span class="bdg live"><i></i>LIVE</span> Watch</button>`:''}${friendBtns(pkey({uid:key.uid}),key.name||'Player')}</div><div class="prt"><b>${key.rating||800}</b><small>rating</small></div></div>
       <div class="ptiles"><div><b>${key.games||0}</b><small>Games</small></div><div><b>${key.crowns||0}</b><small>Crowns</small></div><div><b>#${rows.indexOf(rows.find(x=>x.uid===key.uid))+1}</b><small>World rank</small></div></div>
       <h3>Recent matches</h3><div id="pubHist"><div class="empty searching"><div class="spin"></div><span>Loading match history…</span></div></div>`;
     const uid=key.uid;PROF_OWNER=key.name||'Player';
@@ -5109,16 +5109,20 @@ function friendBtns(k,name){
 }
 const friendBadge=()=>FRS.incoming.length?`<span class="nbadge">${FRS.incoming.length}</span>`:'';
 function friendSummary(){const n=FRD().bots.length+FRS.friends.length;return FRS.incoming.length?`${FRS.incoming.length} friend request${FRS.incoming.length>1?'s':''}`:n?`${n} friend${n>1?'s':''}`:'Follow & challenge players';}
+// a real friend counts as online while their game is open (it checks in every 10 s)
+function realPresence(uid){const f=FRS.friends.find(x=>x.uid===uid);if(!f||!f.seen)return{known:!!f,online:!!LIVE_REAL[uid],ago:null};
+  const ago=Math.max(0,Date.now()+(FRS.skew||0)-f.seen);return{known:true,online:!!LIVE_REAL[uid]||ago<45000,ago};}
+const agoText=ms=>{const m=Math.max(1,Math.round(ms/60000));return m<60?m+'m':m<2880?Math.round(m/60)+'h':Math.round(m/1440)+'d';};
 function playerOf(k){ // what we know about a player right now
   if(k.startsWith('r:')){const id=k.slice(2);let M=null;try{M=fakeMeta({id});}catch(e){}
     const L=M?fakeLiveMap()[M.name]:null;return{k,name:M?M.name:'?',rating:M?M.rating:null,online:!!(M&&(M.online||L)),live:!!L,col:M?M.col:'#6b5a3e',ref:id};}
   const uid=k.slice(2),row=(WORLD.real||[]).find(r=>r.uid===uid);
-  return{k,uid,name:row?row.name:((FRS.friends.concat(FRS.incoming,FRS.outgoing).find(f=>f.uid===uid)||{}).name||'Player'),rating:row?row.rating:null,photo:row&&row.photo,live:!!LIVE_REAL[uid],online:!!LIVE_REAL[uid],real:true};
+  return{k,uid,name:row?row.name:((FRS.friends.concat(FRS.incoming,FRS.outgoing).find(f=>f.uid===uid)||{}).name||'Player'),rating:row?row.rating:null,photo:row&&row.photo,live:!!LIVE_REAL[uid],online:realPresence(uid).online,real:true};
 }
 function frAvatar(P){return P.photo?`<span class="av"><img src="${esc(P.photo)}" alt="" referrerpolicy="no-referrer"></span>`:avatar({id:'f'+P.k,name:P.name||'?',col:P.col||'#6b5a3e'});}
 function frRow(P,acts){
   const d=`data-k="${esc(P.k)}" data-n="${esc(P.name)}"`;
-  return`<li class="frrow">${frAvatar(P)}<span class="nm" data-a="fr-profile" ${d}><b>${esc(P.name)}${P.live?`<span class="bdg live" data-a="fr-watch" ${d}><i></i>LIVE</span>`:''}</b><small>${P.real&&!P.live?'':`<i class="fdot ${P.online?'on':''}"></i>${P.live?'Playing a game':P.online?'Online':'Offline'}`}${P.rating?` · ${P.rating}`:''}</small></span><span class="acts">${acts(d)}</span></li>`;
+  return`<li class="frrow">${frAvatar(P)}<span class="nm" data-a="fr-profile" ${d}><b>${esc(P.name)}${P.live?`<span class="bdg live" data-a="fr-watch" ${d}><i></i>LIVE</span>`:''}</b><small>${`<i class="fdot ${P.online?'on':''}"></i>${P.live?'Playing a game':P.online?'Online':'Offline'}`}${P.rating?` · ${P.rating}`:''}</small></span><span class="acts">${acts(d)}</span></li>`;
 }
 function friendsHTML(){
   const d=FRD(),me=myAcct(),m=modeById(ONLINE.mode);
@@ -5158,7 +5162,7 @@ async function socialRefresh(force){
   if(FRS.busy||(!force&&Date.now()-FRS.at<10000))return;
   FRS.busy=true;
   try{const r=await CCx.social('get');const before=FRS.incoming.length+':'+FRS.friends.length+':'+FRS.outgoing.length;
-    Object.assign(FRS,{friends:r.friends||[],incoming:r.incoming||[],outgoing:r.outgoing||[],challenges:r.challenges||[],at:Date.now()});
+    Object.assign(FRS,{friends:r.friends||[],incoming:r.incoming||[],outgoing:r.outgoing||[],challenges:r.challenges||[],at:Date.now(),skew:r.now?r.now-Date.now():0});
     for(const c of FRS.challenges){if(FRS.seen.has(c.id))continue;FRS.seen.add(c.id);
       showInvite(c.name,c.mode,()=>{CCx.social('dismiss',{id:c.id}).catch(()=>{});if(gameInProgress()&&!confirm('Leave your current game to play '+c.name+'?'))return;$('home').classList.remove('on');ONLINE.mode=c.mode||ONLINE.mode;openOnline(c.code);},
         ()=>{CCx.social('dismiss',{id:c.id}).catch(()=>{});});break;}
@@ -5180,17 +5184,35 @@ function startFriendGame(id,mode){
   GHOST=g;ghostStart(Math.random()<.5?'w':'b',mode);S.friendly=true;S.ghostUnrated=true; // a game with a friend isn't rated
   S.chat={text:`${esc(g.name)} accepted your challenge. Good luck!`};render();
 }
+let BOTCH=[]; // challenges to offline player bots, waiting for them to come online
+function botChallengeAccepted(c){
+  const P=$('invPop'),md=modeById(c.mode||'blitz5');
+  P.innerHTML=`<p><b>${esc(c.name)}</b> came online and accepted your ${esc(md.name)}${md.t?' '+esc(md.sub):''} challenge!</p><div class="ib"><button class="btn pri" data-iv="yes">Play</button><button class="btn" data-iv="no">Not now</button></div>`;
+  P.classList.add('on');sfx('good');clearTimeout(showInvite.t);
+  const close=()=>{P.classList.remove('on');P.onclick=null;};
+  P.onclick=e=>{const b=e.target.closest('[data-iv]');if(!b)return;close();if(b.dataset.iv==='yes')startFriendGame(c.k.slice(2),c.mode);};
+  showInvite.t=setTimeout(()=>{if(P.classList.contains('on'))close();},30000);
+}
 async function challengeFriend(k,name){
   const mode=ONLINE.mode;
   if(k.startsWith('r:')){
     const P=playerOf(k);
-    if(!P.online){frToast(`${esc(name)} is offline right now. Try again later.`);return;}
     if(P.live){frToast(`${esc(name)} is in the middle of a game. Try again in a few minutes.`);return;}
+    if(!P.online){ // offline: the challenge waits for them, like an invite to a real player
+      if(BOTCH.some(c=>c.k===k)){frToast(`Your challenge to <b>${esc(name)}</b> is still waiting for them to come online.`);return;}
+      const c={k,name,mode};BOTCH.push(c);
+      frToast(`<b>${esc(name)}</b> is offline. Your challenge waits for them, so keep playing: you'll get a pop-up if they come online and accept.`);
+      const later=()=>{if(!BOTCH.includes(c))return;
+        if(gameInProgress()||ONLINE.stage!=='idle'||$('invPop').classList.contains('on')){setTimeout(later,5000);return;} // wait until your game is over
+        BOTCH=BOTCH.filter(x=>x!==c);
+        if(Math.random()<(k==='r:chuck'?.4:.75))botChallengeAccepted(c);else frToast(`<b>${esc(name)}</b> came online and declined your challenge.`);};
+      setTimeout(later,20000+Math.random()*70000);return;}
     if(gameInProgress()&&!confirm('Leave your current game?'))return;
     frToast(`Challenge sent to <b>${esc(name)}</b>. Waiting for them to accept…`);
     const ok=Math.random()<(k==='r:chuck'?.5:.85);
     setTimeout(()=>{if(ok)startFriendGame(k.slice(2),mode);else frToast(`${esc(name)} declined your challenge.`);},2000+Math.random()*3500);
     return;}
+  const off=!realPresence(k.slice(2)).online;
   const CCx=window.ChessCoach;
   if(!(invWaiting()&&!ONLINE.pend&&(ONLINE.invMode||ONLINE.mode)===mode)){ // reuse a waiting invite with the same time control
     if(ONLINE.stage!=='idle')onlineStop(true);
@@ -5198,7 +5220,7 @@ async function challengeFriend(k,name){
   for(let i=0;i<60&&!(ONLINE.stage==='invite'&&ONLINE.code);i++)await new Promise(r=>setTimeout(r,250));
   if(!(ONLINE.stage==='invite'&&ONLINE.code)){frToast('Couldn\'t set up the game. Try again.');return;}
   invUI();
-  try{await CCx.social('challenge',{to:k.slice(2),code:ONLINE.code,mode});frToast(`Invite sent to <b>${esc(name)}</b>. Keep playing: you'll get a pop-up when they join.`);}
+  try{await CCx.social('challenge',{to:k.slice(2),code:ONLINE.code,mode});frToast(off?`<b>${esc(name)}</b> is offline, so your invite waits for them for 10 minutes. Keep playing: you'll get a pop-up if they join.`:`Invite sent to <b>${esc(name)}</b>. Keep playing: you'll get a pop-up when they join.`);}
   catch(e){frToast('Couldn\'t send the invite. Check your connection.');}
 }
 function friendAction(a,ds){
@@ -6191,7 +6213,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-16i';
+const GAME_VERSION='2026-12-16j';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');

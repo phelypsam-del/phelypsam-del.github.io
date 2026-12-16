@@ -333,11 +333,13 @@ export default {
         }
         if (op === 'dismiss') { await env.DB.prepare('DELETE FROM challenges WHERE id=? AND to_uid=?').bind(parseInt(b.id) || 0, me).run(); return json(req, { ok: true }); }
         if (op === 'get') {
-          const { results: fr } = await env.DB.prepare('SELECT a,b,a_name,b_name,status,t FROM friends WHERE a=? OR b=? LIMIT 400').bind(me, me).all();
-          const { results: ch } = await env.DB.prepare('SELECT id,frm,frm_name,code,mode,t FROM challenges WHERE to_uid=? AND t>? ORDER BY t DESC LIMIT 5').bind(me, now - 150e3).all();
+          // the game asks for this every 10 s while it's open, so it doubles as "I'm online"
+          await env.DB.prepare('INSERT INTO presence(uid,t) VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET t=excluded.t').bind(me, now).run().catch(() => {});
+          const { results: fr } = await env.DB.prepare('SELECT f.a,f.b,f.a_name,f.b_name,f.status,f.t,p.t seen FROM friends f LEFT JOIN presence p ON p.uid=CASE WHEN f.a=? THEN f.b ELSE f.a END WHERE f.a=? OR f.b=? LIMIT 400').bind(me, me, me).all();
+          const { results: ch } = await env.DB.prepare('SELECT id,frm,frm_name,code,mode,t FROM challenges WHERE to_uid=? AND t>? ORDER BY t DESC LIMIT 5').bind(me, now - 600e3).all();
           const other = r => (r.a === me ? { uid: r.b, name: r.b_name } : { uid: r.a, name: r.a_name });
           return json(req, {
-            friends: fr.filter(r => r.status === 'friends').map(r => ({ ...other(r), t: r.t })),
+            friends: fr.filter(r => r.status === 'friends').map(r => ({ ...other(r), t: r.t, seen: r.seen || null })),
             incoming: fr.filter(r => r.status === 'pending' && r.b === me).map(r => ({ uid: r.a, name: r.a_name, t: r.t })),
             outgoing: fr.filter(r => r.status === 'pending' && r.a === me).map(r => ({ uid: r.b, name: r.b_name, t: r.t })),
             challenges: ch.map(c => ({ id: c.id, uid: c.frm, name: c.frm_name, code: c.code, mode: c.mode, t: c.t })), now });
