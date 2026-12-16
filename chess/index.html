@@ -2155,7 +2155,8 @@ function doMove(m,sanStr,rec){
   const side=G.w?'w':'b',pb=S.poison;
   if(!S.hist.length)S.startState=snapState();
   S.view=null;
-  S.hint=null;make(m);if(S.gothamAt!=null){if(m.from===S.gothamAt)S.gothamAt=m.to;else if(m.to===S.gothamAt)S.gothamAt=null;}S.hist.push(Object.assign({m,san:sanStr,pb},rec||{}));
+  const hm=S.hint&&S.hint.ply===S.hist.length; // a hint was shown for this move: fair play leaves it out
+  S.hint=null;make(m);if(S.gothamAt!=null){if(m.from===S.gothamAt)S.gothamAt=m.to;else if(m.to===S.gothamAt)S.gothamAt=null;}S.hist.push(Object.assign({m,san:sanStr,pb},hm?{hm:1}:null,rec||{}));
   sfx(m.castle?'castle':m.promo?'promote':(m.cap||m.ep)?'capture':'move');if(inCheck(G.w))setTimeout(()=>sfx('check'),70);
   if(pb!=null)poisonAfter(m,side,pb);S.keys.push(posKey());S.last=m;S.sel=null;S.targets=[];
   if(S.mode.t){if(S.clockOn)S.clock[side]+=S.mode.inc*1000;if(S.hist.length>=2)S.clockOn=true;}
@@ -5185,7 +5186,7 @@ setInterval(()=>{
   if(over&&LIVE_PUSH.key===key)return; // the finished game was already sent
   if(key===LIVE_PUSH.key&&Date.now()-LIVE_PUSH.t<15000)return;
   LIVE_PUSH.busy=true;
-  CCx.livePost({name:myNetName(),side:S.human,opp:vsCpu?S.bot.name+' (bot)':S.ghost?S.bot.name:(NET.peer||'Opponent'),oppR:vsCpu?(S.bot.show!=null?S.bot.show:S.bot.elo):onlineOppR(),myR:store.get('rating',800),mode:S.mode.id,mv:encMoves(),st:encStart(),over,t0:S.liveT0,online:!!(S.net||S.ghost),rated:!!((S.net||S.ghost)&&!S.friendly&&!fpSusp())})
+  CCx.livePost({name:myNetName(),side:S.human,opp:vsCpu?S.bot.name+' (bot)':S.ghost?S.bot.name:(NET.peer||'Opponent'),oppR:vsCpu?(S.bot.show!=null?S.bot.show:S.bot.elo):onlineOppR(),myR:store.get('rating',800),mode:S.mode.id,mv:encMoves(),st:encStart(),over,t0:S.liveT0,online:!!(S.net||S.ghost),rated:!!((S.net||S.ghost)&&!S.friendly&&!fpSusp()),help:vsCpu?!!(S.takebacks||S.bot.coachGame||S.bot.id==='coachbot'):undefined,hp:S.hist.reduce((a,h,i)=>(h.hm&&a.push(i),a),[])})
     .then(()=>{LIVE_PUSH.key=key;LIVE_PUSH.t=Date.now();}).catch(()=>{}).finally(()=>{LIVE_PUSH.busy=false;});
 },1500);
 
@@ -6044,7 +6045,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-16c';
+const GAME_VERSION='2026-12-16d';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');

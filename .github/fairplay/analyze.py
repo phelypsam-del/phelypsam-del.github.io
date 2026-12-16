@@ -5,7 +5,7 @@ Runs on GitHub Actions (see .github/workflows/fairplay.yml). It asks the account
 nobody has checked yet, replays each one through Stockfish, and sends back how closely the player's
 moves matched the engine. The server decides what counts as suspicious.
 
-Per player move (opening, forced moves and already-decided positions are skipped):
+Per player move (opening, forced moves, moves played after a hint and already-decided positions are skipped):
   - centipawn loss: how much worse the move was than Stockfish's best (0 = perfect)
   - top match: whether it was Stockfish's first choice (only counted when there were other decent moves)
 """
@@ -90,6 +90,7 @@ class Engine:
 def check_game(eng, g):
     moves = g['mv'].split()
     side = 0 if g['side'] == 'w' else 1
+    hints = {int(x) for x in str(g.get('hp') or '').split() if x.isdigit()}  # plies where the player had asked for a hint
     eng.new_game()
     evals = [eng.analyse(moves[:i]) for i in range(len(moves) + 1)]
     out, cpls, matches, accs = [], [], [], []
@@ -99,6 +100,8 @@ def check_game(eng, g):
         best, second, bm = evals[i]
         after = -evals[i + 1][0]
         cpl = max(0, min(CAP, best - after))
+        if i in hints:
+            out.append([i, None, None, 'hint']); continue
         if i < BOOK_PLIES:
             out.append([i, None, None, 'book']); continue
         if second is None:
