@@ -373,7 +373,7 @@ body.trt-theme .sq .coord{color:rgba(255,245,225,.75);text-shadow:0 1px 2px #000
 .upd button{background:var(--accent);color:#1d1b18;border:0;border-radius:8px;padding:9px 14px;font-weight:700;cursor:pointer;min-height:40px;white-space:nowrap}
 .upd .x{background:none;color:var(--muted);padding:6px 8px;font-size:18px;min-height:0}
 .upd #updTxt b{color:var(--accent)}
-#tiOv{z-index:439}#tiOv .modal{text-align:center;border-color:#d9b44a}#tiOv .nbtag{background:#d9b44a}#tiOv .bdg{font-size:15px;padding:6px 9px;min-width:42px;text-align:center;flex:none}#tiOv .nbcard .ok{color:#7fd17f;font-weight:700}#tiOv .tiacts{display:flex;flex-direction:column;gap:8px}#tiOv .tiacts .btn{width:100%}
+#tiOv{z-index:439}#tiOv .modal{text-align:center;border-color:#d9b44a}#tiOv .nbtag{display:inline-block;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#1d1b18;background:#d9b44a;border-radius:999px;padding:3px 10px;margin-bottom:8px}#tiOv h2{margin:0 0 8px}#tiOv .bdg{font-size:15px;padding:6px 9px;min-width:42px;text-align:center;flex:none}#tiOv .nbcard .ok{color:#7fd17f;font-weight:700}#tiOv .tiacts{display:flex;flex-direction:column;gap:8px}#tiOv .tiacts .btn{width:100%}
 #nbOv{z-index:440}#nbOv .modal{text-align:center;border-color:var(--accent)}#nbOv .nbtag{display:inline-block;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#1d1b18;background:var(--accent);border-radius:999px;padding:3px 10px;margin-bottom:8px}
 #nbOv h2{margin:0 0 12px}.nblist{display:flex;flex-direction:column;gap:10px;max-height:60vh;overflow:auto;margin-bottom:12px}
 .nbcard{display:flex;gap:12px;align-items:center;text-align:left;padding:10px;border-radius:12px;border:1px solid var(--line);background:#302b26}
@@ -6016,7 +6016,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-16a';
+const GAME_VERSION='2026-12-16b';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
