@@ -2394,7 +2394,7 @@ function jxPackShow(){
   try{sfx('select');}catch(e){}
   setTimeout(()=>{if(!ov.isConnected)return;ov.classList.add('go');try{sfx('promote');}catch(e){}jxQuake(450);},1700);
   setTimeout(()=>{if(!ov.isConnected)return;ov.classList.add('said');
-    ov.querySelector('.jxw').innerHTML=`${it.n} · ${it.k}. <s>Jäger Black Ice</s>`;ov.querySelector('.jxy').textContent='NO BLACK ICE?!';try{sfx('nope');}catch(e){}jxQuake(800);},2500);
+    ov.querySelector('.jxw').innerHTML=`${it.n} · ${it.k}. <s>Jäger Black Ice</s>`;try{sfx('nope');}catch(e){}jxQuake(800);},2500);
 }
 function botSearch(B){
   const ms=order(legal(false));
@@ -6341,7 +6341,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-16m';
+const GAME_VERSION='2026-12-16n';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
