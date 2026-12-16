@@ -2338,7 +2338,7 @@ const JX_ICO={helm:'<path d="M14 40c0-12 8-22 18-22s18 10 18 22v6H14z" fill="cur
   skin:'<rect x="8" y="26" width="40" height="9" rx="2" fill="currentColor"/><rect x="46" y="28" width="12" height="4" fill="currentColor"/><path d="M18 35l-4 14h8l4-14z" fill="currentColor"/><path d="M14 30h30" stroke="#0007" stroke-width="2"/>'};
 function jxPackMaybe(){
   if(!S.bot||!S.bot.jynxiCoach||S.jxPackDone||S.over||S.net||S.ghost||S.local)return;
-  if(S.jxPackAt==null)S.jxPackAt=18+Math.floor(Math.random()*10);   // somewhere between move 9 and move 14
+  if(S.jxPackAt==null)S.jxPackAt=12+Math.floor(Math.random()*7);   // somewhere between move 6 and move 9
   if(S.hist.length<S.jxPackAt)return;
   S.jxPackDone=true;const g=S.gid;setTimeout(()=>{if(S.gid===g&&!S.over)jxPackShow();},900);
 }
@@ -6335,7 +6335,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-16j';
+const GAME_VERSION='2026-12-16k';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
