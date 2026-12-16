@@ -373,6 +373,7 @@ body.trt-theme .sq .coord{color:rgba(255,245,225,.75);text-shadow:0 1px 2px #000
 .upd button{background:var(--accent);color:#1d1b18;border:0;border-radius:8px;padding:9px 14px;font-weight:700;cursor:pointer;min-height:40px;white-space:nowrap}
 .upd .x{background:none;color:var(--muted);padding:6px 8px;font-size:18px;min-height:0}
 .upd #updTxt b{color:var(--accent)}
+#tiOv{z-index:439}#tiOv .modal{text-align:center;border-color:#d9b44a}#tiOv .nbtag{background:#d9b44a}#tiOv .bdg{font-size:15px;padding:6px 9px;min-width:42px;text-align:center;flex:none}#tiOv .nbcard .ok{color:#7fd17f;font-weight:700}#tiOv .tiacts{display:flex;flex-direction:column;gap:8px}#tiOv .tiacts .btn{width:100%}
 #nbOv{z-index:440}#nbOv .modal{text-align:center;border-color:var(--accent)}#nbOv .nbtag{display:inline-block;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#1d1b18;background:var(--accent);border-radius:999px;padding:3px 10px;margin-bottom:8px}
 #nbOv h2{margin:0 0 12px}.nblist{display:flex;flex-direction:column;gap:10px;max-height:60vh;overflow:auto;margin-bottom:12px}
 .nbcard{display:flex;gap:12px;align-items:center;text-align:left;padding:10px;border-radius:12px;border:1px solid var(--line);background:#302b26}
@@ -6002,6 +6003,10 @@ rebuild();
 }
 </script>
 <div class="upd" id="updBar" role="status" aria-live="polite"><span id="updTxt">The game has updated!</span><button id="updBtn">Refresh</button><button class="x" id="updX" aria-label="Dismiss">×</button></div>
+<div class="overlay" id="tiOv" role="dialog" aria-modal="true" aria-labelledby="tiOvT">
+  <div class="modal"><div class="nbtag">New</div><h2 id="tiOvT">Titles are here!</h2><p id="tiOvSub" style="margin:-4px 0 12px;color:var(--muted);font-size:14px">Earn a title and it shows next to your name everywhere, and your opponents see a special intro when a game starts.</p><div class="nblist" id="tiList"></div>
+    <div class="tiacts"><button class="btn pri" id="tiGo" type="button">See my titles</button><button class="btn nbclose" id="tiClose" type="button">Maybe later</button></div></div>
+</div>
 <div class="overlay" id="nbOv" role="dialog" aria-modal="true" aria-labelledby="nbOvT">
   <div class="modal"><div class="nbtag">New</div><h2 id="nbOvT">New bot!</h2><div class="nblist" id="nbList"></div>
     <button class="btn nbclose" id="nbClose" type="button">Maybe later</button></div>
@@ -6011,7 +6016,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-15n';
+const GAME_VERSION='2026-12-16a';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
@@ -6055,6 +6060,29 @@ if(fresh.length){
   const t=setInterval(()=>{if(busy())return;clearInterval(t);newBotPopup();},1500);
 }else if(prevVer&&prevVer!==GAME_VERSION){
   show((window.ic?ic('wrench'):'')+' Small fixes and improvements.',false);setTimeout(()=>bar.classList.remove('on'),6000);
+}
+
+/* ---- once per player: a pop-up introducing titles, like the new-bot pop-up ---- */
+if(ls.get('cc_titlesSeen')!=='1'){
+  if(!prevVer)ls.set('cc_titlesSeen','1'); // brand-new players find titles in Progress
+  else{
+    const tiBusy=()=>{try{if(!homeOpen()&&gameInProgress())return true;}catch(e){}
+      return!![...document.querySelectorAll('.overlay.on')].some(o=>o.id!=='tiOv'&&o.id!=='setup')||!!document.getElementById('tiIntro');};
+    const showTi=()=>{
+      let mine=[];try{mine=myTitles();}catch(e){}
+      const order=['GL','GM','SM','BM'];
+      const card=T=>`<div class="nbcard">${tiBadge(T.id)}<div class="nbi"><b>${esc(T.name)}${mine.includes(T.id)?' <span class="ok">✓ Yours</span>':''}</b><small>${esc(T.how)}</small></div></div>`;
+      document.getElementById('tiList').innerHTML=order.map(id=>TITLES.find(T=>T.id===id)).filter(Boolean).map(card).join('');
+      if(mine.length)document.getElementById('tiOvSub').textContent='You already hold '+mine.join(' and ')+'! Titles show next to your name everywhere, and your opponents see a special intro when a game starts.';
+      const ov=document.getElementById('tiOv');
+      const close=()=>{ov.classList.remove('on');ls.set('cc_titlesSeen','1');};
+      document.getElementById('tiClose').onclick=close;
+      ov.onclick=e=>{if(e.target===ov)close();};
+      document.getElementById('tiGo').onclick=()=>{close();try{openHome('titles');}catch(e){}};
+      ov.classList.add('on');
+    };
+    const t2=setInterval(()=>{if(tiBusy())return;clearInterval(t2);showTi();},1500);
+  }
 }
 
 /* ---- while the page is open: is a newer version live? ---- */
