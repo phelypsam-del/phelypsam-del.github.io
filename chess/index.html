@@ -4433,7 +4433,7 @@ function ratingChart(H){
     <path d="${d} L${x(pts.length-1)} ${Hh} L${x(0)} ${Hh}Z" fill="url(#rg)"/><path d="${d}" fill="none" stroke="#e4b54e" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
     <circle cx="${x(pts.length-1)}" cy="${y(pts[pts.length-1])}" r="4" fill="#e4b54e"/></svg></div>`;
 }
-let WORLD=(()=>{const c=store.get('worldReal',null);return{cc:store.get('worldCC',null)||{},ti:store.get('worldTi',null)||{},ccAt:0,real:c&&Array.isArray(c.rows)?c.rows:[],loaded:!!(c&&Array.isArray(c.rows)),at:0,err:null,busy:false};})();
+let WORLD=(()=>{const c=store.get('worldReal',null);return{cc:store.get('worldCC',null)||{},ti:store.get('worldTi',null)||{},hide:store.get('worldHide',null)||{},ccAt:0,real:c&&Array.isArray(c.rows)?c.rows:[],loaded:!!(c&&Array.isArray(c.rows)),at:0,err:null,busy:false};})();
 let WROWS=[];
 function drawWorld(){
   const el=$('worldList');if(!el)return;
@@ -4474,7 +4474,7 @@ async function loadWorld(force){
       try{rows=await CCx.fetchLeaderboard(100);}catch(e){last=e;await sleep(1200*(t+1));}
     }
     try{if(CCx.liveList){const L=await CCx.liveList();LIVE_REAL={};L.forEach(g=>{if(g&&g.uid)LIVE_REAL[g.uid]=g;});}}catch(e){}
-    if(Date.now()-WORLD.ccAt>30000)try{const cr=await fetch('https://knightfall-accounts.phelypsam.workers.dev/countries',{cache:'no-store'});if(cr.ok){const J=await cr.json(),m=J.map;if(J.titles&&typeof J.titles==='object'){WORLD.ti=J.titles;store.set('worldTi',J.titles);}if(m&&typeof m==='object'){WORLD.cc=m;WORLD.ccAt=Date.now();store.set('worldCC',m);syncMyCC();}}}catch(e){}
+    if(Date.now()-WORLD.ccAt>30000)try{const cr=await fetch('https://knightfall-accounts.phelypsam.workers.dev/countries',{cache:'no-store'});if(cr.ok){const J=await cr.json(),m=J.map;if(J.titles&&typeof J.titles==='object'){WORLD.ti=J.titles;store.set('worldTi',J.titles);}if(J.hide&&typeof J.hide==='object'){WORLD.hide=J.hide;store.set('worldHide',J.hide);}if(m&&typeof m==='object'){WORLD.cc=m;WORLD.ccAt=Date.now();store.set('worldCC',m);syncMyCC();}}}catch(e){}
     if(rows){WORLD.real=rows;WORLD.loaded=true;WORLD.at=Date.now();WORLD.err=null;store.set('worldReal',{rows,t:Date.now()});}
     else WORLD.err=last==='offline'?'You\'re offline. Connect to the internet to see the worldwide leaderboard.':'Couldn\'t load the worldwide leaderboard. Check your connection and try again.';
   }finally{WORLD.busy=false;if(homeOpen()&&HOME.tab==='world')drawWorld();}
@@ -4514,9 +4514,9 @@ $('home').addEventListener('click',e=>{
   else if(a==='fpa-reload'){FPA.list=null;FPA.err=null;renderHome();}
   else if(a==='ban-open')banDialog(t.dataset.v,t.dataset.n||'Player');
   else if(a==='ban-lift'){const id=t.dataset.v;if(!confirm(`Lift the suspension or ban for ${t.dataset.n}? They can play online again right away. Crowns taken away with it don't come back.`))return;
-    t.disabled=true;window.ChessCoach.social('banLift',{id:+id}).then(()=>{FPA.bans=(FPA.bans||[]).filter(b=>String(b.id)!==id);renderHome();}).catch(()=>{t.disabled=false;alert('Couldn\'t lift it. Try again.');});}
+    t.disabled=true;window.ChessCoach.social('banLift',{id:+id}).then(()=>{WORLD.ccAt=0;FPA.bans=(FPA.bans||[]).filter(b=>String(b.id)!==id);renderHome();}).catch(()=>{t.disabled=false;alert('Couldn\'t lift it. Try again.');});}
   else if(a==='fpa-lift'){const uid=t.dataset.v;if(!confirm(`Lift the suspension for ${t.dataset.n}? Their online games will count for rating again.`))return;
-    t.disabled=true;window.ChessCoach.social('fpMark',{to:uid,status:'cleared'}).then(()=>{FPA.list=(FPA.list||[]).filter(p=>p.uid!==uid);renderHome();}).catch(()=>{t.disabled=false;alert('Couldn\'t lift it. Try again.');});}
+    t.disabled=true;window.ChessCoach.social('fpMark',{to:uid,status:'cleared'}).then(()=>{WORLD.ccAt=0;FPA.list=(FPA.list||[]).filter(p=>p.uid!==uid);renderHome();}).catch(()=>{t.disabled=false;alert('Couldn\'t lift it. Try again.');});}
   else if(a==='look-board'){store.set('boardTheme',t.dataset.v);applyLook();sfx('ui');renderHome();if(S&&S.mode)render();}
   else if(a==='look-menu'){store.set('menuTheme',t.dataset.v);applyLook();sfx('ui');renderHome();}
   else if(a==='look-shape'){store.set('pieceShape',t.dataset.v);applyLook();sfx('move');renderHome();if(S&&S.mode)render();}
@@ -5484,7 +5484,7 @@ async function admLoad(uid,name){
 function admAction(b){
   const uid=b.dataset.uid,name=b.dataset.n||'Player';
   if(b.dataset.adm==='lift'){if(!confirm(`Lift the suspension or ban for ${name}? They can play online again right away. Crowns taken away with it don't come back.`))return;
-    b.disabled=true;window.ChessCoach.social('banLift',{id:+b.dataset.id}).then(()=>{frToast(`<b>${esc(name)}</b> can play online again.`);FPA.list=null;admLoad(uid,name);}).catch(()=>{b.disabled=false;alert('Couldn\'t lift it. Try again.');});return;}
+    b.disabled=true;window.ChessCoach.social('banLift',{id:+b.dataset.id}).then(()=>{WORLD.ccAt=0;frToast(`<b>${esc(name)}</b> can play online again.`);FPA.list=null;admLoad(uid,name);}).catch(()=>{b.disabled=false;alert('Couldn\'t lift it. Try again.');});return;}
   if(b.dataset.adm==='open')banDialog(uid,name);
 }
 /* Pick which bots' crowns to take away with a suspension or ban (the player's game reports its crowns per bot) */
@@ -5539,7 +5539,7 @@ function banDialog(uid,name){
     if(!perm&&!(n>=1&&n<=3650&&Number.isInteger(n)))return err('Pick a number of days from 1 to 3650.');
     if(!reason)return err('Write a reason. The player sees it.');
     a.disabled=true;a.textContent='Saving…';
-    try{const r=await window.ChessCoach.social('banSet',{to:uid,toName:name,days:perm?null:n,permanent:perm,reason,crowns:crownPickValue(ov)});
+    try{const r=await window.ChessCoach.social('banSet',{to:uid,toName:name,days:perm?null:n,permanent:perm,reason,crowns:crownPickValue(ov)});WORLD.ccAt=0;
       ov.remove();frToast(r.ban&&r.ban.permanent?`<b>${esc(name)}</b> is banned from online play for good.`:`<b>${esc(name)}</b> is suspended from online play until ${esc(banWhen(r.ban))}.`);
       FPA.list=null;FPA.found=null;if(FPA.q)fpaSearch(FPA.q);admLoad(uid,name);if(HOME.view==='mod')renderHome();
     }catch(x){a.disabled=false;upd();err(String(x&&x.message||x).includes('403')?'Only the admin account can do this, and admins can\'t be suspended.':'Couldn\'t save it. Check your connection and try again.');}
@@ -6247,8 +6247,10 @@ function chuckBot(){const V=BOTS.find(b=>b.id==='viktor')||BOTS[4],q=[''];
     think:[900,3600],lines:QUIET_LINES},false);}
 function chuckIsTop(){try{const t=worldRows(WORLD.real)[0];return!!t&&t.id==='chuck'&&!t.real;}catch(e){return true;}}
 // who's #1: chuck stays on top unless a real player has beaten him AND passed his rating
+function lbHidden(uid){ // suspended or banned players are left off the leaderboard until it ends or is lifted
+  const H=WORLD&&WORLD.hide;if(!uid||!H||!(uid in H))return false;const u=+H[uid]||0;return !u||u>Date.now();}
 function worldRows(real){
-  const all=rosterNow().concat((real||[]).filter(x=>!/^Guest[0-9A-Z]{4}$/.test(x.name||'')).map(x=>({...x,real:true,rating:x.rating||800}))); // guests aren't ranked
+  const all=rosterNow().concat((real||[]).filter(x=>!/^Guest[0-9A-Z]{4}$/.test(x.name||'')&&!lbHidden(x.uid)).map(x=>({...x,real:true,rating:x.rating||800}))); // guests aren't ranked
   all.sort((a,b)=>b.rating-a.rating);
   const over=all.filter(x=>x.real&&x.chuck&&x.rating>CHUCK.rating);
   return over.concat([chuckRow()],all.filter(x=>!over.includes(x)));
@@ -6966,7 +6968,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-17l';
+const GAME_VERSION='2026-12-17m';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');

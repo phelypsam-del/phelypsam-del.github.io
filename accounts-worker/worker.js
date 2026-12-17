@@ -286,7 +286,13 @@ export default {
       if (path === '/countries' && req.method === 'GET') { // the country each signed-in player picked (shown as a flag next to their name)
         const { results } = await env.DB.prepare('SELECT uid,cc FROM countries').all();
         const tr = await env.DB.prepare('SELECT t.uid,t.t FROM titles t LEFT JOIN fp_players p ON p.uid=t.uid WHERE p.susp IS NULL AND t.uid NOT IN (SELECT uid FROM bans WHERE lifted IS NULL AND (until IS NULL OR until>?))').bind(Date.now()).all().then(x => x.results).catch(() => []); // BM / SM titles players have earned
-        return new Response(JSON.stringify({ map: Object.fromEntries(results.map(r => [r.uid, r.cc])), titles: Object.fromEntries(tr.map(r => [r.uid, r.t])) }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=20', ...cors(req) } });
+        // players hidden from the leaderboard while suspended or banned: uid -> when it ends (0 = until lifted, or until a fair play review clears them)
+        const hide = {};
+        const hb = await env.DB.prepare('SELECT uid, MIN(until IS NOT NULL) timed, MAX(until) until FROM bans WHERE lifted IS NULL AND (until IS NULL OR until>?) GROUP BY uid').bind(Date.now()).all().then(x => x.results).catch(() => []);
+        hb.forEach(r => { hide[r.uid] = r.timed ? r.until : 0; });
+        const hs = await env.DB.prepare('SELECT uid FROM fp_players WHERE susp IS NOT NULL').all().then(x => x.results).catch(() => []);
+        hs.forEach(r => { hide[r.uid] = 0; });
+        return new Response(JSON.stringify({ map: Object.fromEntries(results.map(r => [r.uid, r.cc])), titles: Object.fromEntries(tr.map(r => [r.uid, r.t])), hide }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=20', ...cors(req) } });
       }
       if (path === '/social' && req.method === 'POST') { // friends, friend requests and challenges between signed-in players
         const claims = await firebaseClaims(req);
