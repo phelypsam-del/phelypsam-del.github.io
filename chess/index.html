@@ -4175,7 +4175,7 @@ const TITLES=[
  {id:'GM',name:'Grand Master',cls:'gm',how:'Reach a rating of 2000 or higher.',fx:'Rated 2000 or higher'},
  {id:'SM',name:'Special Master',cls:'sm',how:'Get all 3 crowns against every special opponent rated 2000 or below.',fx:'Beat every special opponent with 3 crowns'}];
 const TI_ORDER=['GL','GM','SM','BM'],GM_AT=2000,SM_MAX=2000;
-function smBots(){return SPECIALS.filter(B=>typeof B.elo==='number'&&B.elo<=SM_MAX&&!B.trapBot);}
+function smBots(){return SPECIALS.filter(B=>typeof B.elo==='number'&&B.elo<=SM_MAX);}
 function beatBot(id){return bestCrowns(id)>=3;} // the bot titles need all 3 crowns: a win with no hints and no takebacks
 function tiEarned(){return[BOTS.every(B=>beatBot(B.id))&&'BM',smBots().every(B=>beatBot(B.id))&&'SM'].filter(Boolean);}
 function tiClean(s){return String(s||'').split(',').filter((t,i,a)=>['BM','SM','GM','GL'].includes(t)&&a.indexOf(t)===i);}
@@ -6904,7 +6904,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-17g';
+const GAME_VERSION='2026-12-17h';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
