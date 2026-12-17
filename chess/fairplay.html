@@ -37,6 +37,12 @@ dialog.bd::backdrop{background:rgba(0,0,0,.6)}
 .fld{width:100%;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:#1c1a17;color:inherit;font:inherit}
 .seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 12px}.seg button.on{border-color:var(--accent);color:var(--accent)}
 .btn.red{background:#8e2f2a;border-color:#8e2f2a}
+/* suspicion score meter and evidence chips */
+.score{display:inline-flex;align-items:center;gap:8px;font-weight:800}.score .bar{width:70px;height:8px;border-radius:99px;background:var(--panel2);overflow:hidden;border:1px solid var(--line)}
+.score .bar i{display:block;height:100%;border-radius:99px}.big .bar{width:160px;height:12px}.big{font-size:22px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chip{font-size:12.5px;padding:3px 9px;border-radius:99px;background:var(--panel2);border:1px solid var(--line)}
+.chip.hot{background:#3a1512;border-color:#8e2f2a;color:#ffc7bd}.chip.warm{background:#3a2f15;border-color:#8a6a2a;color:#ffe0a0}
+.queue td:first-child{width:38%}.away{color:#ffb38a}.fast{color:#9fd3ff}
 #msg{padding:12px;border-radius:10px;background:var(--panel2);border:1px solid var(--line)}
 </style>
 </head>
@@ -54,6 +60,9 @@ const ago = t => { if (!t) return 'never'; const m = Math.round((Date.now() - t)
 const pct = v => v == null ? '–' : Math.round(v * 100) + '%';
 const num = v => v == null ? '–' : Math.round(v);
 const LV = ['Normal', 'Possible', 'Likely cheating'];
+const scoreCol = v => v >= 70 ? '#e0705f' : v >= 35 ? '#e4b54e' : '#7ac943';
+const scoreHTML = (v, big) => `<span class="score${big ? ' big' : ''}" title="Suspicion score: how much evidence of cheating there is, 0 to 100"><span class="bar"><i style="width:${v || 0}%;background:${scoreCol(v || 0)}"></i></span>${v == null ? '–' : v}</span>`;
+const chipsHTML = (S, n) => (S && S.length) ? `<div class="chips">${S.slice(0, n || 99).map(x => `<span class="chip ${x.w >= 3 ? 'hot' : x.w >= 1.5 ? 'warm' : ''}">${esc(x.t)}</span>`).join('')}</div>` : '';
 const lvTag = l => `<span class="tag l${l || 0}">${LV[l || 0]}</span>`;
 const spTag = p => p.susp ? '<span class="tag" style="background:#5a1f1a;color:#ffd0c8">Suspended from rated games</span>' : '';
 let bans = {}; // uid -> active suspension or ban (from all online play)
@@ -79,36 +88,41 @@ function draw() {
   if (view.who) return drawPlayer();
   const P = list.players;
   const flagged = P.filter(p => p.level > 0);
+  const queue = P.filter(p => (p.score >= 20 || p.level > 0 || p.reports) && !p.review && !bans[p.uid]).sort((a, b) => (b.score || 0) - (a.score || 0));
   $('main').innerHTML = `
-    <div class="card note">Every finished rated online game, and every game against a computer bot played without takebacks or a coach, is checked with Stockfish (about every 30 minutes). Bot games show "(bot)" after the opponent's name. Moves played after a hint are left out. Last check: <b>${ago(list.lastCheck)}</b>. Waiting to be checked: <b>${list.pending}</b> game${list.pending === 1 ? '' : 's'}.<br>
-    <b>Likely cheating</b> = at least 3 recent games that play like an engine. <b>Possible</b> = at least one game that's engine-like or much stronger than the player's rating. Strong players and lucky games can look like this, so open the games before you decide.<br><b>Likely cheating</b> players are suspended from rated games automatically until you review them: their online games stay casual and don't change their rating.</div>
-    <h2>Players with possible cheating (${flagged.length})</h2>
-    ${flagged.length ? table(flagged) : '<div class="card muted">Nobody looks suspicious right now.</div>'}
+    <div class="card note">Every finished rated online game, and every game against a computer bot played without takebacks or a coach, is checked with Stockfish (about every 15 minutes). Bot games show "(bot)" after the opponent's name. Moves played after a hint are left out. Last check: <b>${ago(list.lastCheck)}</b>. Waiting to be checked: <b>${list.pending}</b> game${list.pending === 1 ? '' : 's'}.<br>
+    <b>Likely cheating</b> = at least 3 recent games that play like an engine, or a suspicion score of 75+ with 2 engine-like games. <b>Possible</b> = at least one game that's engine-like or much stronger than the player's rating. Strong players and lucky games can look like this, so open the games before you decide.<br><b>Likely cheating</b> players are suspended from rated games automatically until you review them: their online games stay casual and don't change their rating.</div>
+    <div class="card note">New checks: how long each move took (engines make times very even, and hard moves come as fast as easy ones), leaving the page during your own turn and then playing Stockfish's move, finding "only-move" positions people usually miss, sudden rating climbs, and reports from players. Games from before this update only have the older checks.</div>
+    <h2>Review queue (${queue.length})</h2>
+    <p class="note" style="margin:-2px 0 8px">Sorted by suspicion score. Each line says why. Players you already marked cleared or cheating, or who are banned, aren't in the queue.</p>
+    ${queue.length ? `<div class="card queue" style="padding:4px 8px;overflow-x:auto"><table><tr><th>Player</th><th>Score</th><th>Why</th></tr>${queue.map(p => `<tr class="click" data-uid="${esc(p.uid)}"><td><b>${esc(p.name || 'Player')}</b> <span class="muted">${num(p.rating)}</span><div style="margin-top:4px">${lvTag(p.level)} ${spTag(p)}${p.reports ? ` <span class="chip warm">${p.reports} report${p.reports > 1 ? 's' : ''}</span>` : ''}</div></td><td>${scoreHTML(p.score)}</td><td>${chipsHTML(p.signals, 4) || '<span class="muted">–</span>'}</td></tr>`).join('')}</table></div>` : '<div class="card muted">Nobody needs a look right now.</div>'}
     <h2>Everyone checked (${P.length})</h2>
     ${P.length ? table(P) : '<div class="card muted">No games checked yet.</div>'}`;
   $('main').querySelectorAll('[data-uid]').forEach(tr => tr.onclick = () => { view.who = P.find(p => p.uid === tr.dataset.uid); view.games = null; draw(); window.scrollTo(0, 0); });
 }
 function table(P) {
-  return `<div class="card" style="padding:4px 8px;overflow-x:auto"><table><tr><th>Player</th><th>Rating</th><th>Verdict</th><th>Games checked</th><th>Engine-like games</th><th>Accuracy</th><th>Avg loss (usual)</th><th>Stockfish's first choice</th></tr>
-    ${P.map(p => `<tr class="click" data-uid="${esc(p.uid)}"><td><b>${esc(p.name || 'Player')}</b></td><td>${num(p.rating)}</td><td>${lvTag(p.level)} ${rvTag(p.review)} ${spTag(p)} ${bnTag(p)}</td><td>${p.games}</td>
+  return `<div class="card" style="padding:4px 8px;overflow-x:auto"><table><tr><th>Player</th><th>Score</th><th>Rating</th><th>Verdict</th><th>Games checked</th><th>Engine-like games</th><th>Accuracy</th><th>Avg loss (usual)</th><th>Stockfish's first choice</th></tr>
+    ${P.map(p => `<tr class="click" data-uid="${esc(p.uid)}"><td><b>${esc(p.name || 'Player')}</b></td><td>${scoreHTML(p.score)}</td><td>${num(p.rating)}</td><td>${lvTag(p.level)} ${rvTag(p.review)} ${spTag(p)} ${bnTag(p)}</td><td>${p.games}</td>
       <td>${p.sus}${p.watch ? ` <span class="muted">(+${p.watch} very strong)</span>` : ''}</td><td>${num(p.acc)}</td><td>${num(p.acpl)} <span class="muted">(${p.expected})</span></td><td>${pct(p.t1)}</td></tr>`).join('')}</table></div>`;
 }
 async function drawPlayer() {
   const p = view.who;
-  if (!view.games) { $('main').innerHTML = '<div class="card">Loading games…</div>'; try { view.games = (await social('fpGames', { to: p.uid })).games; } catch (e) { view.games = []; } }
+  if (!view.games) { $('main').innerHTML = '<div class="card">Loading games…</div>'; try { const r = await social('fpGames', { to: p.uid }); view.games = r.games; view.reports = r.reports || []; } catch (e) { view.games = []; view.reports = []; } }
   const G = view.games;
   $('main').innerHTML = `<div class="row" style="margin-bottom:10px"><button class="btn" id="back">← All players</button></div>
     <div class="card"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">${esc(p.name)} <span class="muted">${num(p.rating)}</span></h2>
-      <div style="margin-top:4px">${lvTag(p.level)} ${rvTag(p.review)} ${spTag(p)} ${bnTag(p)}</div></div>
+      <div style="margin-top:4px">${lvTag(p.level)} ${rvTag(p.review)} ${spTag(p)} ${bnTag(p)}</div>
+      <div style="margin-top:10px">${scoreHTML(p.score, true)} <span class="note">suspicion score</span></div>${chipsHTML(p.signals)}</div>
       <div class="row"><button class="btn" data-mark="cleared">Mark as cleared</button><button class="btn" data-mark="cheating">Mark as cheating</button>${p.review ? '<button class="btn" data-mark="">Undo mark</button>' : ''}</div></div>
       <p class="note" style="margin:10px 0 0">Mark as cleared lifts any suspension, so their online games count for rating again. Mark as cheating keeps them suspended from rated games (or suspends them). Marking doesn't keep them out of online play. To do that, suspend or ban them below.</p></div>
+    ${(view.reports || []).length ? `<div class="card"><h2 style="margin:0 0 6px">Reports from players (${view.reports.length})</h2>${view.reports.map(r => `<div class="note">${esc(r.who || 'A player')} · ${new Date(r.created).toLocaleString()}${r.reason && r.reason !== 'cheating' ? ' · ' + esc(r.reason) : ''}</div>`).join('')}</div>` : ''}
     <div class="card" style="border-color:#8e2f2a"><h2 style="margin:0 0 6px">Suspend or ban</h2>
       ${bans[p.uid] ? `<p style="margin:0 0 8px"><b class="bad">${bans[p.uid].permanent ? 'Banned for good' : 'Suspended ' + esc(banWhen(bans[p.uid]))}</b><br><span class="note">Reason: ${esc(bans[p.uid].reason)}${bans[p.uid].crowns ? ' · crowns taken away' : ''}</span></p>` : `<p class="note" style="margin:0 0 8px">${p.review === 'cheating' ? 'You marked them as cheating. ' : ''}A suspension or ban keeps them out of all online play and shows them your reason. You can also take away their crowns.</p>`}
       <div class="row"><button class="btn red" id="banOpen">${bans[p.uid] ? 'Change' : 'Suspend or ban'}</button>${bans[p.uid] ? '<button class="btn" id="banLift">Lift it</button>' : ''}</div></div>
     <div class="card" style="padding:4px 8px;overflow-x:auto"><table><tr><th>When</th><th>Opponent</th><th>Result</th><th>Verdict</th><th>Accuracy</th><th>Avg loss</th><th>First choice</th><th></th></tr>
     ${G.map(g => { const res = g.result && g.result.winner ? (g.result.winner === g.side ? 'Won' : 'Lost') : 'Draw';
       return `<tr class="click" data-gid="${g.id}"><td>${new Date(g.t0).toLocaleString()}</td><td>${esc(g.opp)} <span class="muted">${num(g.opp_r)}</span></td><td>${res}${g.result && g.result.type ? ' <span class="muted">(' + esc(g.result.type) + ')</span>' : ''}</td>
-        <td>${g.analyzed ? lvTag(g.level) : '<span class="tag rv">Not checked yet</span>'}${g.why ? `<div class="note">${esc(g.why)}</div>` : ''}</td><td>${num(g.acc)}</td><td>${num(g.acpl)}</td><td>${g.t1n ? pct(g.t1) + ' <span class="muted">of ' + g.t1n + '</span>' : '–'}</td><td>›</td></tr>`; }).join('')}</table></div>`;
+        <td>${g.analyzed ? lvTag(g.level) : '<span class="tag rv">Not checked yet</span>'}${g.why ? `<div class="note">${esc(g.why)}</div>` : ''}${g.ex && g.ex.signals && g.ex.signals.length && !g.why ? chipsHTML(g.ex.signals) : ''}</td><td>${num(g.acc)}</td><td>${num(g.acpl)}</td><td>${g.t1n ? pct(g.t1) + ' <span class="muted">of ' + g.t1n + '</span>' : '–'}</td><td>›</td></tr>`; }).join('')}</table></div>`;
   $('back').onclick = () => { view.who = null; draw(); };
   $('main').querySelectorAll('[data-mark]').forEach(b => b.onclick = async () => { b.disabled = true; try { await social('fpMark', { to: p.uid, status: b.dataset.mark }); p.review = b.dataset.mark || null; p.susp = p.review === 'cleared' ? null : p.review === 'cheating' ? (p.susp || Date.now()) : (p.level === 2 ? Date.now() : null); } catch (e) { alert('Couldn\'t save that. Try again.'); } draw(); });
   $('banOpen').onclick = () => banDialog(p);
@@ -173,17 +187,23 @@ async function drawGame() {
   const g = view.game.data;
   if (!g) { $('main').innerHTML = '<div class="card">Couldn\'t load that game.</div>'; view.game = null; return; }
   const mv = String(g.mv || '').split(' ').filter(Boolean), M = (g.detail && g.detail.moves) || [];
-  const rows = M.map(([i, cpl, m, best]) => {
+  const X = g.ex || {}, sec = ds => ds == null ? '–' : (ds / 10 < 10 ? (ds / 10).toFixed(1) : Math.round(ds / 10)) + 's';
+  const hasT = M.some(r => r[4] != null), hasA = M.some(r => r[5]);
+  const rows = M.map(([i, cpl, m, best, t, gone, hard]) => {
     const n = Math.floor(i / 2) + 1, played = mv[i];
     const skip = best === 'book' ? 'opening' : best === 'forced' ? 'only legal move' : best === 'hint' ? 'played after a hint' : best === 'decided' ? 'game already decided' : '';
     return `<tr><td>${n}${i % 2 ? '…' : '.'}</td><td class="mv">${mvStr(played)}</td><td class="mv">${skip ? `<span class="muted">${skip}</span>` : mvStr(best)}</td>
-      <td>${cpl == null ? '–' : `<span class="${cpl >= 100 ? 'bad' : ''}">${cpl}</span>`}</td><td>${m == null ? '<span class="muted">–</span>' : m ? '<span class="ok">✓ same</span>' : 'different'}</td></tr>`; }).join('');
+      <td>${cpl == null ? '–' : `<span class="${cpl >= 100 ? 'bad' : ''}">${cpl}</span>`}</td><td>${m == null ? '<span class="muted">–</span>' : m ? '<span class="ok">✓ same</span>' : 'different'}${hard ? ` <span class="chip warm" title="Only one good move here">only move${played === best ? ' found' : ' missed'}</span>` : ''}</td>
+      ${hasT ? `<td class="${t != null && t <= 30 && hard && played === best ? 'fast' : ''}">${sec(t)}</td>` : ''}${hasA ? `<td>${gone ? `<span class="away">left ${Math.round(gone / 1000)}s</span>` : ''}</td>` : ''}</tr>`; }).join('');
+  const stat = (label, v) => `<div><b>${v}</b><div class="note">${label}</div></div>`;
+  const statsCard = `<div class="card"><div class="row" style="gap:18px">${stat('accuracy', num(g.acc))}${stat('average loss', num(g.acpl))}${stat("Stockfish's first choice", pct(g.t1))}${X.t3n ? stat('in Stockfish\'s top 3', pct(X.t3)) : ''}${X.hardN ? stat('only-moves found', Math.round((X.hardHit || 0) * X.hardN) + ' / ' + X.hardN) : ''}${X.tmN ? stat('average move time', sec(X.tmMean)) + stat('move-time spread', X.tmCV == null ? '–' : (X.tmCV < 0.33 ? '<span class="bad">very even</span>' : X.tmCV < 0.6 ? 'even' : 'normal')) : ''}${X.awayEvents != null ? stat('left the page on their turn', X.awayEvents + (X.awayTopN ? ` <span class="note">(then ${pct(X.awayTop)} first choice)</span>` : '')) : ''}</div>${chipsHTML(X.signals)}</div>`;
   $('main').innerHTML = `<div class="row" style="margin-bottom:10px"><button class="btn" id="back">← ${esc(view.who ? view.who.name : 'Back')}</button></div>
     <div class="card"><h2 style="margin:0 0 6px">${esc(g.name)} (${num(g.my_r)}) vs ${esc(g.opp)} (${num(g.opp_r)})</h2>
       <div>${g.analyzed ? lvTag(g.level) : ''} ${g.why ? esc(g.why) : ''}</div>
       <div class="note" style="margin-top:6px">${esc(g.name)} played ${g.side === 'b' ? 'Black' : 'White'} · ${new Date(g.t0).toLocaleString()} · ${esc(g.mode || '')} · checked with ${esc(g.detail && g.detail.engine || 'Stockfish')} at depth ${g.detail && g.detail.depth || '?'}.
       Loss is in centipawns (100 = a pawn). A typical player at this rating loses about ${Math.round(10 + 80 * Math.exp(-(Math.max(400, g.my_r || 800) - 1000) / 900))} per move on average; Stockfish itself loses almost nothing.</div></div>
-    <div class="card" style="padding:4px 8px;overflow-x:auto"><table><tr><th>Move</th><th>Played</th><th>Stockfish wanted</th><th>Loss</th><th>Matched</th></tr>${rows || '<tr><td colspan="5" class="muted">No move details.</td></tr>'}</table></div>
+    ${statsCard}
+    <div class="card" style="padding:4px 8px;overflow-x:auto"><table><tr><th>Move</th><th>Played</th><th>Stockfish wanted</th><th>Loss</th><th>Matched</th>${hasT ? '<th>Time</th>' : ''}${hasA ? '<th>Left page</th>' : ''}</tr>${rows || '<tr><td colspan="7" class="muted">No move details.</td></tr>'}</table></div>
     <div class="card note">Full game (from-to squares): <span class="mv">${mv.map((u, i) => (i % 2 ? '' : (i / 2 + 1) + '. ') + mvStr(u)).join(' ')}</span></div>`;
   $('back').onclick = () => { view.game = null; draw(); };
 }

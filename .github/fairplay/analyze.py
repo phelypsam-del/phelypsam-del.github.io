@@ -8,11 +8,15 @@ moves matched the engine. The server decides what counts as suspicious.
 Per player move (opening, forced moves, moves played after a hint and already-decided positions are skipped):
   - centipawn loss: how much worse the move was than Stockfish's best (0 = perfect)
   - top match: whether it was Stockfish's first choice (only counted when there were other decent moves)
+  - top-3 match: whether it was one of Stockfish's three best moves
+  - only-move positions ("hard"): the best move is much better than anything else; people miss these far more than engines
+  - think time (sent by the game): engines make players' times flat, and hard moves come as fast as easy ones
+  - leaving the page during the player's turn (sent by the game): moves right after coming back are compared with the rest
 """
 import json, math, os, subprocess, sys, time, urllib.request
 
 API = os.environ.get('FAIRPLAY_API', 'https://knightfall-accounts.phelypsam.workers.dev')
-DEPTH = int(os.environ.get('FAIRPLAY_DEPTH', '14'))
+DEPTH = int(os.environ.get('FAIRPLAY_DEPTH', '16'))
 MAX_GAMES = int(os.environ.get('FAIRPLAY_MAX_GAMES', '30'))
 TIME_BUDGET = float(os.environ.get('FAIRPLAY_SECONDS', '1500'))
 BOOK_PLIES = 10      # each side's first 5 moves are opening theory
@@ -20,6 +24,9 @@ DECIDED = 400        # average loss leaves out moves when one side is already th
 ONLY_MOVE = 150      # top-match only counts when the second-best move is within this of the best
 CAP = 500            # one blunder counts as at most this much loss
 MATE = 2000
+HARD_GAP = 120      # an only-move position: the best move is at least this much better than the second best
+HARD_MAX = 600      # ...and the game isn't already decided
+FAST_DS = 30        # a 'fast' move: 3 seconds or less (tenths of a second)
 
 
 def oidc_token():
@@ -47,7 +54,7 @@ class Engine:
         self.send('uci'); self.wait('uciok')
         self.send('setoption name Threads value %d' % max(1, os.cpu_count() or 1))
         self.send('setoption name Hash value 128')
-        self.send('setoption name MultiPV value 2')
+        self.send('setoption name MultiPV value 3')
         self.send('isready'); self.wait('readyok')
         self.name = 'stockfish'
 
@@ -65,10 +72,10 @@ class Engine:
                 return line
 
     def analyse(self, moves):
-        """Score (side to move's view) of the best and second-best line, and the best move."""
+        """Score (side to move's view) of the best and second-best line, the best move, and Stockfish's top 3 moves."""
         self.send('position startpos' + (' moves ' + ' '.join(moves) if moves else ''))
         self.send('go depth %d' % DEPTH)
-        lines = {}
+        lines, firsts = {}, {}
         while True:
             line = self.p.stdout.readline()
             if not line:
@@ -79,46 +86,113 @@ class Engine:
                 i = t.index('score'); kind, v = t[i + 1], int(t[i + 2])
                 sc = v if kind == 'cp' else (MATE - abs(v)) * (1 if v > 0 else -1) if v != 0 else -MATE
                 lines[mp] = sc
+                if ' pv ' in line:
+                    firsts[mp] = t[t.index('pv') + 1]
             elif line.startswith('bestmove'):
                 bm = line.split()[1]
-                return lines.get(1, 0), lines.get(2), (None if bm == '(none)' else bm)
+                top3 = [firsts[k] for k in sorted(firsts) if k <= 3]
+                return lines.get(1, 0), lines.get(2), (None if bm == '(none)' else bm), top3
 
     def new_game(self):
         self.send('ucinewgame'); self.send('isready'); self.wait('readyok')
+
+
+def parse_times(g, plies):
+    """Think time per ply in tenths of a second (None where unknown), sent by the game."""
+    raw = str(g.get('tm') or '').split()
+    out = [None] * plies
+    for i, x in enumerate(raw[:plies]):
+        try:
+            v = int(x)
+            out[i] = v if v >= 0 else None
+        except ValueError:
+            pass
+    return out
+
+
+def parse_away(g):
+    """Plies whose move came right after the player left the page (switched tab/app) during their turn -> ms away."""
+    away = {}
+    for part in str(g.get('fl') or '').split():
+        try:
+            ply, ms = part.split(':')
+            away[int(ply)] = away.get(int(ply), 0) + int(ms)
+        except ValueError:
+            pass
+    return away
+
+
+def mean(a):
+    return sum(a) / len(a) if a else None
 
 
 def check_game(eng, g):
     moves = g['mv'].split()
     side = 0 if g['side'] == 'w' else 1
     hints = {int(x) for x in str(g.get('hp') or '').split() if x.isdigit()}  # plies where the player had asked for a hint
+    times, away = parse_times(g, len(moves)), parse_away(g)
     eng.new_game()
     evals = [eng.analyse(moves[:i]) for i in range(len(moves) + 1)]
-    out, cpls, matches, accs = [], [], [], []
+    out, cpls, matches, accs, top3s = [], [], [], [], []
+    hard_hits, hard_times, easy_times, all_times, fast_hard = [], [], [], [], 0
+    away_top, away_acc, away_n = [], [], 0
     for i, mv in enumerate(moves):
         if i % 2 != side:
             continue
-        best, second, bm = evals[i]
+        best, second, bm, top3 = evals[i]
         after = -evals[i + 1][0]
         cpl = max(0, min(CAP, best - after))
+        t, gone = times[i], away.get(i, 0)
+        if gone:
+            away_n += 1
         if i in hints:
-            out.append([i, None, None, 'hint']); continue
+            out.append([i, None, None, 'hint', t, gone, 0]); continue
         if i < BOOK_PLIES:
-            out.append([i, None, None, 'book']); continue
+            out.append([i, None, None, 'book', t, gone, 0]); continue
         if second is None:
-            out.append([i, None, None, 'forced']); continue
-        accs.append(accuracy(best, after))
+            out.append([i, None, None, 'forced', t, gone, 0]); continue
+        acc = accuracy(best, after)
+        accs.append(acc)
         if abs(best) <= DECIDED:
             cpls.append(cpl)
         m = None
         if best - second <= ONLY_MOVE and abs(best) < 1500:
             m = 1 if mv == bm else 0
             matches.append(m)
-        out.append([i, cpl, m, bm])
+        if len(top3) >= 3 and abs(best) < 1500:
+            top3s.append(1 if mv in top3 else 0)
+        hard = 1 if (best - second >= HARD_GAP and abs(best) <= HARD_MAX) else 0
+        if hard:
+            hit = 1 if mv == bm else 0
+            hard_hits.append(hit)
+            if t is not None:
+                hard_times.append(t)
+                if hit and t <= FAST_DS:
+                    fast_hard += 1
+        elif t is not None:
+            easy_times.append(t)
+        if t is not None:
+            all_times.append(t)
+        if gone:
+            away_acc.append(acc)
+            if m is not None:
+                away_top.append(m)
+        out.append([i, cpl, m, bm, t, gone, hard])
     n = len(cpls)
+    mt = mean(all_times)
+    cv = (math.sqrt(sum((x - mt) ** 2 for x in all_times) / len(all_times)) / mt) if all_times and mt else None
     return {
         'id': g['id'], 'n': n, 'acpl': (sum(cpls) / n) if n else None,
         't1n': len(matches), 't1': (sum(matches) / len(matches)) if matches else None,
         'na': len(accs), 'acc': (sum(accs) / len(accs)) if accs else None,
+        'ex': {
+            't3n': len(top3s), 't3': mean(top3s),
+            'hardN': len(hard_hits), 'hardHit': mean(hard_hits), 'fastHard': fast_hard,
+            'tmN': len(all_times), 'tmMean': mt, 'tmCV': cv,
+            'hardTime': mean(hard_times), 'easyTime': mean(easy_times),
+            'awayEvents': len(away), 'awayMoves': away_n, 'awayMs': sum(away.values()),
+            'awayTopN': len(away_top), 'awayTop': mean(away_top), 'awayAcc': mean(away_acc),
+        },
         'depth': DEPTH, 'engine': eng.name, 'moves': out,
     }
 
@@ -148,14 +222,16 @@ def main():
             res = check_game(eng, g)
         except Exception as e:  # a broken record: mark it checked so it doesn't block the queue
             print('game %s: could not check (%s)' % (g['id'], e))
-            res = {'id': g['id'], 'n': 0, 'acpl': None, 't1n': 0, 't1': None, 'na': 0, 'acc': None, 'depth': DEPTH, 'engine': eng.name, 'moves': []}
+            res = {'id': g['id'], 'n': 0, 'acpl': None, 't1n': 0, 't1': None, 'na': 0, 'acc': None, 'ex': {}, 'depth': DEPTH, 'engine': eng.name, 'moves': []}
             eng = Engine()
         if time.time() - start > 3000:
             token = oidc_token()
         r = call('/fairplay/result', token, res)
-        print('game %s: %d moves counted, accuracy %s, avg loss %s, top match %s -> level %s' % (
+        ex = res.get('ex') or {}
+        print('game %s: %d moves counted, accuracy %s, avg loss %s, top match %s, only-moves found %s/%s, left page %s times -> level %s' % (
             g['id'], res['n'], None if res['acc'] is None else round(res['acc'], 1), None if res['acpl'] is None else round(res['acpl'], 1),
-            None if res['t1'] is None else '%d%%' % round(res['t1'] * 100), r.get('level')))
+            None if res['t1'] is None else '%d%%' % round(res['t1'] * 100),
+            round((ex.get('hardHit') or 0) * ex.get('hardN', 0)), ex.get('hardN', 0), ex.get('awayEvents', 0), r.get('level')))
 
 
 if __name__ == '__main__':

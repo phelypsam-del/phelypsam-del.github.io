@@ -1,9 +1,9 @@
-# Knightfall fair play: every 30 minutes, check new finished online games with real Stockfish.
+# Knightfall fair play: every 15 minutes, check new finished online games with real Stockfish.
 # Results go to the accounts server; the owner reviews them at /chess/fairplay.html.
 name: fairplay
 on:
   schedule:
-    - cron: '*/30 * * * *'
+    - cron: '*/15 * * * *'
   workflow_dispatch:
 permissions:
   contents: read

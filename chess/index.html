@@ -605,6 +605,7 @@ html:not([data-menu-theme="gold"]) .pcard .prog .bar{background:linear-gradient(
 }
 /* a dragged piece sways as it follows the pointer (angle set by the sway spring in JS) */
 .pc.ghost .sway{display:block;width:100%;height:100%;transform:rotate(var(--sw,0deg));transform-origin:50% 5%}
+.lnk{background:none;border:0;padding:0;color:var(--muted);text-decoration:underline;cursor:pointer;font:inherit;font-size:13px}.lnk:hover{color:var(--text)}.lnk:disabled{text-decoration:none;cursor:default}
 .lk-mt{grid-template-columns:1fr 1fr;padding:6px;gap:4px}.lk-mt i{border-radius:4px}
 .credits{font-size:14px;line-height:1.5;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:24px}
 .credits p{margin:0 0 10px}.credits b{color:var(--text)}.credits dl{margin:0;display:grid;grid-template-columns:minmax(120px,190px) 1fr;gap:6px 14px}
@@ -1096,6 +1097,7 @@ body.fourd #board::after{content:'4D CHESS · ' attr(data-fd) ' turns left';posi
       <button class="btn" id="rematchBtn">Rematch</button>
       <button class="btn pri" id="againBtn">New game</button>
     </div>
+    <p class="small" id="endReport" hidden style="margin:10px 0 0;text-align:center"><button class="lnk" id="endReportBtn">Report opponent for cheating</button></p>
   </div>
 </div>
 
@@ -2360,7 +2362,7 @@ function doMove(m,sanStr,rec){
   if(!S.hist.length)S.startState=snapState();
   S.view=null;
   const hm=S.hint&&S.hint.ply===S.hist.length; // a hint was shown for this move: fair play leaves it out
-  S.hint=null;make(m);if(S.gothamAt!=null){if(m.from===S.gothamAt)S.gothamAt=m.to;else if(m.to===S.gothamAt)S.gothamAt=null;}S.hist.push(Object.assign({m,san:sanStr,pb},hm?{hm:1}:null,rec||{}));
+  S.hint=null;make(m);if(S.gothamAt!=null){if(m.from===S.gothamAt)S.gothamAt=m.to;else if(m.to===S.gothamAt)S.gothamAt=null;}S.hist.push(Object.assign({m,san:sanStr,pb,at:Date.now()},hm?{hm:1}:null,rec||{}));
   if(trapOn()&&!WALLS&&S.hist.length===TRAP.at)trapDrop();
   sfx(m.castle?'castle':m.promo?'promote':(m.cap||m.ep)?'capture':'move');if(inCheck(G.w))setTimeout(()=>sfx('check'),70);
   if(pb!=null)poisonAfter(m,side,pb);S.keys.push(posKey());S.last=m;S.sel=null;S.targets=[];
@@ -3962,6 +3964,7 @@ function showEnd(gid){
   $('endSum').innerHTML=`<div><b>${hm.length?acc+'%':'—'}</b>accuracy</div><div><b style="color:${Q.best.col}">${cnt('best')+cnt('excellent')+cnt('book')}</b>book / best</div><div><b style="color:${Q.good.col}">${cnt('good')}</b>good</div>
   <div><b style="color:${Q.inacc.col}">${cnt('inacc')}</b>inaccuracies</div><div><b style="color:${Q.mistake.col}">${cnt('mistake')}</b>mistakes</div><div><b style="color:${Q.blunder.col}">${cnt('blunder')}</b>blunders</div>`;
   const rc=S.ratingChange;
+  { const R=$('endReport'),B2=$('endReportBtn');R.hidden=!(S.net&&NET.peer&&myAcctId());B2.disabled=false;B2.textContent='Report opponent for cheating';B2.dataset.rname=NET.peer||'';B2.dataset.t0=S.liveT0||''; }
   $('endRating').innerHTML=rc?`Your rating: ${rc[0]} → <b>${rc[1]}</b> <span class="${rc[1]>=rc[0]?'up':'dn'}">(${rc[1]>=rc[0]?'+':''}${rc[1]-rc[0]})</span>`:`<span style="color:var(--muted)">${(S.net||S.ghost)?'Unrated: the game ended early.':'Games against the computer don\'t change your rating. Play online to climb.'}</span>`;
   $('endOv').classList.add('on');
 }
@@ -5269,6 +5272,7 @@ function openProfile(key){
       <div class="pid"><h2>${esc(key.name||'Player')}${flagHTML(rowCC({...key,real:true}))}${profBadges({beatChuck:key.chuck},rowTitles({...key,real:true},isTop))}</h2>${rankBadge(key.rating||800)}<small id="pPres">${presInner(key.uid)}</small>${LIVE_REAL[key.uid]?`<button class="btn sm lvbtn" data-watch="1"><span class="bdg live"><i></i>LIVE</span> Watch</button>`:''}${friendBtns(pkey({uid:key.uid}),key.name||'Player')}</div><div class="prt"><b>${key.rating||800}</b><small>rating</small></div></div>
       <div class="ptiles"><div><b>${key.games||0}</b><small>Games</small></div><div><b>${key.crowns||0}</b><small>Crowns</small></div><div><b>#${rows.indexOf(rows.find(x=>x.uid===key.uid))+1}</b><small>World rank</small></div></div>
       <h3>Recent matches</h3><div id="pubHist"><div class="empty searching"><div class="spin"></div><span>Loading match history…</span></div></div>
+      ${myAcct()&&myAcct().uid!==key.uid?`<p class="small" style="margin-top:14px"><button class="lnk" data-report="${esc(key.uid)}" data-rname="${esc(key.name||'Player')}">Report ${esc(key.name||'this player')} for cheating</button></p>`:''}
       ${FPA.admin&&FPA.on?`<h3>Admin</h3><div id="pAdm" class="padm"><p class="small">Loading…</p></div>`:''}`;
     const uid=key.uid;PROF_OWNER=key.name||'Player';
     if(FPA.admin&&FPA.on)setTimeout(()=>admLoad(uid,key.name||'Player'),0);
@@ -5302,6 +5306,7 @@ $('profOv').addEventListener('click',e=>{
   if(e.target===$('profOv')||e.target.closest('[data-p="close"]')){$('profOv').classList.remove('on');return;}
   const l=e.target.closest('[data-prof-id]');if(l){openProfile(l.dataset.profId);return;}
   if(e.target.closest('[data-watch]')){watchLive(PROF_KEY);return;}
+  const rp=e.target.closest('[data-report]');if(rp){fpReport(rp,{to:rp.dataset.report,name:rp.dataset.rname});return;}
   const ad=e.target.closest('[data-adm]');if(ad){admAction(ad);return;}
   const fa=e.target.closest('[data-a^="fr-"]');if(fa){friendAction(fa.dataset.a,fa.dataset);return;}
   const pm=e.target.closest('[data-pm]');if(pm)reviewMatch(+pm.dataset.pm,PROF_OWNER);
@@ -5994,6 +5999,25 @@ setInterval(()=>{
     if(on.length){FR_INV=now;const P=on[Math.floor(Math.random()*on.length)],mode=['blitz3','blitz5','blitz5','rapid','bullet'][Math.floor(Math.random()*5)];
       showInvite(P.name,mode,()=>startFriendGame(P.ref,mode),()=>{});}}
 },2000);
+/* ---- Fair play signals recorded in checked games (online and against the computer):
+   how long each of your moves took, and when you left the page (switched tab or app) while it was your turn ---- */
+const FPW={at:0,ply:0,gid:null};
+function fpWatching(){return!!(S&&S.mode&&!S.over&&S.hist&&(S.net||S.ghost||liveVsCpu())&&humanTurn());}
+function fpAway(){if(!FPW.at&&fpWatching()){FPW.at=Date.now();FPW.ply=S.hist.length;FPW.gid=S.gid;}}
+function fpBack(){if(!FPW.at)return;const ms=Date.now()-FPW.at;FPW.at=0;if(!S||S.gid!==FPW.gid||ms<1500)return;(S.fl=S.fl||[]).push([FPW.ply,Math.min(ms,600000)]);}
+document.addEventListener('visibilitychange',()=>document.hidden?fpAway():fpBack());
+window.addEventListener('blur',()=>setTimeout(()=>{if(!document.hasFocus())fpAway();},50));window.addEventListener('focus',fpBack);
+// report a player for cheating: a moderator sees reports next to that player's checked games
+async function fpReport(btn,who){
+  if(btn.disabled)return;btn.disabled=true;btn.textContent='Sending…';
+  try{await window.ChessCoach.social('fpReport',{to:who.to||'',rname:who.name||'',t0:who.t0||0,reason:'cheating'});btn.textContent=`Reported. Thanks! A moderator will check ${who.name||'their'} games.`;}
+  catch(e){btn.disabled=false;btn.textContent=/404/.test(e.message)?'Couldn\'t find that player.':'Couldn\'t send the report. Try again.';}
+}
+document.addEventListener('click',e=>{const b=e.target.closest('#endReportBtn');if(b)fpReport(b,{name:b.dataset.rname,t0:+b.dataset.t0||0});});
+function fpTimes(){ // tenths of a second for each of your moves (-1 for the other side's)
+  const mine=S.human==='b'?1:0;
+  return S.hist.map((h,i)=>{if(i%2!==mine||!h.at)return -1;const prev=i?S.hist[i-1].at:S.liveT0;return prev?Math.max(0,Math.min(36000,Math.round((h.at-prev)/100))):-1;});
+}
 // share your own game (online or against the computer) so people can watch it from the leaderboard
 let LIVE_PUSH={key:'',t:0,busy:false};
 setInterval(()=>{
@@ -6006,7 +6030,7 @@ setInterval(()=>{
   if(over&&LIVE_PUSH.key===key)return; // the finished game was already sent
   if(key===LIVE_PUSH.key&&Date.now()-LIVE_PUSH.t<15000)return;
   LIVE_PUSH.busy=true;const pg=S.gid,pt0=S.liveT0;
-  CCx.livePost({name:myNetName(),side:S.human,opp:vsCpu?S.bot.name+' (bot)':S.ghost?S.bot.name:(NET.peer||'Opponent'),oppR:vsCpu?(S.bot.show!=null?S.bot.show:S.bot.elo):onlineOppR(),myR:store.get('rating',800),mode:S.mode.id,mv:encMoves(),st:encStart(),over,t0:S.liveT0,online:!!(S.net||S.ghost),rated:!!((S.net||S.ghost)&&!S.friendly&&!fpSusp()),help:vsCpu?!!(S.takebacks||S.bot.coachGame||S.bot.id==='coachbot'||S.ctlUsed):undefined,hp:S.hist.reduce((a,h,i)=>(h.hm&&a.push(i),a),[])})
+  CCx.livePost({name:myNetName(),side:S.human,opp:vsCpu?S.bot.name+' (bot)':S.ghost?S.bot.name:(NET.peer||'Opponent'),oppR:vsCpu?(S.bot.show!=null?S.bot.show:S.bot.elo):onlineOppR(),myR:store.get('rating',800),mode:S.mode.id,mv:encMoves(),st:encStart(),over,t0:S.liveT0,online:!!(S.net||S.ghost),rated:!!((S.net||S.ghost)&&!S.friendly&&!fpSusp()),help:vsCpu?!!(S.takebacks||S.bot.coachGame||S.bot.id==='coachbot'||S.ctlUsed):undefined,hp:S.hist.reduce((a,h,i)=>(h.hm&&a.push(i),a),[]),...(over?{tm:fpTimes(),fl:(S.fl||[]).slice(0,100)}:{})})
     .then(r=>{LIVE_PUSH.key=key;LIVE_PUSH.t=Date.now();
       if(r&&r.ctl&&vsCpu&&S.gid===pg&&S.liveT0===pt0&&!S.over&&!(CTL.on&&CTL.gid===pg)){CTL.on=true;CTL.gid=pg;CTL.t0=pt0;CTL.seen=0;CTL.fails=0;S.ctlUsed=true;ctlPoll();}})
     .catch(()=>{}).finally(()=>{LIVE_PUSH.busy=false;});
@@ -6970,7 +6994,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-17n';
+const GAME_VERSION='2026-12-17o';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
