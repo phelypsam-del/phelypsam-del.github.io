@@ -1980,7 +1980,7 @@ window.ChessCoach.applyPendingCrowns=guest=>{ // crowns and finished games from 
 window.ChessCoach.setAccount=(uid,restored)=>{if(store.setAccount(uid,restored)){try{if(typeof S!=='undefined'&&S.mode)render();}catch(e){}window.ChessCoach.refreshHome&&window.ChessCoach.refreshHome();}};
 
 /* ================= MODES ================= */
-const MODES=[{id:'casual',name:'Casual',sub:'no clock',t:0,inc:0},{id:'bullet',name:'Bullet',sub:'1 + 0',t:60,inc:0},
+const MODES=[{id:'casual',name:'Casual',sub:'no clock · unranked',t:0,inc:0},{id:'bullet',name:'Bullet',sub:'1 + 0',t:60,inc:0},
   {id:'blitz3',name:'Blitz',sub:'3 + 2',t:180,inc:2},{id:'blitz5',name:'Blitz',sub:'5 + 0',t:300,inc:0},{id:'rapid',name:'Rapid',sub:'10 + 0',t:600,inc:0}];
 const modeById=id=>MODES.find(m=>m.id===id)||MODES[0];
 
@@ -2051,7 +2051,8 @@ function rateOnline(score,mult,oppR){
    The accounts server keeps the suspension; this device keeps a copy so it holds while offline. */
 const fpSusp=()=>{try{const A=window.ChessCoach&&window.ChessCoach.authInfo?window.ChessCoach.authInfo():null,u=A&&A.user&&!A.user.anon?A.user.uid:null;return!!(u&&localStorage.getItem('cc_u_'+u+'_fpSusp'));}catch(e){return false;}};
 const FP_SUSP_TEXT='A moderator is reviewing your recent online games because they looked a lot like a chess engine\'s moves. Until the review is done, your online games are casual: they don\'t change your rating. You can still play friends, casual online games and every computer opponent.';
-const ratedOnlineLive=()=>(S.net||S.ghost)&&!S.friendly&&!fpSusp()&&!S.over&&!S.rated&&S.hist.length>=2;
+const casualMode=()=>!!(S&&S.mode&&S.mode.id==='casual'); // Casual (no clock) online games are unranked
+const ratedOnlineLive=()=>(S.net||S.ghost)&&!S.friendly&&!casualMode()&&!fpSusp()&&!S.over&&!S.rated&&S.hist.length>=2;
 /* Suspensions and bans from the admin: a suspended or banned account can't play online (quick match, friend invites, codes, challenges).
    The accounts server keeps them, and only the admin account can set or lift one (checked there). This device keeps a copy so it
    holds while offline, and while signed out here, so signing out doesn't get around it. */
@@ -2117,7 +2118,7 @@ function endGame(res){
   if(S.ghost&&S.bot.chuck&&res.winner===S.human&&!store.get('beatChuck',false)){store.set('beatChuck',true);try{window.ChessCoach.publishLB&&window.ChessCoach.publishLB();}catch(e){}
     setTimeout(()=>{S.card={q:null,title:ic('crown')+' You beat chuckisurmom!',text:`That's half the job. Get your rating past <b>${CHUCK.rating}</b> and the <b>GL</b> badge and the #1 spot are yours.`};render();},400);}
   // online games (real or quick-match) are the rated ones
-  if((S.net||S.ghost)&&!S.friendly&&!fpSusp()&&(res.type!=='abandon'||res.winner)&&S.hist.length>=2&&!S.rated){
+  if((S.net||S.ghost)&&!S.friendly&&!casualMode()&&!fpSusp()&&(res.type!=='abandon'||res.winner)&&S.hist.length>=2&&!S.rated){
     S.rated=true;S.ratingChange=rateOnline(score,res.type==='resign'&&score===0?2:1); // resigning costs double
   }
   if(S.netPend){S.netPend=false;store.set('netPending',null);}
@@ -5135,7 +5136,7 @@ function netReachable(){ // is this device still online? (navigator.onLine alone
 function netLost(bye){
   if(!NET.open&&!bye)return;
   NET.open=false;
-  if(S.net&&!S.over&&!S.friendly&&S.hist.length>=2){ // rated: whoever lost their connection loses
+  if(S.net&&!S.over&&!S.friendly&&!casualMode()&&S.hist.length>=2){ // rated: whoever lost their connection loses
     const gid=S.gid,left=bye==='bye';S.busy=true;
     S.card={q:null,title:'Connection lost',text:'Checking which side dropped…'};render();
     netReachable().then(ok=>{if(S.gid!==gid||S.over)return;
@@ -5223,8 +5224,9 @@ function fakeMatchAt(M,k,tEnd0){
     const how=res==='D'?['draw by agreement','stalemate','repetition','insufficient material'][Math.floor(r()*4)]:['checkmate','resignation','resignation','time','checkmate'][Math.floor(r()*5)];
     const mode=r()<.6?M.favMode:MODES[Math.floor(r()*MODES.length)].id;
     const P=POPULAR();const op=r()<.25&&M.fav?M.fav:P[Math.floor(r()*P.length)].name;
-    const chg=opp.cpu?0:res==='D'?Math.round((oppR-myR)/60):Math.round((res==='W'?1:-1)*(8+r()*8-(res==='W'?1:-1)*(myR-oppR)/80));
-    return {res,how,opp,oppR,myR,mode:opp.cpu&&r()<.5?'casual':mode,op,moves:Math.floor(16+r()*r()*60+r()*8),t:tEnd*60000,chg,side:r()<.5?'w':'b'};
+    let chg=opp.cpu?0:res==='D'?Math.round((oppR-myR)/60):Math.round((res==='W'?1:-1)*(8+r()*8-(res==='W'?1:-1)*(myR-oppR)/80));
+    const fm=opp.cpu&&r()<.5?'casual':mode;if(fm==='casual')chg=0; // casual games are unranked
+    return {res,how,opp,oppR,myR,mode:fm,op,moves:Math.floor(16+r()*r()*60+r()*8),t:tEnd*60000,chg,side:r()<.5?'w':'b'};
   }
 }
 // is a generated player in the middle of a game right now? (their next game, which shows up in their history when it ends)
