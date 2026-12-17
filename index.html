@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Hammerfall Games: Free Browser Games (Chess, Skating, Drifting)</title>
+<title>Hammerfall Games: Free Browser Games (Skating, Sword Fighting, Drifting)</title>
 <link rel="canonical" href="https://phelypsam-del.github.io/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Hammerfall Games">
 <meta property="og:url" content="https://phelypsam-del.github.io/">
 <meta property="og:title" content="Hammerfall Games: free browser games">
-<meta property="og:description" content="Free browser games: Knightfall chess with bots, a coach and online play, plus Wet Paint, Ironclad Duel and Sundown Drift. No downloads.">
-<meta property="og:image" content="https://phelypsam-del.github.io/chess/preview.jpg">
+<meta property="og:description" content="Free browser games: Wet Paint skateboarding, Ironclad Duel knight fights and Sundown Drift car chases. No downloads.">
+<meta property="og:image" content="https://phelypsam-del.github.io/wetpaint/preview.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebSite", "name": "Hammerfall Games", "url": "https://phelypsam-del.github.io/"}, {"@type": "ItemList", "name": "Free browser games by Hammerfall Games", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Knightfall: free online chess", "url": "https://phelypsam-del.github.io/chess/"}, {"@type": "ListItem", "position": 2, "name": "Ironclad Duel", "url": "https://phelypsam-del.github.io/ironclad/"}, {"@type": "ListItem", "position": 3, "name": "Wet Paint", "url": "https://phelypsam-del.github.io/wetpaint/"}, {"@type": "ListItem", "position": 4, "name": "Sundown Drift", "url": "https://phelypsam-del.github.io/drift/"}]}]}</script>
-<meta name="description" content="Free browser games, no download: Knightfall online chess with bots and a coach, Ironclad Duel knight fights, Wet Paint skateboarding and Sundown Drift car chases.">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebSite", "name": "Hammerfall Games", "url": "https://phelypsam-del.github.io/"}, {"@type": "ItemList", "name": "Free browser games by Hammerfall Games", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Ironclad Duel", "url": "https://phelypsam-del.github.io/ironclad/"}, {"@type": "ListItem", "position": 2, "name": "Wet Paint", "url": "https://phelypsam-del.github.io/wetpaint/"}, {"@type": "ListItem", "position": 3, "name": "Sundown Drift", "url": "https://phelypsam-del.github.io/drift/"}]}]}</script>
+<meta name="description" content="Free browser games, no download: Ironclad Duel knight fights, Wet Paint skateboarding and Sundown Drift car chases.">
 <meta name="theme-color" content="#15120e">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -78,6 +78,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:10px 24px;justify-content:space-bet
 footer a{color:#cdbfa8}
 #installBtn[hidden]{display:none}
 @media(max-width:560px){.pill span{display:none}.pill{padding:6px}.hero{padding:34px 0 20px}.games{grid-template-columns:1fr}}
+.hero p.kfnote{font-size:13px;opacity:.75;margin-top:10px}.hero p.kfnote a{color:inherit;text-decoration:underline}
 </style>
 </head>
 <body>
@@ -85,9 +86,7 @@ footer a{color:#cdbfa8}
   <div class="wrap top">
     <a class="brand" href="./"><img src="icon-192.png" alt=""><span>HAMMERFALL</span></a>
     <div style="display:flex;gap:8px;align-items:center">
-      <span class="pill" id="offline" title="Knightfall is saved on this device and can be played without internet"><i></i><span>Checking offline…</span></span>
       <button class="btn" id="installBtn" hidden>Install app</button>
-      <div id="account"></div>
     </div>
   </div>
 </header>
@@ -96,27 +95,10 @@ footer a{color:#cdbfa8}
   <section class="hero">
     <h1>Hammerfall Games</h1>
     <p>Free games you can play right in your browser. No downloads, no accounts.</p>
+    <p class="kfnote">Looking for Knightfall chess? It's its own thing now: <a href="chess/">play Knightfall →</a></p>
   </section>
 
   <section class="games">
-    <article class="game">
-      <a class="shot" href="chess/"><img src="chess/preview.jpg" alt="Knightfall mid-game, with the coach panel showing the Italian Game opening"><span class="play"><b>▶ Play now</b></span></a>
-      <div class="body">
-        <div class="head"><img src="chess/icon-192.png" alt=""><h2>Knightfall<small>Chess · 1–2 players · online</small></h2></div>
-        <div class="tags"><span>Strategy</span><span>vs Computer</span><span>Puzzles</span><span>Online multiplayer</span><span>Pass &amp; play</span><span class="ok">Works offline</span></div>
-        <p>Classic chess with a coach that rates every move you make and names the opening you're playing.</p>
-        <ul class="feat">
-          <li>8 computer opponents from 400 to 2500 Elo, each with their own style</li>
-          <li>Academy: hundreds of lessons and puzzles that adapt to you</li>
-          <li>Play anyone online, or invite a friend anywhere in the world with a code</li>
-          <li>Pass &amp; play with a friend on one screen, no internet needed</li>
-          <li>Climb the ladder, collect crowns, and track your rating and stats</li>
-          <li>Bullet, Blitz and Rapid clocks</li>
-        </ul>
-        <div class="actions"><a class="btn gold" href="chess/">Play Knightfall</a></div>
-      </div>
-    </article>
-
     <article class="game">
       <a class="shot" href="/ironclad/play.html"><img src="/ironclad/trailer-poster.jpg" alt="Ironclad Duel trailer poster"><span class="play"><b>▶ Play now</b></span></a>
       <div class="body">
@@ -175,33 +157,17 @@ footer a{color:#cdbfa8}
 <footer>
   <div class="wrap">
     <span>© <span id="yr"></span> Hammerfall Games</span>
-    <span>Chess pieces: “cburnett” by <a href="https://en.wikipedia.org/wiki/User:Cburnett" target="_blank" rel="noopener">Colin M.L. Burnett</a>, <a href="https://www.gnu.org/licenses/gpl-2.0.txt" target="_blank" rel="noopener">GPLv2+</a></span>
   </div>
 </footer>
 
 <script>
 document.getElementById('yr').textContent=new Date().getFullYear();
 // offline support
-const pill=document.getElementById('offline'),pt=pill.querySelector('span');
-function setOffline(ok){pill.classList.toggle('on',ok);pt.textContent=ok?'Chess ready offline':'Online only';}
-if('serviceWorker' in navigator){
-  navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>
-    caches.match('chess/index.html').then(r=>setOffline(!!r))).catch(()=>setOffline(false));
-  navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='cached')setOffline(true);});
-}else setOffline(false);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 // install prompt
 let deferred=null;const ib=document.getElementById('installBtn');
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;ib.hidden=false;});
 ib.onclick=async()=>{if(!deferred)return;deferred.prompt();try{await deferred.userChoice;}catch(e){}deferred=null;ib.hidden=true;};
-</script>
-<script type="module">
-import {mountAccount,onAuth,loadPlayer} from './auth.js?v=fb6';
-let chess=null;
-const acct=mountAccount(document.getElementById('account'),()=>chess?[['Chess rating',String(chess.rating??'—')],['Chess games online',String(chess.online||0)],['Chess games vs computer',String(chess.games||0)]]:[['Chess rating','800']]);
-onAuth(async st=>{
-  if(!st.user){chess=null;return;}
-  try{const d=await loadPlayer();chess=d&&d.chess||null;acct.redraw();}catch(e){}
-});
 </script>
 </body>
 </html>
