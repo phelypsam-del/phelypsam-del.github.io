@@ -2853,6 +2853,7 @@ function aiTurn(){
       }
       animateMove(move,anim,()=>{
         if(S.gid!==gid||S.aiTok!==tok||S.over)return;
+        const adm=S.chat&&S.chat.ctl?S.chat.text:null; // what an admin typed as this bot while it "thought" goes out with the move
         doMove(move,sanStr,{ai:true});
         S.evalW=aiW?score:-score;
         const alexSay=B.alex?alexPowers():B.socrates?socPowers():B.nick?nickPowers():B.levy?levyPowers():null;
@@ -2871,8 +2872,8 @@ function aiTurn(){
         if(say);else if(inCheck(G.w)&&Math.random()<.6)say=pickLine(B,'check');
         else if(move.cap&&(B.noah||VAL[up(move.cap)]>=300&&Math.random()<.6))say=pickLine(B,'cap');   // Noah: every capture = 'i hate chess'
         else if(B.noah&&Math.random()<.4)say=pickLine(B,'rant');
-        const adm=S.chat&&S.chat.ctl?S.chat.text:null;
         S.chat={text:adm||(B.ghost?null:say||(S.chat&&!S.chat.played?S.chat.text:null)),played:sanStr,extra:move.cap?`took your ${pieceName(move.cap)}`:move.castle?'castled':null};
+        if(adm)S.chatHold=S.hist.length; // a mood line doesn't replace what the admin typed
         S.busy=false;beginHumanTurn();
         if(B.jynxi)jxPackMaybe();
       });
@@ -4280,8 +4281,8 @@ function renderHome(){
           <button class="hbtn sm" data-a="stats">${icon('B')}<span><b>Stats</b><small>${st.all?`${st.all} game${st.all>1?'s':''} played`:'Your history'}</small></span></button>
           <button class="hbtn sm" data-a="titles">${icon('K')}<span><b>Titles</b><small>${(()=>{const n=myTitles().length;return n?`${n} of ${TITLES.length} earned`:'BM, GL, GM and SM';})()}</small></span></button>
         </div>
-        ${FPA.admin?`<h4 class="mhead">Admin</h4>
-        <button class="hbtn modbtn" data-a="mod">${icon('R')}<span><b>Mod menu</b><small>Bans and suspensions · play as a bot · only admins see this</small></span></button>`:''}
+        ${FPA.admin||FPA.ctl?`<h4 class="mhead">${FPA.admin?'Admin':'Mod'}</h4>
+        <button class="hbtn modbtn" data-a="mod">${icon('R')}<span><b>Mod menu</b><small>${FPA.admin?'Bans and suspensions · play as a bot · only admins see this':'Play as a bot · only mods see this'}</small></span></button>`:''}
       </nav>
     </div>
     <section class="chal">
@@ -4480,8 +4481,8 @@ $('home').addEventListener('click',e=>{
   else if(a==='puzzle-go')startRandomPuzzle();
   else if(a==='coaches'){HOME.view='coaches';HOME.coachSay=null;renderHome();}
   else if(a==='look'){HOME.view='look';renderHome();}
-  else if(a==='mod'){HOME.view='mod';FPA.list=null;FPA.err=null;MOD.list=null;renderHome();if(HOME.modTab==='fun')modLoad();window.scrollTo&&window.scrollTo(0,0);}
-  else if(a==='mod-tab'){HOME.modTab=t.dataset.v;sfx('ui');renderHome();if(HOME.modTab==='fun')modLoad();}
+  else if(a==='mod'){HOME.view='mod';if(!FPA.admin)HOME.modTab='fun';FPA.list=null;FPA.err=null;MOD.list=null;renderHome();if(HOME.modTab==='fun')modLoad();window.scrollTo&&window.scrollTo(0,0);}
+  else if(a==='mod-tab'){HOME.modTab=FPA.admin?t.dataset.v:'fun';sfx('ui');renderHome();if(HOME.modTab==='fun')modLoad();}
   else if(a==='mod-reload'){MOD.list=null;renderHome();modLoad();}
   else if(a==='mod-join')ctlJoin(t.dataset.v,t.dataset.n||'Player',t.dataset.b||'the bot',t);
   else if(a==='fpa-toggle'){FPA.on=!FPA.on;store.set('fpAdminOn',FPA.on);FPA.list=null;FPA.err=null;sfx('ui');renderHome();}
@@ -5367,7 +5368,7 @@ $('liveOv').addEventListener('click',e=>{
   if(e.target.closest('[data-lv="signin"]')){$('liveOv').classList.remove('on');openHome('main');setTimeout(()=>{const b=document.querySelector('#homeAccount .hf-in');if(b){b.scrollIntoView({block:'center'});b.click();}},120);return;}
   if(e.target===$('liveOv')||e.target.closest('[data-lv="close"]'))$('liveOv').classList.remove('on');});
 /* Admin mode (moderator accounts only, checked by the accounts server): see who is suspended from rated games and lift it. */
-const FPA={admin:false,on:!!store.get('fpAdminOn',false),list:null,busy:false,err:null};
+const FPA={admin:false,ctl:false,on:!!store.get('fpAdminOn',false),list:null,busy:false,err:null};
 async function fpaLoad(){
   if(FPA.busy)return;FPA.busy=true;FPA.err=null;
   try{const r=await window.ChessCoach.social('fpList');FPA.list=(r.players||[]).filter(p=>p.susp).sort((a,b)=>b.susp-a.susp);
@@ -5496,7 +5497,8 @@ function banDialog(uid,name){
    if the admin leaves or goes quiet for 12 seconds, the bot plays on by itself. */
 const MOD={list:null,err:null,busy:false};
 function modHTML(){
-  if(!FPA.admin)return`${vhead('Mod menu')}<p class="lead">Only admins can open the mod menu.</p>`;
+  if(!FPA.admin&&!FPA.ctl)return`${vhead('Mod menu')}<p class="lead">Only admins can open the mod menu.</p>`;
+  if(!FPA.admin){HOME.modTab='fun';return`${vhead('Mod menu')}<p class="lead">Only mods see this menu, and the server checks every action.</p>${modFunHTML()}`;} // bot mods: play as a bot only, no bans
   const tab=HOME.modTab==='fun'?'fun':'bans',tb=(id,label)=>`<button class="btn${tab===id?' pri':''}" data-a="mod-tab" data-v="${id}">${label}</button>`;
   return`${vhead('Mod menu')}
     <p class="lead">Only admins see this menu, and the server checks every action.</p>
@@ -6698,7 +6700,7 @@ window.crownSync=()=>{clearTimeout(crownT);crownT=setTimeout(()=>{if(state.user&
 async function fpCheck(uid){ // suspended from rated games while a moderator reviews this account?
   let r;try{r=await social('fpMe',{crowns:crownReport()});}catch(e){return;}
   if(!r||!state.user||state.user.uid!==uid)return;
-  if(!!r.admin!==FPA.admin){FPA.admin=!!r.admin;if(document.getElementById('home').classList.contains('on')&&(HOME.view==='main'||HOME.view==='mod'))renderHome();}
+  if(!!r.admin!==FPA.admin||!!r.ctl!==FPA.ctl){FPA.admin=!!r.admin;FPA.ctl=!!r.ctl;if(document.getElementById('home').classList.contains('on')&&(HOME.view==='main'||HOME.view==='mod'))renderHome();}
   if('ban' in r&&window.banSync)window.banSync(uid,r.ban);
   const k='cc_u_'+uid+'_fpSusp',was=localStorage.getItem(k),now=r.susp?String(r.susp):null;
   try{if(now)localStorage.setItem(k,now);else localStorage.removeItem(k);}catch(e){}
@@ -6905,7 +6907,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-17i';
+const GAME_VERSION='2026-12-17j';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');

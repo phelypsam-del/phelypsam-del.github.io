@@ -129,6 +129,8 @@ async function fpUpdatePlayer(env, uid) {
     .bind(uid, name, rating, counted.length, sus, watch, acpl, t1, acc, level, now, review, reviewed, susp).run();
 }
 async function fpAdmin(env, me) { return !!(await env.DB.prepare('SELECT 1 FROM fp_admins WHERE uid=?').bind(me).first()); }
+// bot mods (table fp_botmods) may only play as a bot from the mod menu: no bans, suspensions or fair play review
+async function fpCtl(env, me) { return (await fpAdmin(env, me)) || !!(await env.DB.prepare('SELECT 1 FROM fp_botmods WHERE uid=?').bind(me).first()); }
 // ---- Mod menu: an admin plays the computer bot in a signed-in player's game against the computer (table ctl, one row per player) ----
 // The admin's page beats a heartbeat (ahb) about once a second. The player's own game reads the row with op ctlMe, reports the move its bot
 // would have played (sug, for ply), plays the admin's move (mv for mply) and goes back to its own bot once the heartbeat is CTL_STALE old.
@@ -328,7 +330,8 @@ export default {
         }
         if (op === 'fpMe') { // is this player suspended from rated games while a moderator reviews them?
           const r = await env.DB.prepare('SELECT susp FROM fp_players WHERE uid=?').bind(me).first();
-          return json(req, { susp: r && r.susp ? r.susp : null, admin: await fpAdmin(env, me), ban: banOut(await activeBan(env, me, now)) });
+          const admin = await fpAdmin(env, me);
+          return json(req, { susp: r && r.susp ? r.susp : null, admin, ctl: admin || await fpCtl(env, me), ban: banOut(await activeBan(env, me, now)) });
         }
         if (op === 'banSet' || op === 'banLift' || op === 'banList' || op === 'banFind' || op === 'banCrowns') { // suspensions and bans: only the admin (fp_admins), checked here on the server
           if (!(await fpAdmin(env, me))) return err(req, 'not-admin', 403);
@@ -383,8 +386,8 @@ export default {
           else await env.DB.prepare('UPDATE ctl SET phb=? WHERE uid=?').bind(now, me).run();
           return json(req, { on: true, started: r.started, mply: r.mply, mv: r.mv, chat: ctlChat(r) });
         }
-        if (op === 'modLive' || op === 'ctlStart' || op === 'ctlPoll' || op === 'ctlMove' || op === 'ctlSay' || op === 'ctlEnd') { // mod menu: only the admin (fp_admins), checked here
-          if (!(await fpAdmin(env, me))) return err(req, 'not-admin', 403);
+        if (op === 'modLive' || op === 'ctlStart' || op === 'ctlPoll' || op === 'ctlMove' || op === 'ctlSay' || op === 'ctlEnd') { // mod menu, play as a bot: admins (fp_admins) and bot mods (fp_botmods), checked here
+          if (!(await fpCtl(env, me))) return err(req, 'not-admin', 403);
           if (op === 'modLive') { // signed-in players in a game against a computer bot right now (not online games)
             const { results } = await env.DB.prepare('SELECT data,updated FROM live WHERE updated>? ORDER BY updated DESC LIMIT 100').bind(now - 45e3).all();
             const { results: cs } = await env.DB.prepare('SELECT uid,admin,aname,t0 FROM ctl WHERE ahb>?').bind(now - CTL_STALE).all();
