@@ -136,6 +136,17 @@ async function activeBan(env, uid, now) {
   if (!uid) return null;
   return env.DB.prepare('SELECT id,reason,created,until,crowns FROM bans WHERE uid=? AND lifted IS NULL AND (until IS NULL OR until>?) ORDER BY (until IS NULL) DESC, until DESC LIMIT 1').bind(uid, now).first().catch(() => null);
 }
+// A player's crowns per bot, as their own game reports them ({botId: [crowns 1-3, bot name]}), so the admin can pick which to take away
+function cleanCrowns(c) {
+  if (!c || typeof c !== 'object' || Array.isArray(c)) return null;
+  const out = {}; let n = 0;
+  for (const [id, v] of Object.entries(c)) {
+    if (n >= 200 || !/^[A-Za-z0-9_-]{1,40}$/.test(id)) continue;
+    const cr = Math.round(+(Array.isArray(v) ? v[0] : v)); if (!(cr >= 1 && cr <= 3)) continue;
+    out[id] = [cr, String(Array.isArray(v) && v[1] != null ? v[1] : '').replace(/[<>]/g, '').slice(0, 40)]; n++;
+  }
+  return out;
+}
 const banOut = r => (r ? { id: r.id, reason: r.reason || '', created: r.created, until: r.until == null ? null : r.until, permanent: r.until == null, crowns: !!r.crowns } : null);
 
 export default {
@@ -303,12 +314,21 @@ export default {
           return json(req, { resets: results.map(r => ({ id: r.id, rating: r.rating, ratingFrom: r.rating_from, remove: JSON.parse(r.remove || '[]'), warning: r.warning, notify: !!r.notify, note: r.note || '', created: r.created, seen: !!r.seen })) });
         }
         if (op === 'resetSeen') { await env.DB.prepare('UPDATE resets SET seen=1 WHERE id=? AND uid=?').bind(parseInt(b.id) || 0, me).run(); return json(req, { ok: true }); }
+        if (op === 'crowns' || (op === 'fpMe' && b.crowns)) { // the player's game reports its crowns per bot
+          const c = cleanCrowns(b.crowns);
+          if (c) await env.DB.prepare('INSERT INTO crowns(uid,data,updated) VALUES(?,?,?) ON CONFLICT(uid) DO UPDATE SET data=excluded.data, updated=excluded.updated').bind(me, JSON.stringify(c), now).run().catch(e => console.error('crowns', e));
+          if (op === 'crowns') return json(req, { ok: true });
+        }
         if (op === 'fpMe') { // is this player suspended from rated games while a moderator reviews them?
           const r = await env.DB.prepare('SELECT susp FROM fp_players WHERE uid=?').bind(me).first();
           return json(req, { susp: r && r.susp ? r.susp : null, admin: await fpAdmin(env, me), ban: banOut(await activeBan(env, me, now)) });
         }
-        if (op === 'banSet' || op === 'banLift' || op === 'banList' || op === 'banFind') { // suspensions and bans: only the admin (fp_admins), checked here on the server
+        if (op === 'banSet' || op === 'banLift' || op === 'banList' || op === 'banFind' || op === 'banCrowns') { // suspensions and bans: only the admin (fp_admins), checked here on the server
           if (!(await fpAdmin(env, me))) return err(req, 'not-admin', 403);
+          if (op === 'banCrowns') { // one player's crowns per bot (as their game last reported them)
+            const r = await env.DB.prepare('SELECT data,updated FROM crowns WHERE uid=?').bind(to).first();
+            return json(req, { crowns: r ? JSON.parse(r.data) : null, updated: r ? r.updated : null });
+          }
           if (op === 'banFind') { // find players by username so the admin can suspend anyone, not only players on the leaderboard
             const q = String(b.q == null ? '' : b.q).toLowerCase().replace(/[%_\\]/g, '').trim().slice(0, 24);
             if (!q) return json(req, { players: [] });
@@ -335,12 +355,18 @@ export default {
           const u = await env.DB.prepare('SELECT name FROM usernames WHERE uid=?').bind(to).first();
           const pname = (u && u.name) || str(b.toName, 24) || 'Player';
           await env.DB.prepare('UPDATE bans SET lifted=?, lifted_by=? WHERE uid=? AND lifted IS NULL').bind(now, me, to).run(); // the new one replaces any earlier one
+          // crowns: true takes away every crown; a list of bot ids takes away only those bots' crowns
+          const remove = b.crowns === true ? ['*'] : Array.isArray(b.crowns) ? [...new Set(b.crowns.map(x => String(x)).filter(x => /^[A-Za-z0-9_-]{1,40}$/.test(x)))].slice(0, 200) : [];
           let resetId = null;
-          if (b.crowns === true) resetId = (await env.DB.prepare('INSERT INTO resets(uid,rating,rating_from,remove,warning,notify,note,created) VALUES(?,NULL,NULL,?,NULL,0,?,?)').bind(to, '["*"]', 'Crowns taken away with a suspension or ban', now).run()).meta.last_row_id;
-          const ins = await env.DB.prepare('INSERT INTO bans(uid,name,reason,created,until,crowns,reset_id,by_uid) VALUES(?,?,?,?,?,?,?,?)').bind(to, pname, reason, now, until, b.crowns === true ? 1 : 0, resetId, me).run();
+          if (remove.length) {
+            resetId = (await env.DB.prepare('INSERT INTO resets(uid,rating,rating_from,remove,warning,notify,note,created) VALUES(?,NULL,NULL,?,NULL,0,?,?)').bind(to, JSON.stringify(remove), 'Crowns taken away with a suspension or ban', now).run()).meta.last_row_id;
+            const cr = await env.DB.prepare('SELECT data FROM crowns WHERE uid=?').bind(to).first(); // keep the admin's list of their crowns up to date
+            if (cr) { const c = JSON.parse(cr.data); for (const id of remove[0] === '*' ? Object.keys(c) : remove) delete c[id]; await env.DB.prepare('UPDATE crowns SET data=? WHERE uid=?').bind(JSON.stringify(c), to).run(); }
+          }
+          const ins = await env.DB.prepare('INSERT INTO bans(uid,name,reason,created,until,crowns,reset_id,by_uid) VALUES(?,?,?,?,?,?,?,?)').bind(to, pname, reason, now, until, remove.length ? 1 : 0, resetId, me).run();
           await env.DB.prepare('DELETE FROM live WHERE uid=?').bind(to).run().catch(() => {});
           await env.DB.prepare('DELETE FROM challenges WHERE frm=?').bind(to).run().catch(() => {});
-          return json(req, { ok: true, ban: { ...banOut({ id: ins.meta.last_row_id, reason, created: now, until, crowns: b.crowns === true }), uid: to, name: pname } });
+          return json(req, { ok: true, ban: { ...banOut({ id: ins.meta.last_row_id, reason, created: now, until, crowns: remove.length ? 1 : 0 }), uid: to, name: pname, removed: remove } });
         }
         if (op === 'fpList' || op === 'fpGames' || op === 'fpGame' || op === 'fpMark') { // fair play review: only for moderator accounts (fp_admins), checked here on the server
           if (!(await fpAdmin(env, me))) return err(req, 'not-admin', 403);

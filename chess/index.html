@@ -3991,7 +3991,7 @@ function awardCrowns(res){
   if(S.local||S.net||S.ghost||!res.winner||res.winner!==S.human)return;
   const n=crownsAtStake(),all=store.get('crowns',{})||{};
   S.crownsEarned=n;S.crownNew=n>(all[S.bot.id]||0);
-  if(S.crownNew){all[S.bot.id]=n;store.set('crowns',all);}
+  if(S.crownNew){all[S.bot.id]=n;store.set('crowns',all);window.crownSync&&window.crownSync();}
 }
 function stats(){
   const H=gameHistory(),B=H.filter(g=>!g.local&&!g.online&&g.bot!=='ghost');
@@ -5283,6 +5283,24 @@ function admAction(b){
     b.disabled=true;window.ChessCoach.social('banLift',{id:+b.dataset.id}).then(()=>{frToast(`<b>${esc(name)}</b> can play online again.`);FPA.list=null;admLoad(uid,name);}).catch(()=>{b.disabled=false;alert('Couldn\'t lift it. Try again.');});return;}
   if(b.dataset.adm==='open')banDialog(uid,name);
 }
+/* Pick which bots' crowns to take away with a suspension or ban (the player's game reports its crowns per bot) */
+function crownPickHTML(C,failed){
+  const ids=C?Object.keys(C).filter(id=>Array.isArray(C[id])&&C[id][0]>=1).sort((a,b)=>String(C[a][1]).localeCompare(String(C[b][1]))):[];
+  const row=(attr,label,extra)=>`<label style="display:flex;gap:8px;align-items:center;padding:4px 0;cursor:pointer"><input type="checkbox" ${attr}> <span style="flex:1">${label}</span>${extra||''}</label>`;
+  if(!ids.length)return`<p style="margin:0 0 4px"><b>Take away crowns</b></p>`+row('id="bdAll"','Take away all their crowns')
+    +`<p class="small" style="margin:0;opacity:.8">${failed?'Couldn\'t load their crowns, so only all of them can be taken away right now.':C?'They have no crowns right now.':'Their game hasn\'t sent its list of crowns yet. It does the next time they open Knightfall. Until then you can only take away all of them.'}</p>`;
+  return`<p style="margin:0 0 4px"><b>Take away crowns</b> <small style="opacity:.75">(pick the bots)</small></p>`+row('id="bdAll"','<b>All bots</b>')
+    +`<div id="bdBots" style="max-height:180px;overflow:auto;padding-left:6px;border-left:2px solid rgba(255,255,255,.12)">${ids.map(id=>row(`data-cr="${esc(id)}"`,esc(C[id][1]||id),`<small style="opacity:.75">${C[id][0]} crown${C[id][0]>1?'s':''}</small>`)).join('')}</div>`;
+}
+function crownPickWire(root){
+  root.addEventListener('change',e=>{const t=e.target;
+    if(t.id==='bdAll')root.querySelectorAll('[data-cr]').forEach(x=>x.checked=t.checked);
+    else if(t.dataset&&t.dataset.cr!=null){const all=[...root.querySelectorAll('[data-cr]')];const a=root.querySelector('#bdAll');if(a)a.checked=all.every(x=>x.checked);}});
+}
+function crownPickValue(root){ // true = every crown, a list = only those bots, false = none
+  const a=root.querySelector('#bdAll');if(a&&a.checked)return true;
+  const ids=[...root.querySelectorAll('[data-cr]:checked')].map(x=>x.dataset.cr);return ids.length?ids:false;
+}
 function banDialog(uid,name){
   const ov=document.createElement('div');ov.className='overlay on';ov.style.zIndex=210;
   const field='width:100%;box-sizing:border-box;padding:9px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.25);color:inherit;font:inherit';
@@ -5294,7 +5312,7 @@ function banDialog(uid,name){
       <div class="seg sm" id="bdQuick" style="flex:1">${[1,3,7,30].map(d=>`<button data-d="${d}" class="${d===3?'on':''}">${d}</button>`).join('')}</div></div></div>
     <label for="bdReason" style="display:block;margin-bottom:6px">Reason (${esc(name)} sees this)</label>
     <textarea id="bdReason" maxlength="300" rows="3" style="${field};resize:vertical;margin-bottom:12px" placeholder="For example: cheating with an engine in online games"></textarea>
-    <label style="display:flex;gap:8px;align-items:flex-start;margin-bottom:4px;cursor:pointer"><input type="checkbox" id="bdCrowns" style="margin-top:3px"> <span>Also take away all their crowns</span></label>
+    <div id="bdCr" style="margin-bottom:4px"><p class="small">Loading their crowns…</p></div>
     <p class="small" style="margin:0 0 12px;opacity:.8">Crowns taken away don't come back if you lift it later. Crowns they win after this are kept.</p>
     <div class="neterr" id="bdErr" style="display:none;margin-bottom:10px"></div>
     <div class="btns" style="grid-template-columns:1fr 1fr"><button class="btn" data-bd="cancel">Cancel</button><button class="btn pri" data-bd="go" style="background:#8e2f2a;border-color:#8e2f2a">Suspend for 3 days</button></div></div>`;
@@ -5304,6 +5322,8 @@ function banDialog(uid,name){
     q('[data-bd="go"]').textContent=perm?'Ban for good':d>=1&&d<=3650?`Suspend for ${d} day${d===1?'':'s'}`:'Suspend';
     q('#bdQuick').querySelectorAll('button').forEach(x=>x.classList.toggle('on',+x.dataset.d===d));};
   q('#bdDays').addEventListener('input',upd);
+  window.ChessCoach.social('banCrowns',{to:uid}).then(r=>{const el=q('#bdCr');if(el)el.innerHTML=crownPickHTML(r&&r.crowns);}).catch(()=>{const el=q('#bdCr');if(el)el.innerHTML=crownPickHTML(null,true);});
+  crownPickWire(ov);
   ov.addEventListener('click',async e=>{
     if(e.target===ov){ov.remove();return;}
     const k=e.target.closest('#bdKind button');if(k){perm=k.dataset.v==='p';q('#bdKind').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===k));upd();return;}
@@ -5315,7 +5335,7 @@ function banDialog(uid,name){
     if(!perm&&!(n>=1&&n<=3650&&Number.isInteger(n)))return err('Pick a number of days from 1 to 3650.');
     if(!reason)return err('Write a reason. The player sees it.');
     a.disabled=true;a.textContent='Saving…';
-    try{const r=await window.ChessCoach.social('banSet',{to:uid,toName:name,days:perm?null:n,permanent:perm,reason,crowns:q('#bdCrowns').checked});
+    try{const r=await window.ChessCoach.social('banSet',{to:uid,toName:name,days:perm?null:n,permanent:perm,reason,crowns:crownPickValue(ov)});
       ov.remove();frToast(r.ban&&r.ban.permanent?`<b>${esc(name)}</b> is banned from online play for good.`:`<b>${esc(name)}</b> is suspended from online play until ${esc(banWhen(r.ban))}.`);
       FPA.list=null;FPA.found=null;if(FPA.q)fpaSearch(FPA.q);admLoad(uid,name);if(HOME.view==='look')renderHome();
     }catch(x){a.disabled=false;upd();err(String(x&&x.message||x).includes('403')?'Only the admin account can do this, and admins can\'t be suspended.':'Couldn\'t save it. Check your connection and try again.');}
@@ -6372,8 +6392,15 @@ async function applyResets(uid){
   if(newR!=null||changed)fbSave();CC.refreshHome&&CC.refreshHome();
   if(show.length)resetNotice(uid,show,nm);
 }
+function crownReport(){ // this account's crowns per bot, with bot names, so the admin can pick which to take away
+  const c=store.get('crowns',{})||{},out={};
+  for(const id in c){const n=+c[id]||0;if(n<1)continue;const b=(typeof BOTS!=='undefined'&&BOTS.find(x=>x.id===id))||(typeof SPECIALS!=='undefined'&&SPECIALS.find(x=>x.id===id));out[id]=[Math.min(3,n),b&&b.name||id];}
+  return out;
+}
+let crownT=0;
+window.crownSync=()=>{clearTimeout(crownT);crownT=setTimeout(()=>{if(state.user&&!state.user.anon&&!state.user.cf)social('crowns',{crowns:crownReport()}).catch(()=>{});},3000);};
 async function fpCheck(uid){ // suspended from rated games while a moderator reviews this account?
-  let r;try{r=await social('fpMe');}catch(e){return;}
+  let r;try{r=await social('fpMe',{crowns:crownReport()});}catch(e){return;}
   if(!r||!state.user||state.user.uid!==uid)return;
   if(!!r.admin!==FPA.admin){FPA.admin=!!r.admin;if(HOME.view==='look')renderHome();}
   if('ban' in r&&window.banSync)window.banSync(uid,r.ban);
@@ -6582,7 +6609,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-17b';
+const GAME_VERSION='2026-12-17c';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
