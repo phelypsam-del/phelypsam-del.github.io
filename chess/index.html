@@ -2348,8 +2348,9 @@ function beginHumanTurn(){
   const g=S.gid;
   setTimeout(()=>{if(S.gid===g&&!S.coach&&!S.over&&humanTurn()){analyze();coachPointer();render();}},30);
 }
-// computer bots in bullet never lose on time: their clock stops just above zero
-const cpuNoFlag=side=>!!(S&&S.mode&&S.mode.id==='bullet'&&S.bot&&!S.net&&!S.ghost&&!S.local&&side!==S.human);
+// computer bots in bullet and blitz never lose on time: their clock stops just above zero
+const FASTM=()=>!!(S&&S.mode&&['bullet','blitz3','blitz5'].includes(S.mode.id));
+const cpuNoFlag=side=>!!(FASTM()&&S.bot&&!S.net&&!S.ghost&&!S.local&&side!==S.human);
 function chargeClock(){
   const now=performance.now();
   if(S.mode.t&&S.clockOn&&!S.over){const sd=G.w?'w':'b';S.clock[sd]-=now-S.tickLast;if(cpuNoFlag(sd))S.clock[sd]=Math.max(S.clock[sd],100);}
@@ -2819,8 +2820,8 @@ function gptPlay(m,gid,tok){
       S.busy=false;beginHumanTurn();
     };
     if(m.gpt==='spawn'){S.ponder=null;render();setTimeout(finish,150);}
-    else animateMove(m,S.mode.id==='bullet'?170:650,finish);
-  },S.mode.id==='bullet'?150+Math.random()*200:S.bot.think[0]+Math.random()*(S.bot.think[1]-S.bot.think[0]));
+    else animateMove(m,FASTM()?170:650,finish);
+  },FASTM()?150+Math.random()*200:S.bot.think[0]+Math.random()*(S.bot.think[1]-S.bot.think[0]));
 }
 function aiTurn(){
   if(S.net)return;
@@ -2830,7 +2831,7 @@ function aiTurn(){
     const B=S.bot;
     if(B.sf&&!S.sfPick&&!SF.failed){ // ask the real Stockfish, then come back here with its move
       let ms=1200;if(S.mode.t){const mine=S.clock[G.w?'w':'b'];ms=Math.max(150,Math.min(1200,mine/30+S.mode.inc*600));}
-      if(S.mode.id==='bullet')ms=Math.min(ms,200); // bullet: bots move fast
+      if(FASTM())ms=Math.min(ms,200); // bullet and blitz: bots move fast
       sfThink(ms).then(r=>{if(S.gid!==gid||S.aiTok!==tok||S.over)return;S.sfPick=r||{none:true};aiTurn();});return;
     }
     const t0=performance.now(),pick=S.sfPick;S.sfPick=null;
@@ -2856,7 +2857,7 @@ function aiTurn(){
       const mine=S.clock[aiW?'w':'b'],budget=mine/28+S.mode.inc*700;
       total=Math.min(total,Math.max(150,budget-250));
       if(mine<20000)anim=380;if(mine<6000){anim=220;total=Math.min(total,180);}
-      if(S.mode.id==='bullet'){total=Math.min(total,120+Math.random()*230);anim=Math.min(anim,170);} // bullet: bots move fast, so nobody wins just on the clock
+      if(FASTM()){total=Math.min(total,120+Math.random()*230);anim=Math.min(anim,170);} // bullet and blitz: bots move fast, so nobody wins just on the clock
     }
     const remain=Math.max(120,total-(performance.now()-t0));
     const nLook=B.ghost||B.invis||lm.length===1||remain<500?0:Math.max(1,Math.min(pool.length,Math.round(remain/520)));
@@ -7002,7 +7003,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-17p';
+const GAME_VERSION='2026-12-17q';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
