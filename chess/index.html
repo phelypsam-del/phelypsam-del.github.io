@@ -6299,6 +6299,7 @@ const CHUCK={name:'chuckisurmom',get rating(){return chuckAt(Date.now()/60000);}
 // the unknown slayer: an online player who always sits in 2nd place, looks like a real player, and plays like an engine.
 // 2% of quick matches are against him, and he arrives with a black screen.
 const SLAYER={name:'unknown slayer',col:'#6b5a3e'};
+function slayerChance(){const n=Math.max(0,+store.get('ratedGames',0)||0);return Math.min(.25,.02+.005*n);} // capped at 25%
 function slayerRating(){return WORLD.slayerR||Math.max(1536,CHUCK.rating-20);}
 function slayerBot(){return ghostTemper({id:'ghost',ghost:true,slayer:true,rid:'slayer',name:SLAYER.name,elo:slayerRating(),col:REMOTE.col,tag:'Online player',sf:true,depth:4,noise:0,rand:0,book:1,
   think:[1500,4200],lines:QUIET_LINES},false);}
@@ -6333,7 +6334,7 @@ function ghostMake(){
   // you're matched with someone close to your own rating
   let elo=Math.round(me+(Math.random()*2-1)*60),pick=null;
   elo=Math.max(250,Math.min(2450,elo));
-  if(Math.random()<.02)return slayerBot(); // 2% of quick matches: the unknown slayer
+  if(Math.random()<slayerChance())return slayerBot(); // the unknown slayer: 2%, plus 0.5% per rated online game you've played
   if(Math.abs(me-CHUCK.rating)<=100&&Math.random()<.12)return chuckBot(); // he only turns up when you're near his rating
   const all=rosterNow();
   let pool=all.filter(b=>Math.abs(b.rating-me)<=75);
@@ -7045,7 +7046,7 @@ rebuild();
 </div>
 <div class="overlay" id="mhOv" role="dialog" aria-modal="true" aria-labelledby="mhOvT">
   <div class="modal" style="border-color:#5a1d1d"><div class="nbtag" style="background:#8e2f2a;color:#fff">Event</div><h2 id="mhOvT">The Intro Manhunt</h2>
-    <p style="margin:-4px 0 12px;color:var(--muted);font-size:15px;line-height:1.5">A new intro has been given to a player at random. Everyone else has a <b style="color:#f2e9dc">2% chance</b> of getting them in a match. Whoever beats them gets their intro <b style="color:#f2e9dc">forever</b>.</p>
+    <p style="margin:-4px 0 12px;color:var(--muted);font-size:15px;line-height:1.5">A new intro has been given to a player at random. Everyone else has a <b style="color:#f2e9dc">2% chance</b> of getting them in a match, and it goes up <b style="color:#f2e9dc">0.5%</b> with every rated online game you play. Whoever beats them gets their intro <b style="color:#f2e9dc">forever</b>.</p>
     <div class="tiacts"><button class="btn pri" id="mhPrev" type="button">Preview the intro</button><button class="btn nbclose" id="mhClose" type="button">Got it</button></div></div>
 </div>
 <div class="overlay" id="nbOv" role="dialog" aria-modal="true" aria-labelledby="nbOvT">
