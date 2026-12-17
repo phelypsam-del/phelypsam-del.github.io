@@ -346,7 +346,8 @@ export default {
         hb.forEach(r => { hide[r.uid] = r.timed ? r.until : 0; });
         const hs = await env.DB.prepare('SELECT uid FROM fp_players WHERE susp IS NOT NULL').all().then(x => x.results).catch(() => []);
         hs.forEach(r => { hide[r.uid] = 0; });
-        return new Response(JSON.stringify({ map: Object.fromEntries(results.map(r => [r.uid, r.cc])), titles: Object.fromEntries(tr.map(r => [r.uid, r.t])), hide }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=20', ...cors(req) } });
+        const on = await env.DB.prepare('SELECT uid FROM presence WHERE t>?').bind(Date.now() - 45e3).all().then(x => x.results.map(r => r.uid)).catch(() => []); // players whose game is open right now (green dot on the leaderboard)
+        return new Response(JSON.stringify({ map: Object.fromEntries(results.map(r => [r.uid, r.cc])), titles: Object.fromEntries(tr.map(r => [r.uid, r.t])), hide, on }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=20', ...cors(req) } });
       }
       if (path === '/social' && req.method === 'POST') { // friends, friend requests and challenges between signed-in players
         const claims = await firebaseClaims(req);

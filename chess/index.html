@@ -622,6 +622,7 @@ html:not([data-menu-theme="gold"]) .pcard .prog .bar{background:linear-gradient(
 .frrow{display:grid;grid-template-columns:40px 1fr auto;gap:10px;align-items:center;background:#221d18;border:1px solid #362e25;border-radius:12px;padding:8px 12px}
 .frrow .nm b{display:block}.frrow .nm small{color:#a89a85}.frrow .nm{cursor:pointer;min-width:0}.frrow .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .frrow .acts .btn{padding:6px 10px;font-size:13px}.frsearch{width:100%;padding:10px 12px;border-radius:10px;border:1px solid #3b3127;background:#1a1612;color:inherit;font:inherit}
+.ndot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#3fd18f;box-shadow:0 0 6px #3fd18f;margin-right:6px;vertical-align:middle;position:relative;top:-1px;flex:none}
 .fdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#6b6156;margin-right:6px}.fdot.on{background:#7fc26b}
 .nbadge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;border-radius:9px;background:#d23a2f;color:#fff;font-size:11px;font-weight:900;margin-left:6px;padding:0 5px;vertical-align:middle}
 #invPop,#invHold{position:fixed;left:50%;top:16px;transform:translate(-50%,calc(-100% - 40px));visibility:hidden;z-index:500;background:#2a231c;border:2px solid #e4b54e;border-radius:16px;padding:14px 16px;width:min(420px,92vw);box-shadow:0 18px 50px rgba(0,0,0,.6);transition:transform .35s cubic-bezier(.2,1.3,.5,1),visibility 0s .35s}
@@ -1924,7 +1925,7 @@ function ccGate(){
   if(need&&myAcctId()&&ccChecked!==myAcctId()){ // they may have picked one on another device: look first
     const id=myAcctId();ccChecked=id;
     fetch('https://knightfall-accounts.phelypsam.workers.dev/countries',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
-      if(j&&j.map&&typeof j.map==='object'){WORLD.cc=j.map;WORLD.ccAt=Date.now();store.set('worldCC',j.map);syncMyCC();}}).catch(()=>{}).then(()=>{ccGate();if(homeOpen())renderHome();});
+      if(j&&Array.isArray(j.on))WORLD.on=new Set(j.on);if(j&&j.map&&typeof j.map==='object'){WORLD.cc=j.map;WORLD.ccAt=Date.now();store.set('worldCC',j.map);syncMyCC();}}).catch(()=>{}).then(()=>{ccGate();if(homeOpen())renderHome();});
     return;}
   if(!need){if(ov.classList.contains('on'))ov.classList.remove('on');return;}
   if(ov.classList.contains('on'))return;
@@ -4443,6 +4444,13 @@ function ratingChart(H){
 }
 let WORLD=(()=>{const c=store.get('worldReal',null);return{cc:store.get('worldCC',null)||{},ti:store.get('worldTi',null)||{},hide:store.get('worldHide',null)||{},ccAt:0,real:c&&Array.isArray(c.rows)?c.rows:[],loaded:!!(c&&Array.isArray(c.rows)),at:0,err:null,busy:false};})();
 let WROWS=[];
+// is this leaderboard player online right now? regulars follow their schedule; real players' games check in every 10 s
+function rowOnline(x,myId){
+  if(!x)return false;
+  if(x.real||x.uid){const u=x.uid;return !!u&&(u===myId||!!LIVE_REAL[u]||realPresence(u).online||!!(WORLD.on&&WORLD.on.has(u)));}
+  try{return !!fakeMeta({id:x.id}).online||!!liveOf(x);}catch(e){return false;}
+}
+const onDot=on=>on?'<i class="ndot" title="Online now"></i>':'';
 function drawWorld(){
   const el=$('worldList');if(!el)return;
   if(!WORLD.loaded){ // never show the board without the real players on it
@@ -4459,7 +4467,7 @@ function drawWorld(){
     `<ol class="lb">${shown.map(x=>{const i=rows.indexOf(x),d=x.delta||0;
       const av=x.photo?`<span class="av"><img src="${esc(x.photo)}" alt="" referrerpolicy="no-referrer"></span>`:avatar({id:'w'+(x.id||x.uid||i),name:x.name||'?',col:x.col||'#6b5a3e'});
       return`<li class="lbrow click${x.uid&&x.uid===myId?' me':''}${i===0?' gl1':''}" data-wi="${i}"><span class="pos">${i+1}</span>${av}
-        <span class="nm"><b>${esc(x.name||'Player')}${flagHTML(rowCC(x))}${badge(x,i)}</b>${rankBadge(x.rating)}</span>
+        <span class="nm"><b>${onDot(rowOnline(x,myId))}${esc(x.name||'Player')}${flagHTML(rowCC(x))}${badge(x,i)}</b>${rankBadge(x.rating)}</span>
         <span class="rec"><small>${x.games||0} games</small>${x.crowns?`<small>${CROWN(true)} ${x.crowns}</small>`:''}</span>
         <span class="rt">${x.rating}${d?`<small class="${d>0?'up':'dn'}">${d>0?'▲':'▼'}${Math.abs(d)}</small>`:''}</span>
         <span class="act"></span></li>`;}).join('')}</ol>`+
@@ -4482,7 +4490,7 @@ async function loadWorld(force){
       try{rows=await CCx.fetchLeaderboard(100);}catch(e){last=e;await sleep(1200*(t+1));}
     }
     try{if(CCx.liveList){const L=await CCx.liveList();LIVE_REAL={};L.forEach(g=>{if(g&&g.uid)LIVE_REAL[g.uid]=g;});}}catch(e){}
-    if(Date.now()-WORLD.ccAt>30000)try{const cr=await fetch('https://knightfall-accounts.phelypsam.workers.dev/countries',{cache:'no-store'});if(cr.ok){const J=await cr.json(),m=J.map;if(J.titles&&typeof J.titles==='object'){WORLD.ti=J.titles;store.set('worldTi',J.titles);}if(J.hide&&typeof J.hide==='object'){WORLD.hide=J.hide;store.set('worldHide',J.hide);}if(m&&typeof m==='object'){WORLD.cc=m;WORLD.ccAt=Date.now();store.set('worldCC',m);syncMyCC();}}}catch(e){}
+    if(Date.now()-WORLD.ccAt>30000)try{const cr=await fetch('https://knightfall-accounts.phelypsam.workers.dev/countries',{cache:'no-store'});if(cr.ok){const J=await cr.json(),m=J.map;if(J.titles&&typeof J.titles==='object'){WORLD.ti=J.titles;store.set('worldTi',J.titles);}if(Array.isArray(J.on))WORLD.on=new Set(J.on);if(J.hide&&typeof J.hide==='object'){WORLD.hide=J.hide;store.set('worldHide',J.hide);}if(m&&typeof m==='object'){WORLD.cc=m;WORLD.ccAt=Date.now();store.set('worldCC',m);syncMyCC();}}}catch(e){}
     if(rows){WORLD.real=rows;WORLD.loaded=true;WORLD.at=Date.now();WORLD.err=null;store.set('worldReal',{rows,t:Date.now()});}
     else WORLD.err=last==='offline'?'You\'re offline. Connect to the internet to see the worldwide leaderboard.':'Couldn\'t load the worldwide leaderboard. Check your connection and try again.';
   }finally{WORLD.busy=false;if(homeOpen()&&HOME.tab==='world')drawWorld();}
@@ -5860,7 +5868,7 @@ function playerOf(k){ // what we know about a player right now
 function frAvatar(P){return P.photo?`<span class="av"><img src="${esc(P.photo)}" alt="" referrerpolicy="no-referrer"></span>`:avatar({id:'f'+P.k,name:P.name||'?',col:P.col||'#6b5a3e'});}
 function frRow(P,acts){
   const d=`data-k="${esc(P.k)}" data-n="${esc(P.name)}"`;
-  return`<li class="frrow">${frAvatar(P)}<span class="nm" data-a="fr-profile" ${d}><b>${esc(P.name)}${P.live?`<span class="bdg live" data-a="fr-watch" ${d}><i></i>LIVE</span>`:''}</b><small>${`<i class="fdot ${P.online?'on':''}"></i>${P.live?'Playing a game':P.online?'Online':'Offline'}`}${P.rating?` · ${P.rating}`:''}</small></span><span class="acts">${acts(d)}</span></li>`;
+  return`<li class="frrow">${frAvatar(P)}<span class="nm" data-a="fr-profile" ${d}><b>${onDot(P.online||P.live)}${esc(P.name)}${P.live?`<span class="bdg live" data-a="fr-watch" ${d}><i></i>LIVE</span>`:''}</b><small>${`<i class="fdot ${P.online?'on':''}"></i>${P.live?'Playing a game':P.online?'Online':'Offline'}`}${P.rating?` · ${P.rating}`:''}</small></span><span class="acts">${acts(d)}</span></li>`;
 }
 function friendsHTML(){
   const d=FRD(),me=myAcct(),m=modeById(ONLINE.mode);
