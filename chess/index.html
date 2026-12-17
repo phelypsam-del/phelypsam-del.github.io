@@ -2812,9 +2812,9 @@ function aiTurn(){
       if(S.bong&&S.hist.length<=3){const want=G.w?(S.hist.length<2?['e2','e4']:['e1','e2']):(S.hist.length<2?['e7','e5']:['e8','e7']);
         const f=sqi(want[0]),t=sqi(want[1]),bm=legal(false).find(x=>x.from===f&&x.to===t);
         if(bm){move=bm;book=false;make(bm);score=-qs(-INF,INF,0);unmake(bm);hBong=up(G.b[f])==='K';}else S.bong=false;}}
-    if(B.gpt&&!ctlActive()){const h=gptHallucinate();if(h){gptPlay(h,gid,tok);return;}}
+    if(B.gpt){const h=gptHallucinate();if(h){gptPlay(h,gid,tok);return;}}
     if(B.ghost&&ghostResigns(B,score)){S.busy=false;setTimeout(()=>{if(S.gid===gid&&!S.over)endGame({type:'resign',winner:S.human,them:true});},1200+Math.random()*2500);return;}
-    const lm=legal(false);const aiW=G.w;const sanStr=san(move,lm);
+    const lm=legal(false);const aiW=G.w;let sanStr=san(move,lm);
     const others=order(lm.slice()).filter(m=>!(m.from===move.from&&m.to===move.to));
     const pool=others.slice(0,8).sort(()=>Math.random()-.5);
     let[lo,hi]=B.think;if(book){lo*=.45;hi*=.55;}
@@ -2827,13 +2827,25 @@ function aiTurn(){
     }
     const remain=Math.max(120,total-(performance.now()-t0));
     const nLook=B.ghost||B.invis||lm.length===1||remain<500?0:Math.max(1,Math.min(pool.length,Math.round(remain/520)));
-    const seq=pool.slice(0,nLook).concat(remain>=250?[move]:[]);
+    let seq=pool.slice(0,nLook).concat(remain>=250?[move]:[]);
     const per=seq.length?remain/seq.length:0;
-    let i=0,ctlTried=false;
+    let i=0,ctlTried=false,waiting=false;
+    const same=(a,b)=>a.from===b.from&&a.to===b.to&&a.promo===b.promo;
     const next=()=>{
       if(S.gid!==gid||S.aiTok!==tok||S.over)return;
-      if(!ctlTried&&ctlActive()){ctlTried=true;S.ponder=null;ctlWait(move,gid,tok,()=>{i=seq.length;next();});return;} // mod menu: an admin plays this bot
-      if(i<seq.length){S.ponder={from:seq[i].from,to:seq[i].to};render();i++;setTimeout(next,per);return;}
+      if(!ctlTried&&ctlActive()){ // mod menu: an admin plays this bot. The player's board keeps looking exactly like the bot thinking.
+        ctlTried=true;waiting=true;const orig=move,had=seq.some(x=>same(x,orig));seq=seq.filter(x=>!same(x,orig));
+        const fin=()=>{waiting=false;if(had)seq.push(move);};
+        ctlWait(orig,gid,tok,fin,(m,lm2)=>{
+          if(!same(m,orig)){move=m;sanStr=san(m,lm2);make(m);score=-qs(-INF,INF,0);unmake(m);book=false;gSac=wSac=hBong=false;}
+          fin();
+        });
+      }
+      if(i<seq.length){S.ponder={from:seq[i].from,to:seq[i].to};render();i++;setTimeout(next,per||250);return;}
+      if(waiting){ // still the admin's turn: keep glancing at other moves like the bot does
+        if(nLook&&pool.length){const p=pool[Math.floor(Math.random()*pool.length)];S.ponder={from:p.from,to:p.to};render();}
+        setTimeout(next,nLook?380+Math.random()*450:200);return;
+      }
       animateMove(move,anim,()=>{
         if(S.gid!==gid||S.aiTok!==tok||S.over)return;
         doMove(move,sanStr,{ai:true});
@@ -2854,7 +2866,8 @@ function aiTurn(){
         if(say);else if(inCheck(G.w)&&Math.random()<.6)say=pickLine(B,'check');
         else if(move.cap&&(B.noah||VAL[up(move.cap)]>=300&&Math.random()<.6))say=pickLine(B,'cap');   // Noah: every capture = 'i hate chess'
         else if(B.noah&&Math.random()<.4)say=pickLine(B,'rant');
-        S.chat={text:B.ghost?null:say||(S.chat&&!S.chat.played?S.chat.text:null),played:sanStr,extra:move.cap?`took your ${pieceName(move.cap)}`:move.castle?'castled':null};
+        const adm=S.chat&&S.chat.ctl?S.chat.text:null;
+        S.chat={text:adm||(B.ghost?null:say||(S.chat&&!S.chat.played?S.chat.text:null)),played:sanStr,extra:move.cap?`took your ${pieceName(move.cap)}`:move.castle?'castled':null};
         S.busy=false;beginHumanTurn();
         if(B.jynxi)jxPackMaybe();
       });
@@ -5608,9 +5621,9 @@ const CTL={on:false,gid:0,t0:null,seen:0,started:null,wait:null,busy:false,fails
 const mvTok=m=>sqn(m.from)+sqn(m.to)+(m.promo?String(m.promo).toLowerCase():'');
 function ctlActive(){return!!(CTL.on&&S&&S.gid===CTL.gid&&!S.over&&liveVsCpu());}
 function ctlOff(){CTL.on=false;const w=CTL.wait;CTL.wait=null;if(w)w.fallback();}
-function ctlWait(move,gid,tok,fallback){ // the bot picked `move`; the admin plays instead
-  CTL.wait={ply:S.hist.length,uci:mvTok(move),gid,tok,fallback:()=>{if(S.gid===gid&&S.aiTok===tok&&!S.over)fallback();}};
-  render();ctlPoll();
+function ctlWait(move,gid,tok,fallback,play){ // the bot picked `move`; the admin plays instead
+  CTL.wait={ply:S.hist.length,uci:mvTok(move),gid,tok,fallback:()=>{if(S.gid===gid&&S.aiTok===tok&&!S.over)fallback();},play};
+  ctlPoll();
 }
 async function ctlPoll(){
   if(!CTL.on||CTL.busy)return;
@@ -5625,24 +5638,15 @@ async function ctlPoll(){
   if(!r.on){ctlOff();return;}
   if(S.gid!==CTL.gid)return;
   if(r.started!==CTL.started){CTL.started=r.started;CTL.seen=0;}
-  for(const c of r.chat||[])if(c.i>CTL.seen){CTL.seen=c.i;S.chat={text:esc(c.text)};S.chatHold=S.hist.length;sfx('ui');render();}
+  for(const c of r.chat||[])if(c.i>CTL.seen){CTL.seen=c.i;S.chat={text:esc(c.text),played:S.chat&&S.chat.played,extra:S.chat&&S.chat.extra,ctl:!!CTL.wait};S.chatHold=S.hist.length;render();} // shows like the bot's own lines, no extra sound
   if(w&&CTL.wait===w&&r.mv&&r.mply===w.ply){
     CTL.wait=null;
     if(S.gid!==w.gid||S.aiTok!==w.tok||S.over||S.hist.length!==w.ply)return;
     const lm=legal(false),m=lm.find(x=>mvTok(x)===r.mv);
-    if(m)ctlPlay(m,lm,w);else w.fallback();
+    if(m)w.play(m,lm);else w.fallback();
   }
 }
 setInterval(()=>{if(CTL.on)ctlPoll();},1000);
-function ctlPlay(m,lm,w){
-  const sn=san(m,lm);
-  animateMove(m,650,()=>{
-    if(S.gid!==w.gid||S.aiTok!==w.tok||S.over)return;
-    doMove(m,sn,{ai:true});
-    S.chat={text:S.chat&&!S.chat.played?S.chat.text:null,played:sn,extra:m.cap?`took your ${pieceName(m.cap)}`:m.castle?'castled':null};
-    S.busy=false;beginHumanTurn();
-  });
-}
 /* ================= DAILY STREAK: a move in any game, lesson, puzzle or trainer counts for the day ================= */
 // Saved with the account's progress ('streak', cloud synced). A guest's streak lives in cc_skGuest on this device and moves into the account at first sign-in.
 // Rewards unlock by the BEST streak reached, so they stay yours after a streak ends. Uses only function declarations: applyLook() calls skHas() early on.
@@ -6913,7 +6917,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-17f';
+const GAME_VERSION='2026-12-17g';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
