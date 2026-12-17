@@ -1904,7 +1904,7 @@ function ccOf(B){
   if(B.levy||B.gothamCoach)return'US';
   return BOT_CC[B.id]||'';
 }
-const rowCC=x=>x.real?validCC(x.uid&&x.uid===myAcctId()?myCC():(WORLD.cc||{})[x.uid]):x.chuck?'US':ghostCC(x.id,x.name);
+const rowCC=x=>x.real?validCC(x.uid&&x.uid===myAcctId()?myCC():(WORLD.cc||{})[x.uid]):x.chuck?'US':x.slayer||x.id==='slayer'?'':ghostCC(x.id,x.name);
 // type to find a country: filters the list as you type, matching names and common other names
 const CC_ALIAS={US:'usa america united states of america',GB:'uk britain great britain',AE:'uae emirates',KR:'korea',KP:'korea',CZ:'czech republic',TR:'turkey turkiye',NL:'holland',CI:'ivory coast',MM:'burma',VA:'vatican',SZ:'swaziland',MK:'macedonia',CD:'congo drc',CG:'congo',BA:'bosnia',TT:'trinidad',RU:'russia',CN:'china',TW:'taiwan',IR:'iran',SY:'syria',LA:'laos',VN:'vietnam',CV:'cabo verde',TL:'east timor'};
 const ccNorm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -5164,7 +5164,7 @@ const POPULAR=()=>OPENINGS.filter(o=>o.m.length>=3&&o.m.length<=8);
 function rosterById(id){return ROSTER.find(b=>b.id===id);}
 function findPlayerRef(name){const b=ROSTER.find(x=>x.name===name);return b?{id:b.id}:name===CHUCK.name?{id:'chuck'}:null;}
 // ratings over time for anyone generated (roster players use their real drift)
-function fakeRatingAt(ref,t){if(ref.id==='chuck')return chuckAt(t);const b=rosterById(ref.id);if(b)return rosterAt(b,t);
+function fakeRatingAt(ref,t){if(ref.id==='chuck')return chuckAt(t);if(ref.id==='slayer')return slayerRating();const b=rosterById(ref.id);if(b)return rosterAt(b,t);
   const r=mulberry(strHash(ref.name||'x'));return Math.round((ref.base||1000)+(10+r()*25)*Math.sin(t/(20+r()*60)+r()*6.28));}
 /* When the online regulars play: before RT1 one game every gi minutes (as before); from RT1 on, only while they're online.
    A game in slot j starts at RT0+j*gi and ends at RT0+(j+1)*gi. "Last seen" and "online" follow their games, so they always agree. */
@@ -5176,7 +5176,7 @@ function schedOf(name,g0,gi){
   S0=SCHED[name]={g0,gi,P,ph,j1:Math.ceil((RT1-RT0)/gi),upto:-1,cnt:0,recent:[]};return S0;
 }
 const schedOn=(S0,t)=>Math.sin(t/S0.P+S0.ph)>.35;
-const schedFor=id=>{if(id==='chuck')return schedOf(CHUCK.name,3100,7);const b=rosterById(id);return b?schedOf(b.name,b.g0,b.gi):null;};
+const schedFor=id=>{if(id==='chuck')return schedOf(CHUCK.name,3100,7);if(id==='slayer')return null;const b=rosterById(id);return b?schedOf(b.name,b.g0,b.gi):null;};
 function lastOnline(S0,t){for(let k=0;k<1500;k++){if(schedOn(S0,t-k))return t-k;}return null;}
 const slotActive=(S0,j)=>j<S0.j1||schedOn(S0,RT0+j*S0.gi);
 function schedAt(S0,t){ // games finished by time t, plus the most recent finished slots (newest last)
@@ -5187,14 +5187,14 @@ function schedAt(S0,t){ // games finished by time t, plus the most recent finish
   S0.upto=Math.max(S0.upto,Jc);return{cnt:S0.cnt,recent:S0.recent};
 }
 function fakeMeta(ref){
-  const b=rosterById(ref.id),chuck=ref.id==='chuck',name=chuck?CHUCK.name:b?b.name:ref.name;
+  const b=rosterById(ref.id),chuck=ref.id==='chuck',slayer=ref.id==='slayer',name=chuck?CHUCK.name:slayer?SLAYER.name:b?b.name:ref.name;
   const r=mulberry(strHash('p:'+name)),t=Date.now()/60000;
   const g0=chuck?3100:b?b.g0:Math.floor(40+r()*600),gi=chuck?7:b?b.gi:6+r()*20;
   const S0=schedOf(name,g0,gi),SA=schedAt(S0,t),games=g0+SA.cnt;
   const lastJ=SA.recent.length?SA.recent[SA.recent.length-1]:null,lastEnd=lastJ==null?null:RT0+(lastJ+1)*gi;
   const curJ=Math.floor((t-RT0)/gi),playing=slotActive(S0,curJ); // in a game right now (or about to be)
-  const rating=chuck?CHUCK.rating:b?rosterAt(b,t):(ref.base||1000);
-  const wr=chuck?.72:Math.min(.6,Math.max(.4,.44+(rating-900)/9000+(r()-.5)*.08)),dr=.04+r()*.07;
+  const rating=chuck?CHUCK.rating:slayer?slayerRating():b?rosterAt(b,t):(ref.base||1000);
+  const wr=slayer?.91:chuck?.72:Math.min(.6,Math.max(.4,.44+(rating-900)/9000+(r()-.5)*.08)),dr=.04+r()*.07;
   const w=Math.round(games*wr),d=Math.round(games*dr),l=Math.max(0,games-w-d);
   const joined=chuck?new Date(2023,2,14):new Date(2024,0,1+Math.floor(r()*1000));
   const favMode=chuck?'blitz5':['bullet','blitz3','blitz5','blitz5','rapid','casual'][Math.floor(r()*6)];
@@ -5203,8 +5203,8 @@ function fakeMeta(ref){
   const justPlayed=lastEnd!=null&&t-lastEnd<4,on=schedOn(S0,t)||justPlayed||playing&&t>=RT0+(curJ+1)*gi-gi*.85;
   const lo=on?t:lastOnline(S0,t),seenAt=Math.max(lo==null?-1e12:lo,lastEnd==null?-1e12:lastEnd);
   const seen=on?0:Math.max(1,Math.floor(seenAt>0?t-seenAt:1500));
-  return {ref:{id:chuck?'chuck':b?b.id:null,name,base:rating},name,col:chuck?'#c9a64a':b?b.col:'#6b8fd0',chuck,rating,games,w,l,d,joined,favMode,fav,gi,g0,recent:SA.recent,curJ,playing,
-    flag:chuck?'US':(f=>nameCC(name)||f)(FLAGS[Math.floor(r()*FLAGS.length)]),bio:chuck?'you know who i am':BIOS[Math.floor(r()*BIOS.length)],online:on,seen,
+  return {ref:{id:chuck?'chuck':slayer?'slayer':b?b.id:null,name,base:rating},name,col:chuck?'#c9a64a':slayer?SLAYER.col:b?b.col:'#6b8fd0',chuck,rating,games,w,l,d,joined,favMode,fav,gi,g0,recent:SA.recent,curJ,playing,
+    flag:chuck?'US':slayer?'':(f=>nameCC(name)||f)(FLAGS[Math.floor(r()*FLAGS.length)]),bio:chuck?'you know who i am':slayer?'':BIOS[Math.floor(r()*BIOS.length)],online:on,seen,
     crowns:chuck?24:b?b.cr:Math.floor(r()*8)};
 }
 // the last few games a generated player has played: same answers for everyone, new games keep appearing
@@ -5341,7 +5341,7 @@ let LIVE_REAL={},PROF_KEY=null,WATCH=null;
 function liveOf(x){ // the live game of a leaderboard row (real players share theirs; online regulars play on their own)
   if(!x)return null;
   if(x.real||x.uid)return LIVE_REAL[x.uid]||null;
-  const nm=x.id==='chuck'?CHUCK.name:(rosterById(x.id)||{}).name;return fakeLiveMap()[nm]||null;
+  const nm=x.id==='chuck'?CHUCK.name:x.id==='slayer'?SLAYER.name:(rosterById(x.id)||{}).name;return fakeLiveMap()[nm]||null;
 }
 // every generated player's game in progress, under both players' names (so both show LIVE and show the same game)
 let FLM={t:0,map:{}};
@@ -6292,6 +6292,20 @@ function rosterNow(){const t=Date.now()/60000;
 // chuckisurmom's rating moves like anyone's (the same for everyone), but always stays between 1550 and 1600
 function chuckAt(t){return Math.max(1550,Math.min(1600,Math.round(1575+19*Math.sin(t/53+1.3)+10*Math.sin(t/11+.4))));}
 const CHUCK={name:'chuckisurmom',get rating(){return chuckAt(Date.now()/60000);}};
+// the unknown slayer: an online player who always sits in 2nd place, looks like a real player, and plays like an engine.
+// 2% of quick matches are against him, and he arrives with a black screen.
+const SLAYER={name:'unknown slayer',col:'#6b5a3e'};
+function slayerRating(){return WORLD.slayerR||Math.max(1536,CHUCK.rating-20);}
+function slayerBot(){return ghostTemper({id:'ghost',ghost:true,slayer:true,rid:'slayer',name:SLAYER.name,elo:slayerRating(),col:REMOTE.col,tag:'Online player',sf:true,depth:4,noise:0,rand:0,book:1,
+  think:[1500,4200],lines:QUIET_LINES},false);}
+function slayerArrive(done){ // black screen, then the arrival typed out letter by letter
+  const t=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),msg=t+' the unknown slayer arrives';
+  const ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;z-index:400;background:#000;display:flex;align-items:center;justify-content:center;padding:24px;opacity:1;transition:opacity .7s';
+  const p=document.createElement('div');p.style.cssText='color:#e8e2d6;font:600 clamp(18px,5vw,30px)/1.4 "Courier New",ui-monospace,monospace;letter-spacing:.04em;text-align:center;min-height:1.4em';
+  ov.appendChild(p);document.body.appendChild(ov);let i=0;
+  setTimeout(function type(){p.textContent=msg.slice(0,++i)+(i<msg.length?'▌':'');if(i<msg.length)setTimeout(type,70+Math.random()*60);
+    else setTimeout(()=>{ov.style.opacity='0';setTimeout(()=>{ov.remove();done();},700);},1800);},900);
+}
 const chuckRow=()=>({id:'chuck',name:CHUCK.name,col:'#c9a64a',bot:true,chuck:true,rating:CHUCK.rating,delta:CHUCK.rating-chuckAt(Date.now()/60000-15),games:fakeMeta({id:'chuck'}).games,crowns:24});
 function chuckBot(){const V=BOTS.find(b=>b.id==='viktor')||BOTS[4],q=[''];
   return ghostTemper({id:'ghost',ghost:true,chuck:true,rid:'chuck',name:CHUCK.name,elo:CHUCK.rating,col:REMOTE.col,tag:'Online player',depth:V.depth,noise:V.noise*.85,rand:0,book:1,aggr:V.aggr,
@@ -6304,13 +6318,18 @@ function worldRows(real){
   const all=rosterNow().concat((real||[]).filter(x=>!/^Guest[0-9A-Z]{4}$/.test(x.name||'')&&!lbHidden(x.uid)).map(x=>({...x,real:true,rating:x.rating||800}))); // guests aren't ranked
   all.sort((a,b)=>b.rating-a.rating);
   const over=all.filter(x=>x.real&&x.chuck&&x.rating>CHUCK.rating);
-  return over.concat([chuckRow()],all.filter(x=>!over.includes(x)));
+  const L=over.concat([chuckRow()],all.filter(x=>!over.includes(x)));
+  const top=L[0].rating,next=L.length>1?L[1].rating:top-40,sr=next>=top?next+12:Math.min(top,next+Math.max(1,Math.round((top-next)/2))); // above whoever is 3rd
+  WORLD.slayerR=sr;
+  L.splice(1,0,{id:'slayer',name:SLAYER.name,col:SLAYER.col,bot:true,slayer:true,rating:sr,delta:0,games:fakeMeta({id:'slayer'}).games,crowns:0}); // always 2nd
+  return L;
 }
 function ghostMake(){
   const me=store.get('rating',800);
   // you're matched with someone close to your own rating
   let elo=Math.round(me+(Math.random()*2-1)*60),pick=null;
   elo=Math.max(250,Math.min(2450,elo));
+  if(Math.random()<.02)return slayerBot(); // 2% of quick matches: the unknown slayer
   if(Math.abs(me-CHUCK.rating)<=100&&Math.random()<.12)return chuckBot(); // he only turns up when you're near his rating
   const all=rosterNow();
   let pool=all.filter(b=>Math.abs(b.rating-me)<=75);
@@ -6321,6 +6340,7 @@ function ghostMake(){
 }
 function ghostFor(id){ // a game against one particular online regular (a friend)
   if(id==='chuck')return chuckBot();
+  if(id==='slayer')return slayerBot();
   const pick=rosterNow().find(b=>b.id===id);return pick?ghostFromPick(pick,pick.rating):null;
 }
 // how strongly an online player of rating R plays: passes through the built-in bots' own settings (Pip 400, Rosa 750, Benny 1000, Mira 1300, Viktor 1600…)
@@ -6356,7 +6376,8 @@ function ghostMatch(){
   onlineStop(true);ONLINE.stage='idle';
   GHOST=ghostMake();
   $('onlineOv').classList.remove('on');
-  ghostStart(Math.random()<.5?'w':'b',mode);if(unrated){S.friendly=true;S.ghostUnrated=true;}
+  const go=()=>{ghostStart(Math.random()<.5?'w':'b',mode);if(unrated){S.friendly=true;S.ghostUnrated=true;}};
+  if(GHOST.slayer)slayerArrive(go);else go();
 }
 function ghostLeave(){
   if(!S.ghost||S.ghostLeft)return;S.ghostLeft=true;
@@ -6527,11 +6548,11 @@ async function onlineHost(pub){
   try{
     const O=await onlineReady();
     if(pub){ // first look for someone already waiting
-      const found=await O.findPublic(myNetName(),ONLINE.mode);
+      const found=await O.findPublic(myNetName(),ONLINE.mode,store.get('rating',800));
       if(found)return onlineBeginGuest(found.code,found.game);
     }
     const color=ONLINE.color==='r'?(Math.random()<.5?'w':'b'):ONLINE.color;
-    const code=await O.create({name:myNetName(),color,mode:ONLINE.mode,pub,guest:onlineGuest()});ONLINE.friendly=onlineGuest()||!pub; // only matchmaking games are rated
+    const code=await O.create({name:myNetName(),color,mode:ONLINE.mode,pub,guest:onlineGuest(),r:store.get('rating',800)});ONLINE.friendly=onlineGuest()||!pub; // only matchmaking games are rated
     Object.assign(ONLINE,{code,role:'host',myColor:color,seen:0,stage:pub?'searching':'invite'});
     ONLINE.ping=setInterval(()=>{if(ONLINE.code&&!ONLINE.started)O.ping(ONLINE.code).catch(()=>{});},25000);
     if(pub){clearTimeout(ONLINE.ghostT);ONLINE.ghostT=setTimeout(ghostMatch,7000+Math.random()*9000);}
@@ -6729,7 +6750,7 @@ if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.ser
 
 <script type="module">
 // Google sign-in: your rating and game record follow your Google account across devices.
-import {signIn,signInUser,authMsg,saveAccountProgress,saveProgress,progressOf,fetchOldProgress,markOldProgressDone,mountAccount,onAuth,loadPlayer,savePlayer,recordChessGame,publishLeaderboard,fetchLeaderboard,publishHistory,fetchHistory,livePost,liveList,liveGet,social,state,myUid,onlineCreate,onlineJoin,onlineFindPublic,onlineSend,onlinePing,onlineClose,onlineWatch} from '../auth.js?v=fb6';
+import {signIn,signInUser,authMsg,saveAccountProgress,saveProgress,progressOf,fetchOldProgress,markOldProgressDone,mountAccount,onAuth,loadPlayer,savePlayer,recordChessGame,publishLeaderboard,fetchLeaderboard,publishHistory,fetchHistory,livePost,liveList,liveGet,social,state,myUid,onlineCreate,onlineJoin,onlineFindPublic,onlineSend,onlinePing,onlineClose,onlineWatch} from '../auth.js?v=fb7';
 const CC=window.ChessCoach;let chess=null;
 CC.authInfo=()=>({configured:state.configured,user:state.user});
 CC.dbReady=()=>state.ready&&!state.error;

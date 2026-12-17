@@ -318,7 +318,7 @@ export async function ensurePlayer(guest = false) {
 }
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), x => CODE_CHARS[x % CODE_CHARS.length]).join('');
-export async function onlineCreate({ name, color, mode, pub, guest }) {
+export async function onlineCreate({ name, color, mode, pub, guest, r }) {
   const u = await ensurePlayer(guest && !pub);
   for (let i = 0; i < 6; i++) {
     const code = newCode(), ref = fb.doc(db, 'games', code);
@@ -326,7 +326,7 @@ export async function onlineCreate({ name, color, mode, pub, guest }) {
       await fb.runTransaction(db, async tx => {
         if ((await tx.get(ref)).exists()) throw new Error('taken');
         tx.set(ref, { host: u.uid, hostName: name, hostColor: color, mode, guest: null, guestName: null,
-          status: pub ? 'public' : 'waiting', events: [], createdAt: fb.serverTimestamp(), updatedAt: fb.serverTimestamp() });
+          status: pub ? 'public' : 'waiting', hostR: Number.isFinite(+r) ? Math.round(+r) : null, events: [], createdAt: fb.serverTimestamp(), updatedAt: fb.serverTimestamp() });
       });
       return code;
     } catch (e) { if (e.message !== 'taken') throw e; }
@@ -346,13 +346,18 @@ export async function onlineJoin(code, name, guest) {
     return { ...d, guest: u.uid, guestName: name };
   });
 }
-export async function onlineFindPublic(name, mode) {
+// Quick match pairs you with someone close to your rating: within 150 points at first, and the range
+// widens the longer they've been waiting (up to 500), so nobody waits forever.
+export async function onlineFindPublic(name, mode, r) {
   const u = await ensurePlayer();
   const snap = await fb.getDocs(fb.query(fb.collection(db, 'games'), fb.where('status', '==', 'public'), fb.limit(25)));
-  const now = Date.now();
+  const now = Date.now(), me = Number.isFinite(+r) ? +r : null;
+  const gap = d => (me == null || d.hostR == null ? 0 : Math.abs(d.hostR - me));
+  const waited = d => (d.createdAt ? Math.max(0, now - d.createdAt.toMillis()) : 0) / 1000;
   const open = snap.docs.map(d => ({ id: d.id, ...d.data() }))
     .filter(d => d.host !== u.uid && d.mode === mode && d.updatedAt && now - d.updatedAt.toMillis() < 70000)
-    .sort((a, b) => a.updatedAt.toMillis() - b.updatedAt.toMillis());
+    .filter(d => gap(d) <= Math.min(500, 150 + waited(d) * 15))
+    .sort((a, b) => gap(a) - gap(b) || a.updatedAt.toMillis() - b.updatedAt.toMillis());
   for (const g of open) { try { return { code: g.id, game: await onlineJoin(g.id, name) }; } catch (e) { /* someone else got it */ } }
   return null;
 }
