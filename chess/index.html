@@ -420,6 +420,26 @@ body.trt-theme .sq .coord{color:rgba(255,245,225,.75);text-shadow:0 1px 2px #000
 .upd #updTxt b{color:var(--accent)}
 #tiOv{z-index:439}#tiOv .modal{text-align:center;border-color:#d9b44a}#tiOv .nbtag{display:inline-block;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#1d1b18;background:#d9b44a;border-radius:999px;padding:3px 10px;margin-bottom:8px}#tiOv h2{margin:0 0 8px}#tiOv .bdg{font-size:15px;padding:6px 9px;min-width:42px;text-align:center;flex:none}#tiOv .nbcard .ok{color:#7fd17f;font-weight:700}#tiOv .tiacts{display:flex;flex-direction:column;gap:8px}#tiOv .tiacts .btn{width:100%}
 #nbOv{z-index:440}#nbOv .modal{text-align:center;border-color:var(--accent)}#nbOv .nbtag{display:inline-block;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#1d1b18;background:var(--accent);border-radius:999px;padding:3px 10px;margin-bottom:8px}
+/* the Play button and its options; the Events button and screen */
+.playbig .pchev{margin-left:auto;font-size:18px;opacity:.7}.playopts{display:flex;flex-direction:column;gap:8px;padding:4px 0 4px 14px;border-left:2px solid rgba(233,185,73,.35);margin:-2px 0 2px 10px;animation:poIn .18s ease-out}
+@keyframes poIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.evbtn{border-color:#6a2420!important;background:linear-gradient(90deg,#2c1614,#221a16)!important}.evbtn .hic{color:#ff8a76}.evlive{margin-left:auto;font:800 11px/1 system-ui;letter-spacing:.12em;color:#fff;background:#c0392b;border-radius:999px;padding:5px 9px;box-shadow:0 0 12px rgba(255,60,40,.5)}.evlive:empty{display:none}
+.evhero{position:relative;overflow:hidden;border-radius:18px;padding:22px 18px 18px;margin:4px 0 14px;background:radial-gradient(120% 90% at 50% 0%,#4a1410 0%,#1c0c0b 55%,#0d0808 100%);border:1px solid #6a2420;text-align:center;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+.evhero .evglow{position:absolute;inset:-40% -20% auto;height:70%;background:radial-gradient(closest-side,rgba(255,70,40,.28),transparent);animation:evPulse 3.2s ease-in-out infinite;pointer-events:none}
+@keyframes evPulse{0%,100%{opacity:.55}50%{opacity:1}}
+.evtag{position:relative;display:inline-flex;align-items:center;gap:7px;font:800 11px/1 system-ui;letter-spacing:.16em;text-transform:uppercase;color:#ffb3a6;border:1px solid #8e2f2a;border-radius:999px;padding:6px 11px}
+.evtag i{width:8px;height:8px;border-radius:50%;background:#ff4a3a;box-shadow:0 0 8px #ff4a3a;animation:evPulse 1.2s infinite}
+.evhero h2{position:relative;margin:12px 0 8px;font-size:clamp(24px,6vw,32px);letter-spacing:.01em;color:#fff3ee;text-shadow:0 0 18px rgba(255,80,50,.35)}
+.evhero p{position:relative;margin:0 auto 14px;max-width:440px;color:#d9c9c2;font-size:14.5px;line-height:1.5}
+.evcd{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:360px;margin:0 auto 8px}
+.evcd div{background:rgba(0,0,0,.45);border:1px solid #5a1d1d;border-radius:12px;padding:10px 0 8px}.evcd b{display:block;font:700 clamp(22px,6vw,30px)/1 "Courier New",ui-monospace,monospace;color:#fff}.evcd small{display:block;margin-top:5px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#c99a90}
+.evhero .evend{font-size:12.5px;color:#b68e85;margin-bottom:12px}
+.evme{position:relative;display:inline-block;font-size:13.5px;color:#eadbd4;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:8px 12px;margin-bottom:14px}.evme b{color:#fff}
+.evbtns{position:relative;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.evbtns .btn{min-width:150px}
+.evhero.off{background:#1d1a17;border-color:#3a322a}
+.evnext{display:flex;align-items:center;gap:14px;border:1px dashed #4a4036;border-radius:16px;padding:14px 16px;background:repeating-linear-gradient(135deg,#1a1714 0 10px,#1d1a16 10px 20px)}
+.evnext .evq{flex:none;width:48px;height:48px;border-radius:12px;display:grid;place-items:center;font:800 26px/1 system-ui;color:#8b7f6c;background:#241f1a;border:1px solid #3a322a}
+.evnext small{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#8b7f6c}.evnext b{display:block;font-size:16px;margin:2px 0}.evnext span{font-size:13px;color:var(--muted)}
 #mhOv{z-index:441}#mhOv .modal{text-align:center}#mhOv .nbtag{display:inline-block;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;padding:4px 12px;border-radius:999px;margin-bottom:8px}#mhOv h2{margin:0 0 12px}#mhOv .tiacts{display:flex;flex-direction:column;gap:8px}#mhOv .tiacts .btn{width:100%}
 #nbOv h2{margin:0 0 12px}.nblist{display:flex;flex-direction:column;gap:10px;max-height:60vh;overflow:auto;margin-bottom:12px}
 .nbcard{display:flex;gap:12px;align-items:center;text-align:left;padding:10px;border-radius:12px;border:1px solid var(--line);background:#302b26}
@@ -4218,6 +4238,31 @@ const MENU_ICO={
   puzzle:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45" aria-hidden="true"><defs><linearGradient id="kfIcoPuz" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb347"/><stop offset="1" stop-color="#f07b12"/></linearGradient></defs><g transform="translate(-3.6 -.4)" stroke-linejoin="round" stroke-linecap="round"><path d="M9 14h10.5a4.5 4.5 0 1 1 5 0H35v10.5a4.5 4.5 0 1 1 0 5V40H24.5a4.5 4.5 0 1 0-5 0H9V29.5a4.5 4.5 0 1 0 0-5z" fill="url(#kfIcoPuz)" stroke="#9a4a05" stroke-width="1.5"/><path d="M12 23.5V17h6" fill="none" stroke="#ffe2b0" stroke-width="1.5" opacity=".85"/></g></svg>',
   whistle:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45" aria-hidden="true"><defs><linearGradient id="kfIcoWh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5a4f"/><stop offset="1" stop-color="#c41d1d"/></linearGradient></defs><g transform="translate(0 -1)" stroke-linejoin="round" stroke-linecap="round"><path d="M7 21.5a4 4 0 1 1 4.2-4.6" fill="none" stroke="#c9c9c9" stroke-width="2"/><path d="M16 16H38.5a2.5 2.5 0 0 1 2.5 2.5v4a2.5 2.5 0 0 1-2.5 2.5H26.6A11 11 0 1 1 16 16z" fill="url(#kfIcoWh)" stroke="#7a0f0f" stroke-width="1.5"/><path d="M36.5 16v9" stroke="#7a0f0f" stroke-width="1.3"/><path d="M19.5 16.6h6.5l-3.6 4.6h-2.9z" fill="#3a0606" stroke="#3a0606" stroke-width=".8"/><path d="M9.5 27a6.5 6.5 0 0 1 4-6" fill="none" stroke="#ffd0cc" stroke-width="1.6"/><path d="M28 19h7" stroke="#ffb3ad" stroke-width="1.4"/></g></svg>'};
 const menuIco=k=>MENU_ICO[k]||'';
+/* ---- events: one at a time, each with an end date; the Events screen shows the current one and the next ---- */
+const EV_ICO='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
+const EVENTS=[{id:'manhunt',name:'The Intro Manhunt',start:new Date(2026,11,17).getTime(),end:new Date(2026,11,31,23,59,59).getTime(),
+  text:'A new intro has been given to a player at random. Everyone else has a 2% chance of getting them in a match, and it goes up 0.5% with every rated online game you play. Whoever beats them gets their intro forever.'}];
+const NEXT_EVENT={start:new Date(2027,0,1).getTime()};
+const evNow=()=>{const t=Date.now();return EVENTS.find(e=>t>=e.start&&t<e.end)||null;};
+function evLeft(end,short){let ms=Math.max(0,end-Date.now());const d=Math.floor(ms/864e5);ms-=d*864e5;const h=Math.floor(ms/36e5);ms-=h*36e5;const m=Math.floor(ms/6e4),sec=Math.floor((ms-m*6e4)/1000);
+  return short?(d?d+'d '+h+'h':h?h+'h '+m+'m':m+'m '+sec+'s'):{d,h,m,s:sec};}
+function eventsHTML(){
+  const E=evNow(),fmt=t=>new Date(t).toLocaleString([],{weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'});
+  const box=(n,l)=>`<div><b>${String(n).padStart(2,'0')}</b><small>${l}</small></div>`;
+  let hero;
+  if(E){const L=evLeft(E.end),mine=store.get('intro',false),ch=Math.round(slayerChance()*1000)/10;
+    hero=`<section class="evhero"><div class="evglow"></div><div class="evtag"><i></i>Live event</div><h2>${esc(E.name)}</h2><p>${esc(E.text)}</p>
+      <div class="evcd" id="evCd">${box(L.d,'days')}${box(L.h,'hours')}${box(L.m,'mins')}${box(L.s,'secs')}</div>
+      <p class="evend">Ends ${esc(fmt(E.end))}</p>
+      <div class="evme">${mine?'<b>You won the intro.</b> Your opponents see it every time.':`Your chance of meeting them: <b>${ch}%</b> per quick match`}</div>
+      <div class="evbtns"><button class="btn pri" data-a="evplay">Play online</button><button class="btn" data-a="evprev">Preview the intro</button></div></section>`;}
+  else hero=`<section class="evhero off"><div class="evtag">No live event</div><h2>Next event coming soon</h2><p>Check back here: a new event starts when the last one ends.</p></section>`;
+  const nx=`<section class="evnext"><div class="evq">?</div><div><small>Next event</small><b>Starts ${esc(new Date(NEXT_EVENT.start).toLocaleDateString([],{month:'long',day:'numeric'}))}</b><span>Locked until then. It begins the moment ${E?esc(E.name):'this one'} ends.</span></div></section>`;
+  return vhead('Events')+hero+nx;
+}
+setInterval(()=>{try{if(!homeOpen())return;
+  if(HOME.view==='events'){const E=evNow(),el=document.getElementById('evCd');if(E&&el){const L=evLeft(E.end);el.querySelectorAll('b').forEach((b,i)=>b.textContent=String([L.d,L.h,L.m,L.s][i]).padStart(2,'0'));}else if(!E&&el)renderHome();}
+  else if(HOME.view==='main'){const sm=document.querySelector('.evbtn small'),E=evNow();if(sm)sm.textContent=E?E.name+' · ends in '+evLeft(E.end,true):'Next event coming soon';}}catch(e){}},1000);
 function frTopBadge(){const b=$('frTopB');if(b)b.innerHTML=friendBadge();const t=$('frTop');if(t){const l='Friends'+(FRS.incoming.length?` (${friendSummary()})`:'');t.title=l;t.setAttribute('aria-label',l);}}
 /* ================= TITLES: BM, GL, GM and SM, shown next to players' names ================= */
 const TITLES=[
@@ -4312,11 +4357,15 @@ function renderHome(){
       <nav class="hmenu">
         ${gameInProgress()?`<button class="hbtn primary" data-a="resume">${icon('K')}<span><b>Resume game</b><small>vs ${esc(S.local?'a friend':S.bot.name)} · move ${Math.ceil((S.hist.length+1)/2)}</small></span></button>`:''}
         <h4 class="mhead">Play</h4>
-        <button class="hbtn${gameInProgress()?'':' primary'}${!signedIn()&&QB.id!=='friend'?' locked':''}" data-a="quick">${icon('N')}<span><b>Quick play</b><small>${M.name}${M.t?' '+M.sub:''} · ${QB.id==='friend'?'vs a friend':'vs '+esc(QB.name)}</small></span></button>
-        <button class="hbtn${signedIn()?'':' locked'}" data-a="new">${icon('Q')}<span><b>Play the computer</b><small>${signedIn()?'Pick an opponent and a time control':'Sign in to play the computer'}</small></span>${signedIn()?'':LOCK_SVG}</button>
+        <button class="hbtn${gameInProgress()?'':' primary'} playbig" data-a="playmenu"><span class="hic">${pieceHTML('n')}</span><span><b>Play</b><small>${HOME.playOpen?'Pick how you want to play':'Bots, quickplay, pass &amp; play or online'}</small></span><span class="pchev">${HOME.playOpen?'▴':'▾'}</span></button>
+        ${HOME.playOpen?`<div class="playopts">
+        <button class="hbtn${signedIn()?'':' locked'}" data-a="new">${icon('Q')}<span><b>Play bots</b><small>${signedIn()?'Pick an opponent and a time control':'Sign in to play the computer'}</small></span>${signedIn()?'':LOCK_SVG}</button>
+        <button class="hbtn${!signedIn()&&QB.id!=='friend'?' locked':''}" data-a="quick">${icon('N')}<span><b>Quickplay</b><small>${M.name}${M.t?' '+M.sub:''} · ${QB.id==='friend'?'vs a friend':'vs '+esc(QB.name)}</small></span></button>
+        <button class="hbtn" data-a="friend">${icon('P')}<span><b>Pass &amp; play</b><small>2 players taking turns on this screen</small></span></button>
         ${navigator.onLine?`<button class="hbtn" data-a="online"><span class="hic lt">${pieceHTML('k')}</span><span><b>Play online</b><small>Vs anyone, anywhere · sign in for rated games</small></span></button>`
           :`<button class="hbtn" disabled style="opacity:.55"><span class="hic lt">${pieceHTML('k')}</span><span><b>Play online</b><small>You're offline · computer opponents only</small></span></button>`}
-        <button class="hbtn" data-a="friend">${icon('P')}<span><b>Pass &amp; play</b><small>2 players taking turns on this screen</small></span></button>
+        </div>`:''}
+        <button class="hbtn evbtn" data-a="events"><span class="hic">${EV_ICO}</span><span><b>Events</b><small>${evNow()?esc(evNow().name)+' · ends in '+evLeft(evNow().end,true):'Next event coming soon'}</small></span><span class="evlive">${evNow()?'LIVE':''}</span></button>
         <h4 class="mhead">Learn</h4>
         <div class="hpair">
           <button class="hbtn sm" data-a="puzzles"><span class="hic lt">${menuIco('puzzle')}</span><span><b>Puzzles</b><small>${(()=>{const A=acad();return A.n?`Rating ${A.pr} · ${A.n} solved`:'Random puzzles at your level';})()}</small></span></button>
@@ -4409,6 +4458,8 @@ function renderHome(){
     v.innerHTML=modHTML();
   }else if(HOME.view==='streak'){
     v.innerHTML=skHTML();
+  }else if(HOME.view==='events'){
+    v.innerHTML=eventsHTML();
   }else if(HOME.view==='titles'){
     v.innerHTML=titlesHTML();tiPush();
     if(!WORLD.busy&&(!WORLD.at||Date.now()-WORLD.at>60000)&&!HOME.tiLoad){HOME.tiLoad=1;loadWorld().finally(()=>{HOME.tiLoad=0;WTOP.t=0;if(homeOpen()&&HOME.view==='titles')renderHome();});}
@@ -4533,7 +4584,10 @@ $('home').addEventListener('click',e=>{
   else if(a==='challenge')openSetup(t.dataset.bot);
   else if(a==='tiprev')tiIntro([t.dataset.t],PROFILE&&PROFILE.name?PROFILE.name:'You',true);
   else if(a==='worldRetry'){WORLD.err=null;loadWorld(true);}
-  else if(a==='board'||a==='stats'||a==='how'||a==='learn'||a==='basics'||a==='puzzles'||a==='titles')openHome(a);
+  else if(a==='board'||a==='stats'||a==='how'||a==='learn'||a==='basics'||a==='puzzles'||a==='titles'||a==='events')openHome(a);
+  else if(a==='playmenu'){HOME.playOpen=!HOME.playOpen;sfx('ui');renderHome();}
+  else if(a==='evprev'){try{slayerArrive(()=>{});}catch(e){}}
+  else if(a==='evplay'){openOnline();}
   else if(a==='puzzle-go')startRandomPuzzle();
   else if(a==='coaches'){HOME.view='coaches';HOME.coachSay=null;renderHome();}
   else if(a==='look'){HOME.view='look';renderHome();}
