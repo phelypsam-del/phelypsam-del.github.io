@@ -129,6 +129,14 @@ async function fpUpdatePlayer(env, uid) {
     .bind(uid, name, rating, counted.length, sus, watch, acpl, t1, acc, level, now, review, reviewed, susp).run();
 }
 async function fpAdmin(env, me) { return !!(await env.DB.prepare('SELECT 1 FROM fp_admins WHERE uid=?').bind(me).first()); }
+// ---- Suspensions and bans set by the admin (fp_admins accounts only, checked here on the server) ----
+// A suspension ends at `until`; a permanent ban has until = NULL. Lifting one sets `lifted`. A ban can also take away all the player's crowns
+// (through a resets row with remove ["*"], which the player's own game applies, like the other admin resets).
+async function activeBan(env, uid, now) {
+  if (!uid) return null;
+  return env.DB.prepare('SELECT id,reason,created,until,crowns FROM bans WHERE uid=? AND lifted IS NULL AND (until IS NULL OR until>?) ORDER BY (until IS NULL) DESC, until DESC LIMIT 1').bind(uid, now).first().catch(() => null);
+}
+const banOut = r => (r ? { id: r.id, reason: r.reason || '', created: r.created, until: r.until == null ? null : r.until, permanent: r.until == null, crowns: !!r.crowns } : null);
 
 export default {
   async fetch(req, env) {
@@ -222,6 +230,7 @@ export default {
       if (path === '/live' && req.method === 'POST') { // a signed-in player shares the game they're playing right now
         const claims = await firebaseClaims(req);
         if (!claims || !['google.com', 'password'].includes((claims.firebase || {}).sign_in_provider)) return err(req, 'signed-out', 401);
+        if (await activeBan(env, claims.sub, Date.now())) return err(req, 'banned', 403); // suspended or banned from online play
         const b = await req.json().catch(() => null); if (!b || typeof b !== 'object') return err(req, 'bad-data');
         const str = (v, n) => String(v == null ? '' : v).slice(0, n), num = v => (Number.isFinite(+v) ? Math.max(0, Math.min(4000, Math.round(+v))) : null);
         const mv = str(b.mv, 4000); if (!/^[a-h1-8qrbn ]*$/.test(mv)) return err(req, 'bad-moves');
@@ -256,7 +265,7 @@ export default {
       }
       if (path === '/countries' && req.method === 'GET') { // the country each signed-in player picked (shown as a flag next to their name)
         const { results } = await env.DB.prepare('SELECT uid,cc FROM countries').all();
-        const tr = await env.DB.prepare('SELECT t.uid,t.t FROM titles t LEFT JOIN fp_players p ON p.uid=t.uid WHERE p.susp IS NULL').all().then(x => x.results).catch(() => []); // BM / SM titles players have earned
+        const tr = await env.DB.prepare('SELECT t.uid,t.t FROM titles t LEFT JOIN fp_players p ON p.uid=t.uid WHERE p.susp IS NULL AND t.uid NOT IN (SELECT uid FROM bans WHERE lifted IS NULL AND (until IS NULL OR until>?))').bind(Date.now()).all().then(x => x.results).catch(() => []); // BM / SM titles players have earned
         return new Response(JSON.stringify({ map: Object.fromEntries(results.map(r => [r.uid, r.cc])), titles: Object.fromEntries(tr.map(r => [r.uid, r.t])) }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=20', ...cors(req) } });
       }
       if (path === '/social' && req.method === 'POST') { // friends, friend requests and challenges between signed-in players
@@ -282,6 +291,8 @@ export default {
         if (op === 'challenge') {
           const ok = await env.DB.prepare("SELECT 1 FROM friends WHERE status='friends' AND ((a=? AND b=?) OR (a=? AND b=?))").bind(me, to, to, me).first();
           if (!ok) return err(req, 'not-friends', 403);
+          if (await activeBan(env, me, now)) return err(req, 'banned', 403);
+          if (await activeBan(env, to, now)) return err(req, 'they-banned', 403);
           const code = str(b.code, 8); if (!/^[A-Z0-9]{6}$/.test(code)) return err(req, 'bad-code');
           await env.DB.prepare('DELETE FROM challenges WHERE (frm=? AND to_uid=?) OR t<?').bind(me, to, now - 600e3).run();
           await env.DB.prepare('INSERT INTO challenges(frm,frm_name,to_uid,code,mode,t) VALUES(?,?,?,?,?,?)').bind(me, name, to, code, str(b.mode, 12), now).run();
@@ -294,7 +305,36 @@ export default {
         if (op === 'resetSeen') { await env.DB.prepare('UPDATE resets SET seen=1 WHERE id=? AND uid=?').bind(parseInt(b.id) || 0, me).run(); return json(req, { ok: true }); }
         if (op === 'fpMe') { // is this player suspended from rated games while a moderator reviews them?
           const r = await env.DB.prepare('SELECT susp FROM fp_players WHERE uid=?').bind(me).first();
-          return json(req, { susp: r && r.susp ? r.susp : null, admin: await fpAdmin(env, me) });
+          return json(req, { susp: r && r.susp ? r.susp : null, admin: await fpAdmin(env, me), ban: banOut(await activeBan(env, me, now)) });
+        }
+        if (op === 'banSet' || op === 'banLift' || op === 'banList') { // suspensions and bans: only the admin (fp_admins), checked here on the server
+          if (!(await fpAdmin(env, me))) return err(req, 'not-admin', 403);
+          if (op === 'banList') { // every ban, or one player's (to)
+            const { results } = await env.DB.prepare("SELECT b.*, (SELECT name FROM usernames WHERE uid=b.uid) uname FROM bans b WHERE ?='' OR b.uid=? ORDER BY b.id DESC LIMIT 200").bind(to, to).all();
+            return json(req, { bans: results.map(r => ({ ...banOut(r), uid: r.uid, name: r.uname || r.name || 'Player', lifted: r.lifted || null, active: !r.lifted && (r.until == null || r.until > now) })), now });
+          }
+          if (op === 'banLift') { // ends a ban early (crowns taken with it don't come back)
+            const id = parseInt(b.id) || 0;
+            const r = await env.DB.prepare('UPDATE bans SET lifted=?, lifted_by=? WHERE lifted IS NULL AND (id=? OR (?<>\'\' AND uid=?))').bind(now, me, id, to, to).run();
+            return json(req, { ok: true, lifted: r.meta.changes || 0 });
+          }
+          // banSet: suspend for a number of days, or ban for good, with a reason; optionally take away all their crowns
+          if (!to || to === me || /^cf_/.test(to)) return err(req, 'bad-user');
+          if (await fpAdmin(env, to)) return err(req, 'is-admin', 403);
+          const permanent = b.permanent === true, days = parseInt(b.days);
+          if (!permanent && !(days >= 1 && days <= 3650)) return err(req, 'bad-days');
+          const reason = String(b.reason == null ? '' : b.reason).replace(/\s+/g, ' ').trim().slice(0, 300);
+          if (!reason) return err(req, 'no-reason');
+          const until = permanent ? null : now + days * 864e5;
+          const u = await env.DB.prepare('SELECT name FROM usernames WHERE uid=?').bind(to).first();
+          const pname = (u && u.name) || str(b.toName, 24) || 'Player';
+          await env.DB.prepare('UPDATE bans SET lifted=?, lifted_by=? WHERE uid=? AND lifted IS NULL').bind(now, me, to).run(); // the new one replaces any earlier one
+          let resetId = null;
+          if (b.crowns === true) resetId = (await env.DB.prepare('INSERT INTO resets(uid,rating,rating_from,remove,warning,notify,note,created) VALUES(?,NULL,NULL,?,NULL,0,?,?)').bind(to, '["*"]', 'Crowns taken away with a suspension or ban', now).run()).meta.last_row_id;
+          const ins = await env.DB.prepare('INSERT INTO bans(uid,name,reason,created,until,crowns,reset_id,by_uid) VALUES(?,?,?,?,?,?,?,?)').bind(to, pname, reason, now, until, b.crowns === true ? 1 : 0, resetId, me).run();
+          await env.DB.prepare('DELETE FROM live WHERE uid=?').bind(to).run().catch(() => {});
+          await env.DB.prepare('DELETE FROM challenges WHERE frm=?').bind(to).run().catch(() => {});
+          return json(req, { ok: true, ban: { ...banOut({ id: ins.meta.last_row_id, reason, created: now, until, crowns: b.crowns === true }), uid: to, name: pname } });
         }
         if (op === 'fpList' || op === 'fpGames' || op === 'fpGame' || op === 'fpMark') { // fair play review: only for moderator accounts (fp_admins), checked here on the server
           if (!(await fpAdmin(env, me))) return err(req, 'not-admin', 403);
@@ -347,7 +387,7 @@ export default {
             friends: fr.filter(r => r.status === 'friends').map(r => ({ ...other(r), t: r.t, seen: r.seen || null })),
             incoming: fr.filter(r => r.status === 'pending' && r.b === me).map(r => ({ uid: r.a, name: r.a_name, t: r.t })),
             outgoing: fr.filter(r => r.status === 'pending' && r.a === me).map(r => ({ uid: r.b, name: r.b_name, t: r.t })),
-            challenges: ch.map(c => ({ id: c.id, uid: c.frm, name: c.frm_name, code: c.code, mode: c.mode, t: c.t })), now });
+            challenges: ch.map(c => ({ id: c.id, uid: c.frm, name: c.frm_name, code: c.code, mode: c.mode, t: c.t })), ban: banOut(await activeBan(env, me, now)), now });
         }
         return err(req, 'bad-op');
       }

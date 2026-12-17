@@ -1958,6 +1958,50 @@ function rateOnline(score,mult,oppR){
 const fpSusp=()=>{try{const A=window.ChessCoach&&window.ChessCoach.authInfo?window.ChessCoach.authInfo():null,u=A&&A.user&&!A.user.anon?A.user.uid:null;return!!(u&&localStorage.getItem('cc_u_'+u+'_fpSusp'));}catch(e){return false;}};
 const FP_SUSP_TEXT='A moderator is reviewing your recent online games because they looked a lot like a chess engine\'s moves. Until the review is done, your online games are casual: they don\'t change your rating. You can still play friends, casual online games and every computer opponent.';
 const ratedOnlineLive=()=>(S.net||S.ghost)&&!S.friendly&&!fpSusp()&&!S.over&&!S.rated&&S.hist.length>=2;
+/* Suspensions and bans from the admin: a suspended or banned account can't play online (quick match, friend invites, codes, challenges).
+   The accounts server keeps them, and only the admin account can set or lift one (checked there). This device keeps a copy so it
+   holds while offline, and while signed out here, so signing out doesn't get around it. */
+function banUid(){try{const A=window.ChessCoach&&window.ChessCoach.authInfo?window.ChessCoach.authInfo():null;return A&&A.user&&!A.user.anon?A.user.uid:null;}catch(e){return null;}}
+function banRead(k){try{return JSON.parse(localStorage.getItem(k)||'null');}catch(e){return null;}}
+function banLive(b){return b&&typeof b==='object'&&(b.permanent||+b.until>Date.now())?b:null;}
+function banNow(){const u=banUid();return banLive(banRead(u?'cc_u_'+u+'_ban':'cc_banDev'));}
+function banWhen(b){const d=new Date(+b.until);return d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'})+' at '+d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});}
+function banLeft(b){const h=Math.max(1,Math.ceil((+b.until-Date.now())/36e5));return h<48?h+(h===1?' hour':' hours')+' left':Math.ceil(h/24)+' days left';}
+function banTitle(b){return b.permanent?'Your account is banned from online play':'Your account is suspended from online play';}
+function banBody(b){
+  return`<p style="margin:0 0 10px"><b>Reason:</b> ${esc(b.reason||'No reason given')}</p>
+    <p style="margin:0 0 10px">${b.permanent?'This ban is permanent.':`It ends <b>${esc(banWhen(b))}</b> (${banLeft(b)}).`}</p>
+    ${b.crowns?'<p style="margin:0 0 10px">Your crowns were taken away.</p>':''}
+    <p class="small" style="margin:0 0 14px;opacity:.85">You can still play every computer opponent, puzzles, lessons and Pass &amp; play.</p>`;
+}
+let BAN_POP=null;
+function banNotice(b,done){ // the player's pop-up: shown once per ban, and again when they try to play online
+  if(BAN_POP)return;
+  const ov=document.createElement('div');ov.className='overlay on';ov.style.zIndex=205;BAN_POP=ov;
+  ov.innerHTML=`<div class="modal" role="alertdialog" aria-labelledby="banT" style="border-color:#8e2f2a">
+    <h2 id="banT" style="margin:0 0 10px;color:#f08a7a">${banTitle(b)}</h2>${banBody(b)}
+    <button class="btn" type="button" style="width:100%;padding:10px;font-size:15px">I understand</button></div>`;
+  ov.querySelector('button').onclick=()=>{ov.remove();BAN_POP=null;done&&done();};
+  document.body.appendChild(ov);
+}
+function banOverNotice(){
+  const ov=document.createElement('div');ov.className='overlay on';ov.style.zIndex=205;
+  ov.innerHTML=`<div class="modal" role="alertdialog" aria-labelledby="banT"><h2 id="banT" style="margin:0 0 10px">You can play online again</h2>
+    <p style="margin:0 0 14px">Your suspension is over. Quick match, friend invites and challenges are back on.</p>
+    <button class="btn" type="button" style="width:100%;padding:10px;font-size:15px">Great</button></div>`;
+  ov.querySelector('button').onclick=()=>ov.remove();document.body.appendChild(ov);
+}
+function banBlock(){const b=banNow();if(!b)return false;banNotice(b);return true;} // stops an online game from starting
+function banSync(uid,ban){ // what the accounts server says about this account right now
+  if(!uid)return;const k='cc_u_'+uid+'_ban',was=banRead(k);ban=banLive(ban);
+  try{if(ban){localStorage.setItem(k,JSON.stringify(ban));localStorage.setItem('cc_banDev',JSON.stringify({...ban,uid}));}
+    else{localStorage.removeItem(k);const d=banRead('cc_banDev');if(d&&d.uid===uid)localStorage.removeItem('cc_banDev');}}catch(e){}
+  if(JSON.stringify(was)!==JSON.stringify(ban)){try{if($('onlineOv').classList.contains('on'))renderOnline();}catch(e){}}
+  const show=()=>{if(banUid()!==uid)return;const b=banNow();if(!b||localStorage.getItem(k+'_seen')===String(b.id))return;
+    if(gameInProgress()||BAN_POP){setTimeout(show,5000);return;}
+    banNotice(b,()=>{try{localStorage.setItem(k+'_seen',String(b.id));}catch(e){}});};
+  if(ban)show();else if(was)banOverNotice();
+}
 function markOnlinePending(){ // if the page is closed mid-game, the loss is applied next time
   if(ratedOnlineLive()&&!S.netPend){S.netPend=true;store.set('netPending',{oppR:onlineOppR(),opp:S.ghost?S.bot.name:(NET.peer||'opponent'),t:Date.now()});}
 }
@@ -3833,6 +3877,7 @@ $('newBtn').onclick=()=>openHome();
 $('setupBack').onclick=()=>openHome();
 $('againBtn').onclick=openMenu;
 $('rematchBtn').onclick=()=>{
+  if((S.net||S.ghost)&&banBlock())return; // suspended or banned: no online rematch
   if(S.net){if(!NET.open){openOnline();return;}NET.myRematch=true;netSend({t:'rematch'});$('rematchBtn').textContent='Waiting…';
     if(NET.theirRematch&&NET.role==='host')netStartFromHost();return;}
   if(S.ghost){ghostRematch();return;}
@@ -4300,6 +4345,8 @@ $('home').addEventListener('click',e=>{
   else if(a==='look'){HOME.view='look';if(FPA.on)FPA.list=null;renderHome();}
   else if(a==='fpa-toggle'){FPA.on=!FPA.on;store.set('fpAdminOn',FPA.on);FPA.list=null;FPA.err=null;sfx('ui');renderHome();}
   else if(a==='fpa-reload'){FPA.list=null;FPA.err=null;renderHome();}
+  else if(a==='ban-lift'){const id=t.dataset.v;if(!confirm(`Lift the suspension or ban for ${t.dataset.n}? They can play online again right away. Crowns taken away with it don't come back.`))return;
+    t.disabled=true;window.ChessCoach.social('banLift',{id:+id}).then(()=>{FPA.bans=(FPA.bans||[]).filter(b=>String(b.id)!==id);renderHome();}).catch(()=>{t.disabled=false;alert('Couldn\'t lift it. Try again.');});}
   else if(a==='fpa-lift'){const uid=t.dataset.v;if(!confirm(`Lift the suspension for ${t.dataset.n}? Their online games will count for rating again.`))return;
     t.disabled=true;window.ChessCoach.social('fpMark',{to:uid,status:'cleared'}).then(()=>{FPA.list=(FPA.list||[]).filter(p=>p.uid!==uid);renderHome();}).catch(()=>{t.disabled=false;alert('Couldn\'t lift it. Try again.');});}
   else if(a==='look-board'){store.set('boardTheme',t.dataset.v);applyLook();sfx('ui');renderHome();if(S&&S.mode)render();}
@@ -5020,8 +5067,10 @@ function openProfile(key){
     h=`<div class="phead">${key.photo?`<span class="av big"><img src="${esc(key.photo)}" alt="" referrerpolicy="no-referrer"></span>`:avatar({id:'u'+key.uid,name:key.name||'?',col:'#6b5a3e'})}
       <div class="pid"><h2>${esc(key.name||'Player')}${flagHTML(rowCC({...key,real:true}))}${profBadges({beatChuck:key.chuck},rowTitles({...key,real:true},isTop))}</h2>${rankBadge(key.rating||800)}<small id="pPres">${presInner(key.uid)}</small>${LIVE_REAL[key.uid]?`<button class="btn sm lvbtn" data-watch="1"><span class="bdg live"><i></i>LIVE</span> Watch</button>`:''}${friendBtns(pkey({uid:key.uid}),key.name||'Player')}</div><div class="prt"><b>${key.rating||800}</b><small>rating</small></div></div>
       <div class="ptiles"><div><b>${key.games||0}</b><small>Games</small></div><div><b>${key.crowns||0}</b><small>Crowns</small></div><div><b>#${rows.indexOf(rows.find(x=>x.uid===key.uid))+1}</b><small>World rank</small></div></div>
-      <h3>Recent matches</h3><div id="pubHist"><div class="empty searching"><div class="spin"></div><span>Loading match history…</span></div></div>`;
+      <h3>Recent matches</h3><div id="pubHist"><div class="empty searching"><div class="spin"></div><span>Loading match history…</span></div></div>
+      ${FPA.admin&&FPA.on?`<h3>Admin</h3><div id="pAdm" class="padm"><p class="small">Loading…</p></div>`:''}`;
     const uid=key.uid;PROF_OWNER=key.name||'Player';
+    if(FPA.admin&&FPA.on)setTimeout(()=>admLoad(uid,key.name||'Player'),0);
     presLookup(uid); // online / offline shows for every player, not only friends
     setTimeout(async()=>{
       let html;
@@ -5052,6 +5101,7 @@ $('profOv').addEventListener('click',e=>{
   if(e.target===$('profOv')||e.target.closest('[data-p="close"]')){$('profOv').classList.remove('on');return;}
   const l=e.target.closest('[data-prof-id]');if(l){openProfile(l.dataset.profId);return;}
   if(e.target.closest('[data-watch]')){watchLive(PROF_KEY);return;}
+  const ad=e.target.closest('[data-adm]');if(ad){admAction(ad);return;}
   const fa=e.target.closest('[data-a^="fr-"]');if(fa){friendAction(fa.dataset.a,fa.dataset);return;}
   const pm=e.target.closest('[data-pm]');if(pm)reviewMatch(+pm.dataset.pm,PROF_OWNER);
 });
@@ -5168,7 +5218,8 @@ $('liveOv').addEventListener('click',e=>{
 const FPA={admin:false,on:!!store.get('fpAdminOn',false),list:null,busy:false,err:null};
 async function fpaLoad(){
   if(FPA.busy)return;FPA.busy=true;FPA.err=null;
-  try{const r=await window.ChessCoach.social('fpList');FPA.list=(r.players||[]).filter(p=>p.susp).sort((a,b)=>b.susp-a.susp);}
+  try{const r=await window.ChessCoach.social('fpList');FPA.list=(r.players||[]).filter(p=>p.susp).sort((a,b)=>b.susp-a.susp);
+    const rb=await window.ChessCoach.social('banList');FPA.bans=(rb.bans||[]).filter(b=>b.active);}
   catch(e){FPA.err=String(e&&e.message||e).includes('403')?'This account isn\'t a moderator.':'Couldn\'t load suspended players. Check your connection.';}
   FPA.busy=false;if(HOME.view==='look')renderHome();
 }
@@ -5182,12 +5233,72 @@ function fpAdminHTML(){
       :`<ul style="list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:8px">${FPA.list.map(p=>`<li style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.05)">
         <span style="flex:1;min-width:0"><b>${esc(p.uname||p.name||'Player')}</b> <small style="opacity:.75">${p.rating!=null?Math.round(p.rating)+' rating · ':''}${p.review==='cheating'?'marked as cheating':'likely cheating'} · since ${day(p.susp)}</small></span>
         <button class="btn sm" data-a="fpa-lift" data-v="${esc(p.uid)}" data-n="${esc(p.uname||p.name||'this player')}">Lift</button></li>`).join('')}</ul>`;
+    if(FPA.list&&FPA.bans)body+=`<p class="small" style="margin:14px 0 0">Suspended or banned from online play:</p>`+(!FPA.bans.length?`<p class="small" style="opacity:.8">Nobody right now. To suspend or ban a player, open their profile from the leaderboard or your friends list.</p>`
+      :`<ul style="list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:8px">${FPA.bans.map(b=>`<li style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.05)">
+        <span style="flex:1;min-width:0"><b>${esc(b.name)}</b> <small style="opacity:.75">${b.permanent?'banned for good':'suspended until '+esc(banWhen(b))} · ${esc(b.reason)}${b.crowns?' · crowns taken':''}</small></span>
+        <button class="btn sm" data-a="ban-lift" data-v="${b.id}" data-n="${esc(b.name)}">Lift</button></li>`).join('')}</ul>`);
     body+=`<div class="btns" style="grid-template-columns:1fr 1fr;margin-top:10px"><button class="btn" data-a="fpa-reload">Refresh</button><a class="btn" href="fairplay.html" style="text-align:center;text-decoration:none">Open full review</a></div>`;
   }
   return`<h4 class="fr-sec">Admin mode</h4>
     <div style="padding:12px;border-radius:12px;border:1px solid rgba(240,138,122,.45);margin-bottom:14px">
       <div style="display:flex;align-items:center;gap:10px"><span style="flex:1">Only moderators see this. ${FPA.on?'Players suspended from rated games:':'Turn it on to see suspended players.'}</span>
         <button class="btn sm${FPA.on?' pri':''}" data-a="fpa-toggle">${FPA.on?'On':'Off'}</button></div>${body}</div>`;
+}
+/* Suspend or ban a player from their profile (admin mode on). The server checks the account is an admin before saving anything. */
+async function admLoad(uid,name){
+  const el=$('pAdm');if(!el)return;let r;
+  try{r=await window.ChessCoach.social('banList',{to:uid});}catch(e){el.innerHTML=`<div class="neterr">${String(e&&e.message||e).includes('403')?'This account isn\'t an admin.':'Couldn\'t load this player\'s status. Check your connection.'}</div>`;return;}
+  const el2=$('pAdm');if(!el2||!$('profOv').classList.contains('on'))return;
+  const act=(r.bans||[]).find(b=>b.active),past=(r.bans||[]).filter(b=>!b.active).length;
+  el2.innerHTML=`<div style="padding:12px;border-radius:12px;border:1px solid rgba(240,138,122,.45)">
+    ${act?`<p style="margin:0 0 8px"><b style="color:#f08a7a">${act.permanent?'Banned for good':'Suspended until '+esc(banWhen(act))}</b><br><small>Reason: ${esc(act.reason)}${act.crowns?' · crowns taken away':''}</small></p>`:'<p class="small" style="margin:0 0 8px">No suspension or ban right now.</p>'}
+    ${past?`<p class="small" style="margin:0 0 8px;opacity:.75">${past} earlier ${past===1?'one':'ones'} on record.</p>`:''}
+    <div class="btns" style="grid-template-columns:${act?'1fr 1fr':'1fr'}">${act?`<button class="btn" data-adm="lift" data-id="${act.id}" data-uid="${esc(uid)}" data-n="${esc(name)}">Lift it</button>`:''}
+      <button class="btn pri" data-adm="open" data-uid="${esc(uid)}" data-n="${esc(name)}">${act?'Change':'Suspend or ban'}</button></div></div>`;
+}
+function admAction(b){
+  const uid=b.dataset.uid,name=b.dataset.n||'Player';
+  if(b.dataset.adm==='lift'){if(!confirm(`Lift the suspension or ban for ${name}? They can play online again right away. Crowns taken away with it don't come back.`))return;
+    b.disabled=true;window.ChessCoach.social('banLift',{id:+b.dataset.id}).then(()=>{frToast(`<b>${esc(name)}</b> can play online again.`);FPA.list=null;admLoad(uid,name);}).catch(()=>{b.disabled=false;alert('Couldn\'t lift it. Try again.');});return;}
+  if(b.dataset.adm==='open')banDialog(uid,name);
+}
+function banDialog(uid,name){
+  const ov=document.createElement('div');ov.className='overlay on';ov.style.zIndex=210;
+  const field='width:100%;box-sizing:border-box;padding:9px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.25);color:inherit;font:inherit';
+  ov.innerHTML=`<div class="modal" role="dialog" aria-labelledby="bdT" style="max-width:440px;border-color:#8e2f2a">
+    <h2 id="bdT" style="margin:0 0 12px">Suspend or ban ${esc(name)}</h2>
+    <div class="seg sm" id="bdKind" style="margin-bottom:12px"><button data-v="s" class="on">Suspend</button><button data-v="p">Ban for good</button></div>
+    <div id="bdDaysRow" style="margin-bottom:12px"><label for="bdDays" style="display:block;margin-bottom:6px">Days suspended</label>
+      <div style="display:flex;gap:8px;align-items:center"><input id="bdDays" type="number" min="1" max="3650" step="1" value="3" style="${field};width:90px">
+      <div class="seg sm" id="bdQuick" style="flex:1">${[1,3,7,30].map(d=>`<button data-d="${d}" class="${d===3?'on':''}">${d}</button>`).join('')}</div></div></div>
+    <label for="bdReason" style="display:block;margin-bottom:6px">Reason (${esc(name)} sees this)</label>
+    <textarea id="bdReason" maxlength="300" rows="3" style="${field};resize:vertical;margin-bottom:12px" placeholder="For example: cheating with an engine in online games"></textarea>
+    <label style="display:flex;gap:8px;align-items:flex-start;margin-bottom:4px;cursor:pointer"><input type="checkbox" id="bdCrowns" style="margin-top:3px"> <span>Also take away all their crowns</span></label>
+    <p class="small" style="margin:0 0 12px;opacity:.8">Crowns taken away don't come back if you lift it later. Crowns they win after this are kept.</p>
+    <div class="neterr" id="bdErr" style="display:none;margin-bottom:10px"></div>
+    <div class="btns" style="grid-template-columns:1fr 1fr"><button class="btn" data-bd="cancel">Cancel</button><button class="btn pri" data-bd="go" style="background:#8e2f2a;border-color:#8e2f2a">Suspend for 3 days</button></div></div>`;
+  document.body.appendChild(ov);
+  let perm=false;const q=s=>ov.querySelector(s),days=()=>parseInt(q('#bdDays').value,10);
+  const upd=()=>{q('#bdDaysRow').style.display=perm?'none':'';const d=days();
+    q('[data-bd="go"]').textContent=perm?'Ban for good':d>=1&&d<=3650?`Suspend for ${d} day${d===1?'':'s'}`:'Suspend';
+    q('#bdQuick').querySelectorAll('button').forEach(x=>x.classList.toggle('on',+x.dataset.d===d));};
+  q('#bdDays').addEventListener('input',upd);
+  ov.addEventListener('click',async e=>{
+    if(e.target===ov){ov.remove();return;}
+    const k=e.target.closest('#bdKind button');if(k){perm=k.dataset.v==='p';q('#bdKind').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===k));upd();return;}
+    const d=e.target.closest('#bdQuick button');if(d){q('#bdDays').value=d.dataset.d;upd();return;}
+    const a=e.target.closest('[data-bd]');if(!a)return;
+    if(a.dataset.bd==='cancel'){ov.remove();return;}
+    const err=m=>{const x=q('#bdErr');x.textContent=m;x.style.display='block';};
+    const reason=q('#bdReason').value.trim(),n=days();
+    if(!perm&&!(n>=1&&n<=3650&&Number.isInteger(n)))return err('Pick a number of days from 1 to 3650.');
+    if(!reason)return err('Write a reason. The player sees it.');
+    a.disabled=true;a.textContent='Saving…';
+    try{const r=await window.ChessCoach.social('banSet',{to:uid,toName:name,days:perm?null:n,permanent:perm,reason,crowns:q('#bdCrowns').checked});
+      ov.remove();frToast(r.ban&&r.ban.permanent?`<b>${esc(name)}</b> is banned from online play for good.`:`<b>${esc(name)}</b> is suspended from online play until ${esc(banWhen(r.ban))}.`);
+      FPA.list=null;admLoad(uid,name);
+    }catch(x){a.disabled=false;upd();err(String(x&&x.message||x).includes('403')?'Only the admin account can do this, and admins can\'t be suspended.':'Couldn\'t save it. Check your connection and try again.');}
+  });
 }
 /* ================= DAILY STREAK: a move in any game, lesson, puzzle or trainer counts for the day ================= */
 // Saved with the account's progress ('streak', cloud synced). A guest's streak lives in cc_skGuest on this device and moves into the account at first sign-in.
@@ -5384,10 +5495,11 @@ async function socialRefresh(force){
   if(!me||!CCx.social){if(FRS.friends.length||FRS.incoming.length){FRS={...FRS,friends:[],incoming:[],outgoing:[],challenges:[]};}return;}
   if(FRS.busy||(!force&&Date.now()-FRS.at<10000))return;
   FRS.busy=true;
-  try{const r=await CCx.social('get');const before=FRS.incoming.length+':'+FRS.friends.length+':'+FRS.outgoing.length;
+  try{const r=await CCx.social('get');if(r&&'ban' in r)banSync(me.uid,r.ban);const before=FRS.incoming.length+':'+FRS.friends.length+':'+FRS.outgoing.length;
     Object.assign(FRS,{friends:r.friends||[],incoming:r.incoming||[],outgoing:r.outgoing||[],challenges:r.challenges||[],at:Date.now(),skew:r.now?r.now-Date.now():0});
     for(const c of FRS.challenges){if(FRS.seen.has(c.id))continue;FRS.seen.add(c.id);
-      showInvite(c.name,c.mode,()=>{CCx.social('dismiss',{id:c.id}).catch(()=>{});if(gameInProgress()&&!confirm('Leave your current game to play '+c.name+'?'))return;$('home').classList.remove('on');ONLINE.mode=c.mode||ONLINE.mode;openOnline(c.code);},
+      if(banNow()){CCx.social('dismiss',{id:c.id}).catch(()=>{});continue;}
+      showInvite(c.name,c.mode,()=>{CCx.social('dismiss',{id:c.id}).catch(()=>{});if(banBlock())return;if(gameInProgress()&&!confirm('Leave your current game to play '+c.name+'?'))return;$('home').classList.remove('on');ONLINE.mode=c.mode||ONLINE.mode;openOnline(c.code);},
         ()=>{CCx.social('dismiss',{id:c.id}).catch(()=>{});});break;}
     frTopBadge();if(before!==FRS.incoming.length+':'+FRS.friends.length+':'+FRS.outgoing.length||force)frRedraw();
   }catch(e){}finally{FRS.busy=false;}
@@ -5401,6 +5513,7 @@ function showInvite(name,mode,accept,decline){
   showInvite.t=setTimeout(()=>{if(P.classList.contains('on')){close();decline();}},30000);
 }
 function startFriendGame(id,mode){
+  if(banBlock())return;
   const g=ghostFor(id);if(!g)return;
   $('home').classList.remove('on');$('profOv').classList.remove('on');$('onlineOv').classList.remove('on');
   if(ONLINE.stage!=='idle')onlineStop(true);ONLINE.stage='idle';
@@ -5417,6 +5530,7 @@ function botChallengeAccepted(c){
   showInvite.t=setTimeout(()=>{if(P.classList.contains('on'))close();},30000);
 }
 async function challengeFriend(k,name){
+  if(banBlock())return;
   const mode=ONLINE.mode;
   if(k.startsWith('r:')){
     const P=playerOf(k);
@@ -5786,6 +5900,7 @@ function ghostStart(side,mode){
 }
 function ghostMatch(){
   if(ONLINE.stage!=='searching'||ONLINE.started)return;
+  if(banNow()){onlineStop(true);ONLINE.stage='idle';renderOnline();return;}
   const mode=ONLINE.mode,unrated=!!ONLINE.p2p&&!ratedAcct();
   onlineStop(true);ONLINE.stage='idle';
   GHOST=ghostMake();
@@ -5865,6 +5980,7 @@ function p2pOpenPeer(id){return new Promise((res,rej)=>{const pr=new Peer(id,{de
       setTimeout(()=>{try{if(!pr.destroyed&&pr.disconnected)pr.reconnect();}catch(x){}},1500);}});
   pr.on('disconnected',()=>{setTimeout(()=>{try{if(!pr.destroyed&&pr.disconnected&&ONLINE.p2p)pr.reconnect();}catch(x){}},1000);});});}
 async function p2pHost(){
+  if(banBlock()){renderOnline();return;}
   ONLINE.err=null;ONLINE.stage='creating';renderOnline();
   try{
     await p2pLib();p2pClose();
@@ -5905,6 +6021,7 @@ function p2pBeginHostOn(pr,color){
   });
 }
 async function p2pQuick(){
+  if(banBlock()){renderOnline();return;}
   ONLINE.err=null;ONLINE.stage='searching';const tok=ONLINE.qtok=(ONLINE.qtok||0)+1;renderOnline();
   clearTimeout(ONLINE.ghostT);ONLINE.ghostT=setTimeout(ghostMatch,7000+Math.random()*9000); // nobody around? play an online bot
   const live=()=>ONLINE.qtok===tok&&ONLINE.stage==='searching'&&!ONLINE.started;
@@ -5938,6 +6055,7 @@ async function p2pQuick(){
   }catch(e){if(ONLINE.qtok!==tok)return;p2pClose();ONLINE.p2p=false;ONLINE.err='Couldn\'t search for a game. Check your internet connection and try again.';ONLINE.stage='idle';renderOnline();}
 }
 async function p2pJoin(code){
+  if(banBlock()){renderOnline();return;}
   ONLINE.err=null;ONLINE.stage='joining';renderOnline();
   try{
     await p2pLib();p2pClose();
@@ -5951,6 +6069,7 @@ async function p2pJoin(code){
   }catch(e){p2pClose();ONLINE.p2p=false;ONLINE.err='Couldn\'t connect. Check your internet connection and try again.';ONLINE.stage='idle';renderOnline();}
 }
 async function onlineHost(pub){
+  if(banBlock()){renderOnline();return;}
   if(!pub)return p2pHost(); // friend invites connect the devices directly
   if(pub&&(onlineGuest()||fpSusp()))return p2pQuick(); // no account, or suspended for review: casual, unrated quick match
   ONLINE.err=null;ONLINE.stage=pub?'searching':'creating';renderOnline();
@@ -5971,6 +6090,7 @@ async function onlineHost(pub){
     ONLINE.err=onlineMsg(e);ONLINE.stage='idle';renderOnline();}
 }
 async function onlineJoinCode(code){
+  if(banBlock()){renderOnline();return;}
   code=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
   if(code.length!==6){ONLINE.err='Game codes have 6 letters and numbers.';renderOnline();return;}
   return p2pJoin(code);
@@ -6002,7 +6122,11 @@ function renderOnline(){
   const modes=`<div class="seg sm wrap" id="olMode">${MODES.map(x=>`<button data-v="${x.id}" class="${ONLINE.mode===x.id?'on':''}">${x.name}<small>${x.sub}</small></button>`).join('')}</div>`;
   let h='';
   const A=window.ChessCoach.authInfo?window.ChessCoach.authInfo():null,signedIn=!!(A&&A.user&&!A.user.anon&&!A.user.cf),cfName=A&&A.user&&A.user.cf?A.user.name:null;
-  if(st==='idle'&&!navigator.onLine){
+  const BAN=st==='idle'?banNow():null;
+  if(BAN){
+    h=`<div class="nc signgate" style="border-color:#8e2f2a"><h3 style="color:#f08a7a">${ic('alert')} ${banTitle(BAN)}</h3>${banBody(BAN)}
+      <button class="btn pri full" data-o="bots">Play the computer</button></div>`;
+  }else if(st==='idle'&&!navigator.onLine){
     h=`<div class="nc signgate"><h3>${ic('alert')} You're offline</h3><p>Online play needs internet. You can still play every computer opponent, or Pass &amp; play on this screen. This page will switch back on its own when you reconnect.</p>
       <button class="btn pri full" data-o="bots">Play the computer</button></div>`;
   }else if(st==='idle'&&!signedIn){
@@ -6216,7 +6340,7 @@ async function applyResets(uid){
   for(const x of R){ // enforced on every load, so an older copy of the progress can't bring the crowns or rating back
     const k='cc_u_'+uid+'_reset_'+x.id,after=H.filter(g=>g&&g.t>x.created),wiped={};
     if(Array.isArray(x.remove)&&x.remove.length){const c={...(store.get('crowns',{})||{})};let ch=false;
-      for(const id of x.remove){const won=Math.max(0,...after.filter(g=>g.bot===id).map(g=>g.crowns||0));
+      for(const id of(x.remove.includes('*')?Object.keys(c):x.remove)){const won=Math.max(0,...after.filter(g=>g.bot===id).map(g=>g.crowns||0));
         if((c[id]||0)>won){wiped[id]=(c[id]||0)-won;if(won)c[id]=won;else delete c[id];ch=true;}}
       if(ch){store.set('crowns',c);changed=true;}}
     if(typeof x.rating==='number'&&!after.some(g=>g&&g.rated)&&store.get('rating',800)!==x.rating){newR=x.rating;store.set('rating',x.rating);}
@@ -6231,6 +6355,7 @@ async function fpCheck(uid){ // suspended from rated games while a moderator rev
   let r;try{r=await social('fpMe');}catch(e){return;}
   if(!r||!state.user||state.user.uid!==uid)return;
   if(!!r.admin!==FPA.admin){FPA.admin=!!r.admin;if(HOME.view==='look')renderHome();}
+  if('ban' in r&&window.banSync)window.banSync(uid,r.ban);
   const k='cc_u_'+uid+'_fpSusp',was=localStorage.getItem(k),now=r.susp?String(r.susp):null;
   try{if(now)localStorage.setItem(k,now);else localStorage.removeItem(k);}catch(e){}
   try{if(document.getElementById('onlineOv').classList.contains('on'))renderOnline();}catch(e){}
@@ -6436,7 +6561,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-16s';
+const GAME_VERSION='2026-12-17a';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
