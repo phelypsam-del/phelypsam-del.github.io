@@ -4360,10 +4360,10 @@ function renderHome(){
         <button class="hbtn${gameInProgress()?'':' primary'} playbig" data-a="playmenu"><span class="hic">${pieceHTML('n')}</span><span><b>Play</b><small>${HOME.playOpen?'Pick how you want to play':'Bots, quickplay, pass &amp; play or online'}</small></span><span class="pchev">${HOME.playOpen?'▴':'▾'}</span></button>
         ${HOME.playOpen?`<div class="playopts">
         <button class="hbtn${signedIn()?'':' locked'}" data-a="new">${icon('Q')}<span><b>Play bots</b><small>${signedIn()?'Pick an opponent and a time control':'Sign in to play the computer'}</small></span>${signedIn()?'':LOCK_SVG}</button>
-        <button class="hbtn${!signedIn()&&QB.id!=='friend'?' locked':''}" data-a="quick">${icon('N')}<span><b>Quickplay</b><small>${M.name}${M.t?' '+M.sub:''} · ${QB.id==='friend'?'vs a friend':'vs '+esc(QB.name)}</small></span></button>
-        <button class="hbtn" data-a="friend">${icon('P')}<span><b>Pass &amp; play</b><small>2 players taking turns on this screen</small></span></button>
         ${navigator.onLine?`<button class="hbtn" data-a="online"><span class="hic lt">${pieceHTML('k')}</span><span><b>Play online</b><small>Vs anyone, anywhere · sign in for rated games</small></span></button>`
           :`<button class="hbtn" disabled style="opacity:.55"><span class="hic lt">${pieceHTML('k')}</span><span><b>Play online</b><small>You're offline · computer opponents only</small></span></button>`}
+        <button class="hbtn${!signedIn()&&QB.id!=='friend'?' locked':''}" data-a="quick">${icon('N')}<span><b>Quickplay</b><small>${M.name}${M.t?' '+M.sub:''} · ${QB.id==='friend'?'vs a friend':'vs '+esc(QB.name)}</small></span></button>
+        <button class="hbtn" data-a="friend">${icon('P')}<span><b>Pass &amp; play</b><small>2 players taking turns on this screen</small></span></button>
         </div>`:''}
         <button class="hbtn evbtn" data-a="events"><span class="hic">${EV_ICO}</span><span><b>Events</b><small>${evNow()?esc(evNow().name)+' · ends in '+evLeft(evNow().end,true):'Next event coming soon'}</small></span><span class="evlive">${evNow()?'LIVE':''}</span></button>
         <h4 class="mhead">Learn</h4>
