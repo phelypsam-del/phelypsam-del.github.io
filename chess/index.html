@@ -2477,11 +2477,11 @@ function animateMove(m,dur0,done){
 // grit: 'never' plays on to the end, 'stubborn' only gives up when it's truly hopeless, 'quick' resigns like before
 function ghostTemper(B,sloppy){const x=Math.random();
   B.grit=B.chuck?(x<.6?'stubborn':'never'):sloppy?(x<.6?'never':'stubborn'):(x<.3?'never':x<.75?'stubborn':'quick');
-  B.spark=B.chuck?.1:sloppy?.05:.07; // chance per move of finding the best move they can see
+  B.spark=B.chuck?.1:B.slayer?.2:sloppy?.04:.04; // chance per move of finding the best move they can see
   return B;}
 function ghostSpark(B){
   if(S.hist.length<8)return false; // openings come from what they know anyway
-  const p=(B.spark||.07)*((S.gScore||0)<-250?2:1); // a player who's behind digs deeper
+  const p=(B.spark||.04)*((S.gScore||0)<-250?1.4:1); // a player who's behind digs a little deeper
   return Math.random()<p;}
 const ghostSharp=B=>({...B,depth:Math.min(4,Math.max(3,(B.depth||1)+1)),noise:0,rand:0,book:0,aggr:null});
 function ghostResigns(B,score){
@@ -6332,13 +6332,13 @@ function worldRows(real){
 function ghostMake(){
   const me=store.get('rating',800);
   // you're matched with someone close to your own rating
-  let elo=Math.round(me+(Math.random()*2-1)*60),pick=null;
+  let elo=Math.round(me-Math.random()*45),pick=null; // evenly matched: never someone better than you
   elo=Math.max(250,Math.min(2450,elo));
   if(Math.random()<slayerChance())return slayerBot(); // the unknown slayer: 2%, plus 0.5% per rated online game you've played
-  if(Math.abs(me-CHUCK.rating)<=100&&Math.random()<.12)return chuckBot(); // he only turns up when you're near his rating
+  if(me>=CHUCK.rating-25&&Math.random()<.12)return chuckBot(); // he only turns up once you're right at his rating
   const all=rosterNow();
-  let pool=all.filter(b=>Math.abs(b.rating-me)<=75);
-  if(pool.length<3)pool=all.filter(b=>Math.abs(b.rating-me)<=125);
+  let pool=all.filter(b=>b.rating<=me+15&&b.rating>=me-60); // your level, or a touch below: never clearly better
+  if(pool.length<3)pool=all.filter(b=>b.rating<=me+25&&b.rating>=me-120);
   if(pool.length)pick=pool[Math.floor(Math.random()*pool.length)];
   if(pick)elo=pick.rating;
   return ghostFromPick(pick,elo);
@@ -6361,7 +6361,7 @@ function ghostFromPick(pick,elo){
   if(pick&&pick.sloppy){const z=pick.slop; // a beginner: shallow, noisy, and often just plays something random
     return ghostTemper({id:'ghost',ghost:true,rid:pick.id,name:pick.name,elo,col:REMOTE.col,tag:'Online player',
       depth:1,noise:260+z*180,rand:.2+z*.18,book:0,aggr:.4+z*.4,think:[500+Math.random()*700,2200+Math.random()*3000],lines:QUIET_LINES},true);}
-  const st=strengthFor(elo);
+  const st=strengthFor(elo-60); // online players play a little under the computer bot of the same number, so it's an even game
   const cols=['#5b8fd0','#d0795b','#6fb37d','#a777c9','#c9a64a','#5bb6c9','#c95b7e','#8a9a5b'];
   return ghostTemper({id:'ghost',ghost:true,rid:pick?pick.id:null,name:pick?pick.name:ghostName(),elo,col:REMOTE.col,tag:'Online player',
     depth:st.depth,noise:st.noise*(.94+Math.random()*.12),rand:st.rand,book:st.book,aggr:null,
