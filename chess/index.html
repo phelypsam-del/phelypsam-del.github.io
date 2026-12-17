@@ -5414,7 +5414,7 @@ async function ctlJoin(uid,name,bot,btn){
   catch(e){const m=String(e&&e.message||e);alert(m.includes('409')?'Another admin is already playing this bot.':m.includes('404')?'That game just ended.':m.includes('403')?'Only admins can do this.':'Couldn\'t join. Check your connection and try again.');MOD.list=null;renderHome();modLoad();return;}
   watchLive({uid,name,noAsk:true});
   const W=S.spectate;if(!W||W.uid!==uid)return;
-  W.ctl={uid,bot,log:[],sent:null,sug:null,info:null,botTurn:false,key:''};
+  W.ctl={uid,bot,log:[],sent:null,sug:null,info:null,botTurn:false,key:'',at:Date.now()};
   S.card={q:null,title:`Playing as ${esc(bot)}`,text:'Connecting to the game…'};ctlBar();render();
 }
 function ctlCan(){const W=S&&S.spectate,C=W&&W.ctl;return!!(C&&!W.ended&&!C.left&&C.botTurn&&!C.sent);}
@@ -5425,7 +5425,7 @@ function ctlAfter(W,mv,changed){
   C.botTurn=!W.ended&&!!I.phb&&(G.w?'w':'b')===bot&&S.hist.length===n;
   C.sug=C.botTurn&&I.ply===S.hist.length&&/^[a-h][1-8][a-h][1-8]/.test(I.sug||'')?{from:sqi(I.sug.slice(0,2)),to:sqi(I.sug.slice(2,4))}:null;
   if(W.ended&&!C.done){C.done=true;window.ChessCoach.social('ctlEnd',{to:W.uid}).catch(()=>{});}
-  C.key=[C.botTurn,C.sug?C.sug.from+'-'+C.sug.to:'',C.sent?1:0,W.ended?1:0,S.hist.length,I.phb?1:0].join('|');
+  C.key=[C.botTurn,C.sug?C.sug.from+'-'+C.sug.to:'',C.sent?1:0,W.ended?1:0,S.hist.length,I.phb?1:0,!I.phb&&Date.now()-C.at>25000?1:0].join('|');
   if(C.key===was&&!changed)return;
   S.legal=C.botTurn&&!C.sent?legal(false):[];
   if(!C.botTurn||C.sent){S.sel=null;S.targets=[];}
@@ -5434,6 +5434,7 @@ function ctlAfter(W,mv,changed){
 function ctlCard(W){
   const C=W.ctl,I=C.info||{},bot=esc(C.bot),them=esc(W.name);let title,text;
   if(W.ended){title='Game over';text=`${them}'s game against ${bot} has finished. Use the arrows to look back through it, or leave to go back to the mod menu.`;}
+  else if(!I.phb&&Date.now()-C.at>25000){title=`Still waiting for ${them}'s game`;text=`Their game hasn't picked up the takeover yet. If they opened Knightfall before the mod menu came out, their game can't hand ${bot} over until they refresh the page. Until then ${bot} plays its own moves.`;}
   else if(!I.phb){title=`Playing as ${bot}`;text=`Waiting for ${them}'s game to pick up the takeover. That takes up to 15 seconds. Until then ${bot} plays its own moves.`;}
   else if(C.sent){title='Move sent';text=`Waiting for ${them}'s game to play it.`;}
   else if(C.botTurn){title=`Your move as ${bot}`;text=C.sug?`Move one of ${bot}'s pieces. The yellow box shows where ${bot} would have moved.`:`Move one of ${bot}'s pieces. The yellow box shows up once ${bot} has picked its own move.`;}
@@ -6795,7 +6796,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-17d';
+const GAME_VERSION='2026-12-17e';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
