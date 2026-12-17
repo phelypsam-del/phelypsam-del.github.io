@@ -1,0 +1,24 @@
+# Tells Bing, Yandex, Seznam and other IndexNow search engines about the site's pages after each update,
+# so new and changed pages show up in search quickly. (Google doesn't use IndexNow: it reads sitemap.xml via Search Console.)
+name: Tell search engines
+on:
+  push:
+    branches: [main]
+    paths: ['**.html', 'sitemap.xml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Wait for GitHub Pages to finish deploying
+        run: sleep 120
+      - name: Send the sitemap's pages to IndexNow
+        run: |
+          KEY=f77bd0958c0fabdc480f874159580ab3
+          URLS=$(grep -o '<loc>[^<]*</loc>' sitemap.xml | sed 's#</\?loc>##g' | jq -R . | jq -s -c .)
+          BODY=$(jq -n -c --arg k "$KEY" --argjson u "$URLS" '{host:"phelypsam-del.github.io",key:$k,keyLocation:("https://phelypsam-del.github.io/"+$k+".txt"),urlList:$u}')
+          echo "$BODY"
+          curl -sS -o /dev/null -w "IndexNow answered %{http_code}\n" -X POST https://api.indexnow.org/indexnow -H 'Content-Type: application/json; charset=utf-8' --data "$BODY"
