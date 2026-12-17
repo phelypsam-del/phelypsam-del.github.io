@@ -96,8 +96,6 @@ svg.ico{width:1.05em;height:1.05em;vertical-align:-.17em;display:inline-block;fl
 .trapban b{display:block;font:900 clamp(30px,8vw,64px)/1 system-ui,sans-serif;letter-spacing:.04em;color:#ffd21f;-webkit-text-stroke:2px #3a0b00;text-shadow:0 4px 0 #b3261e,0 8px 18px #000c}
 .trapban small{display:block;margin-top:8px;font:800 clamp(13px,3vw,18px)/1.2 system-ui,sans-serif;color:#fff;text-shadow:0 2px 6px #000}
 @keyframes trBan{0%{opacity:0;transform:translate(-50%,-50%) scale(.3) rotate(-8deg)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.12) rotate(2deg)}25%{transform:translate(-50%,-50%) scale(1) rotate(-1deg)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-62%) scale(1)}}
-.hic.trapico{padding:0;overflow:hidden}.hic.trapico img{width:100%;height:100%;display:block;object-fit:cover}
-#setup.trapset h2 .trapico{display:inline-block;width:34px;height:34px;border-radius:8px;overflow:hidden;vertical-align:-8px;margin-right:10px;box-shadow:0 0 0 1px #0006}#setup.trapset h2 .trapico img{width:100%;height:100%;display:block}
 .trapt{color:#e9b949;font-weight:700}.trapt.hot{color:#ff6a4d}
 @keyframes wallDrop{0%{transform:translateY(-60%) scale(1.2);opacity:0}60%{opacity:1}100%{transform:none}}
 .pc img.apc{width:100%;height:100%;display:block;object-fit:contain;transform:scale(.86);filter:drop-shadow(0 2px 2px #0007)}
@@ -1259,7 +1257,8 @@ let WALLS=null,WALLS_FREE=null;
 let REVP=false;
 // Trapdoor Chess: after Black's 12th move the whole outer ring of squares falls away (a wall on every edge square that nobody can pass).
 // TRAP.g is the game's own board object, so simulations that swap G out never see the trapdoor.
-const TRAP={on:false,g:null,at:24,off:0,next:false},RING=[];for(let i=0;i<64;i++){const r=i>>3,c=i&7;if(r===0||r===7||c===0||c===7)RING.push(i);}
+const TRAP_SRC='data:image/webp;base64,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'; // The Trap's picture: a pawn falling through a trapdoor
+const TRAP={on:false,g:null,at:24,off:0},RING=[];for(let i=0;i<64;i++){const r=i>>3,c=i&7;if(r===0||r===7||c===0||c===7)RING.push(i);}
 const onRing=i=>(i>>3)%7===0||(i&7)%7===0;
 const trapOn=()=>TRAP.on&&G===TRAP.g;
 const trapDown=()=>trapOn()&&WALLS!==null;
@@ -1652,6 +1651,11 @@ const SPECIALS=[
    hi:['Brother, can you spare a pawn?','Times are hard. All I got left is pawns.','No queens, no rooks. Just pawns and hope.'],cap:['I\'ll take that. Can\'t waste nothin\'.','Every penny counts. Every pawn too.','Foreclosed.'],lost:['Bank took another one.','Easy come, easy go.','There goes the farm.'],check:['Your king ain\'t safe out here.','Even kings go hungry.'],
    win:['Checkmate. Times are tough all over, kid.','I survived the Crash. I survived you.'],lose:['Well, there goes the farm.','Lost it all. Again.','Wiped out. Just like Black Tuesday.'],draw:['A draw. Nobody wins in hard times.'],
    flip:['No promotions in this economy! Turn around, boy.','End of the road. Now we walk home.','Back the way we came.']}},
+ {id:'trap',name:'The Trap',elo:800,special:true,trapBot:true,col:'#7a5a33',tag:'Trapdoor Chess. Normal chess until Black\'s 12th move, then the whole edge of the board falls away. Get your king to the middle.',depth:2,noise:70,rand:.03,book:.6,think:[800,1800],
+  lines:{scared:['The floor is creaking…','Uh oh. I can hear the hinges.','This was supposed to be YOUR fall.'],confident:['Mind your step.','The floor won\'t hold you much longer.','Tick tock. The edge is waiting.'],
+   hi:['Watch your step. The edge doesn\'t stay forever.','Welcome. Twelve moves, then the floor goes.','I hope your king likes the middle of the board.'],cap:['Gotcha.','Down the hatch.','One less thing to fall.'],lost:['Ow.','Fine. Take it.','That was going to fall anyway.'],check:['Careful near the edge.','Check. Nowhere to run.'],
+   win:['Checkmate. You should have watched your step.','Trapped.'],lose:['Well played. You kept your feet.','You beat The Trap. Respect.'],draw:['A draw. Nobody fell.'],
+   drop:['Down it goes!','Bye bye, edge!','And the floor gives way!']}},
  {id:'stockfish',name:'Stockfish',elo:'3700+',special:true,sf:true,col:'#7ac943',tag:'The Engine. The real Stockfish 16.1, running on your device. Good luck.',depth:4,noise:0,rand:0,book:0,think:[250,600],
   lines:{scared:['Blub? Blub blub blub.','Blub… blub blub?','Blub blub. Blub.'],confident:['Blub blub blub!','Blub. Blub blub blub blub.','Blub blub, blub blub blub.'],hi:['Blub blub.','Blub! Blub blub blub.','Blub blub blub? Blub.'],cap:['Blub.','Blub blub!','Blub blub blub.'],lost:['Blub?!','Blub blub… blub.','Blub. Blub blub.'],check:['Blub blub!','Blub! Blub!'],
    win:['Blub blub blub blub. Blub.','BLUB BLUB!','Blub. Blub blub blub.'],lose:['Blub…','Blub blub? Blub blub blub.','…blub.'],draw:['Blub blub. Blub.']}},
@@ -1788,6 +1792,7 @@ FACES.chatgpt=(()=>{const u='data:image/webp;base64,UklGRh4MAABXRUJQVlA4IBIMAACQ
 function avatar(B,mood){
   if(B.levy){const evil=!!(S&&S.levyEvil); // the normal GothamChess bot until his first laser, then evil Levy for the rest of the game
 return`<span class="av face${evil?' levyevil':''}"><img src="${(evil?FACES.levy:FACES.gotham).normal}" alt="${B.name}"></span>`;}
+  if(B.trapBot)return`<span class="av face"><img src="${TRAP_SRC}" alt="${B.name}"></span>`;
   if(B.gothamCoach)return`<span class="av face"><img src="${FACES.gotham.normal}" alt="${B.name}"></span>`;
   if(B.jynxiCoach)return`<span class="av face"><img src="${FACES.jynxi.normal}" alt="${B.name}"></span>`;
   if(B.coachGame)return`<span class="av cut"><img src="${MILLER_CUT}" alt="${B.name}"></span>`;
@@ -2256,7 +2261,6 @@ function needSignIn(){ // playing the computer needs an account: open the sign-i
   setTimeout(()=>{const b=document.querySelector('#homeAccount .hf-in');if(b){b.scrollIntoView({block:'nearest'});if(b.getAttribute('aria-expanded')!=='true')b.click();}},80);
 }
 function startGame(side,botId,modeId){
-  const trapWant=TRAP.next;TRAP.next=false;
   if(!['friend','remote','ghost'].includes(botId)&&!signedIn()){needSignIn();return;}
   if(botId==='mking'){location.href='realistic/?side='+(side==='r'?(Math.random()<.5?'w':'b'):side==='b'?'b':'w')+'&mode='+encodeURIComponent(modeId||'casual');return;} // the Medieval King plays realistic chess (16×16)
   forfeitOnline();if(S.netPend)store.set('netPending',null);
@@ -2272,7 +2276,7 @@ function startGame(side,botId,modeId){
      clock:{w:M.t*1000,b:M.t*1000},clockOn:false,tickLast:performance.now(),
      card:{q:null,title:'Good luck!',text:local?'Two-player game on this device. White moves first — pass the device after each move. The coach rates both players.':side==='w'?'You have White — drag a piece to move it, or click it to see where it can go.':`You have Black. ${B.name} moves first.`},
      chat:local?null:{text:pickLine(B,'hi')}};
-  {S.trap=!!(trapWant&&(local||BOTS.includes(B)));TRAP.on=S.trap;TRAP.g=G;TRAP.off=0;
+  {S.trap=!!B.trapBot;TRAP.on=S.trap;TRAP.g=G;TRAP.off=0;
    if(S.trap)S.card={q:null,title:'Trapdoor Chess',text:'Normal chess until Black finishes move 12. Then the whole outer ring of squares falls away. Any piece still on the edge is gone, and a king caught on the edge loses on the spot. After that the game goes on in the 6×6 middle, and pawns promote on the new last rank.'};}
   $('setup').classList.remove('on');$('endOv').classList.remove('on');$('promoOv').classList.remove('on');$('home').classList.remove('on');
   resetResign();
@@ -3819,7 +3823,7 @@ function render(){
   $('capBot').innerHTML=capStr(hc,bw?'b':'w',adv);
   $('capTop').innerHTML=capStr(ac,bw?'w':'b',-adv);
   $('sideTxt').textContent=S.tut?(S.tut.kind==='ot'?OT.side():S.tut.kind==='puz'?'Puzzle':'Lesson'):(S.net||S.ghost)?'Online':S.local?'2 players · offline':S.human?'You: '+(humanW()?'White':'Black'):'';
-  $('modeTxt').innerHTML=esc(S.mode?S.mode.name+(S.mode.t?' '+S.mode.sub:''):'')+(S.trap?' · '+trapTxt():'')+(S.human&&!S.local&&!S.over&&!S.trap?` · <span title="Crowns for winning this game (each hint or takeback costs one)">${crownsHTML(crownsAtStake(),'sm')}</span>`:'');
+  $('modeTxt').innerHTML=esc(S.mode?S.mode.name+(S.mode.t?' '+S.mode.sub:''):'')+(S.trap?' · '+trapTxt():'')+(S.human&&!S.local&&!S.over?` · <span title="Crowns for winning this game (each hint or takeback costs one)">${crownsHTML(crownsAtStake(),'sm')}</span>`:'');
   // opening
   const op=$('opening');
   $('openTxt').innerHTML=S.tut?(S.tut.kind==='ot'?OT.open():S.tut.kind==='puz'?`${ic('puzzle')} Puzzle: <b>${thName(PUZ[S.tut.idx])}</b>`:`${ic('cap')} Lesson ${S.tut.i+1}: <b>${LESSONS[S.tut.i].title}</b>`):S.opening?`<span class="eco">${S.opening.eco}</span>${S.opening.name}`:'Starting position';
@@ -3912,7 +3916,7 @@ function showEnd(gid){
   $('endBot').hidden=!!S.local;
   $('endUndoBtn').hidden=!!(S.net||S.ghost);$('rematchBtn').textContent=(S.net&&NET.theirRematch)||(S.ghost&&S.ghostAsk&&!S.ghostLeft)?'Accept rematch':'Rematch';
   const ec=$('endCrowns');
-  if(S.local||S.net||S.ghost||S.trap||S.over.winner!==S.human){ec.innerHTML=S.local||S.net||S.ghost||S.trap?'':`<small>Win with no hints or takebacks to earn all 3 ${CROWN(true)}</small>`;}
+  if(S.local||S.net||S.ghost||S.over.winner!==S.human){ec.innerHTML=S.local||S.net||S.ghost?'':`<small>Win with no hints or takebacks to earn all 3 ${CROWN(true)}</small>`;}
   else{const n=S.crownsEarned||0,a=assists();
     for(let k=0;k<n;k++)setTimeout(()=>sfx('crown',k),220+k*180);
     ec.innerHTML=`${crownsHTML(n,'big pop')}<b>${n===3?'Flawless — 3 crowns!':n+' crown'+(n>1?'s':'')}</b><small>${a?`${S.hints||0} hint${S.hints===1?'':'s'} and ${S.takebacks||0} takeback${S.takebacks===1?'':'s'} used`:'No hints, no takebacks.'}${S.crownNew?' · New best vs '+esc(S.bot.name)+'!':''}</small>`;}
@@ -3946,7 +3950,6 @@ function buildMenu(){
     SPECIALS.filter(B=>B.celeb).map(B=>`<button class="botcard special celeb${B.id===pref.bot?' on':''}" data-v="${B.id}">${avatar(B)}<span><b>${B.name}${flagHTML(ccOf(B))} <span class="e">${B.elo}</span></b><small>${B.tag}</small>${crownsHTML(bestCrowns(B.id),'sm')}</span></button>`).join('')+
     `<div class="bgsec">${ic('sparkle')} Special games<small>Unusual opponents. Expect the unexpected. These games don't change your rating.</small></div>`+
     SPECIALS.filter(B=>!B.celeb).map(B=>`<button class="botcard special${B.id===pref.bot?' on':''}" data-v="${B.id}">${avatar(B)}<span><b>${B.name}${flagHTML(ccOf(B))} <span class="e">${B.elo}</span></b><small>${B.tag}</small>${crownsHTML(bestCrowns(B.id),'sm')}</span></button>`).join('');
-  trapMenuSet(TRAPSET);
   if(!signedIn())$('botGrid').querySelectorAll('.botcard:not(.friend)').forEach(c=>{c.classList.add('locked');c.insertAdjacentHTML('beforeend',LOCK_SVG);});
   $('autoFlip').checked=pref.autoFlip!==false;syncMenu();
   [...$('sideSeg').children].forEach(x=>x.classList.toggle('on',x.dataset.v===pref.side));
@@ -3961,17 +3964,17 @@ function openMenu(){buildMenu();$('endOv').classList.remove('on');$('setup').cla
 $('startBtn').onclick=()=>{
   pref.side=segVal('sideSeg');pref.bot=segVal('botGrid');pref.mode=segVal('modeSeg');pref.autoFlip=$('autoFlip').checked;store.set('autoFlip',pref.autoFlip);
   store.set('side',pref.side);store.set('bot',pref.bot);store.set('mode',pref.mode);
-  TRAP.next=TRAPSET;startGame(pref.side,pref.bot,pref.mode);
+  startGame(pref.side,pref.bot,pref.mode);
 };
 $('newBtn').onclick=()=>openHome();
 $('setupBack').onclick=()=>openHome();
-$('againBtn').onclick=()=>{TRAPSET=!!(S&&S.trap);openMenu();};
+$('againBtn').onclick=openMenu;
 $('rematchBtn').onclick=()=>{
   if((S.net||S.ghost)&&banBlock())return; // suspended or banned: no online rematch
   if(S.net){if(!NET.open){openOnline();return;}NET.myRematch=true;netSend({t:'rematch'});$('rematchBtn').textContent='Waiting…';
     if(NET.theirRematch&&NET.role==='host')netStartFromHost();return;}
   if(S.ghost){ghostRematch();return;}
-  TRAP.next=!!S.trap;startGame(pref.side,pref.bot,pref.mode);};
+  startGame(pref.side,pref.bot,pref.mode);};
 $('reviewBtn').onclick=()=>$('endOv').classList.remove('on');
 $('flipBtn').onclick=()=>{S.flip=!S.flip;render();};
 $('setup').onclick=e=>{if(e.target.id!=='setup')return;if(S.human)$('setup').classList.remove('on');else openHome();};
@@ -4079,7 +4082,7 @@ function recordGame(res,score){
 }
 function awardCrowns(res){
   S.crownsEarned=0;S.crownNew=false;
-  if(S.local||S.net||S.ghost||S.trap||!res.winner||res.winner!==S.human)return;
+  if(S.local||S.net||S.ghost||!res.winner||res.winner!==S.human)return;
   const n=crownsAtStake(),all=store.get('crowns',{})||{};
   S.crownsEarned=n;S.crownNew=n>(all[S.bot.id]||0);
   if(S.crownNew){all[S.bot.id]=n;store.set('crowns',all);window.crownSync&&window.crownSync();}
@@ -4117,31 +4120,16 @@ function openHome(view){
   musicSync();
 }
 function closeHome(){$('home').classList.remove('on');S.tickLast=performance.now();if(S.mode)render();}
-function openSetup(botId,trap){
-  TRAPSET=!!trap;
+function openSetup(botId){
   if(botId)pref.bot=botId;
   $('home').classList.remove('on');openMenu();
 }
 const icon=p=>`<span class="hic">${pieceHTML(p)}</span>`;
 // Trapdoor Chess: menu icon (liam's picture of a pawn falling through a trapdoor) and its setup screen
-const TRAP_IMG='<img src="data:image/webp;base64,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" alt="">';
-let TRAPSET=false;const SETUP_TXT={};
 function trapTxt(){
   if(WALLS)return'<span class="trapt">Trapdoor · the edge is gone</span>';
   const p=TRAP.at-S.hist.length;
   return`<span class="trapt${p<=6?' hot':''}">Trapdoor · ${p<=1?'the edge falls after this move!':p===2?'the edge falls after Black\'s next move':'the edge falls in '+Math.ceil(p/2)+' moves'}</span>`;}
-function trapMenuSet(on){
-  const h=document.querySelector('#setup h2'),p=document.querySelector('#setup h2+p');
-  if(!h||!p)return;
-  if(SETUP_TXT.h==null){SETUP_TXT.h=h.innerHTML;SETUP_TXT.p=p.innerHTML;}
-  h.innerHTML=on?`<span class="trapico">${TRAP_IMG}</span>Trapdoor Chess`:SETUP_TXT.h;
-  p.innerHTML=on?'Normal chess until <b>Black finishes move 12</b>. Then the whole outer ring of squares falls away: any piece on the edge is gone, and a king caught there loses. These games don\'t change your rating or crowns.':SETUP_TXT.p;
-  $('setup').classList.toggle('trapset',on);
-  if(!on)return;
-  const sel=pref.bot==='friend'||BOTS.some(b=>b.id===pref.bot)?pref.bot:'mira';
-  $('botGrid').innerHTML=`<div class="bgsec">${ic('swords')} Opponent</div><button class="botcard friend${sel==='friend'?' on':''}" data-v="friend">${avatar(FRIEND)}<span><b>Play a friend <span class="e">2P</span></b><small>Take turns on this screen</small></span></button>`+
-    BOTS.map(B=>`<button class="botcard${B.id===sel?' on':''}" data-v="${B.id}">${avatar(B)}<span><b>${B.name}${flagHTML(ccOf(B))} <span class="e">${B.show||B.elo||''}</span></b><small>${B.tag}</small></span></button>`).join('');
-}
 function trapDrop(){ // in a game: drop the edge, then play the show
   const fell=trapDropBoard();S.hist[S.hist.length-1].drop=fell.map(f=>f[1]).join('');
   S.trapFx={fell,t:performance.now(),gid:S.gid};const fx=S.trapFx;setTimeout(()=>trapFall(fx),30);
@@ -4170,6 +4158,7 @@ function trapFall(fx){
   ban.style.left=(R.left+R.width/2)+'px';ban.style.top=(R.top+R.height/2)+'px';
   const who=kw&&kb?'Both kings fell!':kw?(S.local?esc(sideName('w')):'White')+'\'s king fell!':kb?(S.local?esc(sideName('b')):'Black')+'\'s king fell!':n?`${n} piece${n>1?'s':''} fell through`:'Nobody was on the edge';
   ban.innerHTML=`<b>TRAPDOOR!</b><small>${who}</small>`;document.body.appendChild(ban);setTimeout(()=>ban.remove(),2400);
+  if(!S.over&&S.bot&&S.bot.trapBot&&S.bot.lines.drop)S.chat={text:pickLine(S.bot,'drop')};
   if(!S.over&&!(kw||kb))S.card={q:null,title:'The floor gave way!',text:n?`The outer ring fell, taking ${n} piece${n>1?'s':''} with it. The game goes on in the 6×6 middle. Pawns now promote on the new last rank.`:'The outer ring fell, but nobody was standing on it. The game goes on in the 6×6 middle.'};
   render();
 }
@@ -4186,7 +4175,7 @@ const TITLES=[
  {id:'GM',name:'Grand Master',cls:'gm',how:'Reach a rating of 2000 or higher.',fx:'Rated 2000 or higher'},
  {id:'SM',name:'Special Master',cls:'sm',how:'Get all 3 crowns against every special opponent rated 2000 or below.',fx:'Beat every special opponent with 3 crowns'}];
 const TI_ORDER=['GL','GM','SM','BM'],GM_AT=2000,SM_MAX=2000;
-function smBots(){return SPECIALS.filter(B=>typeof B.elo==='number'&&B.elo<=SM_MAX);}
+function smBots(){return SPECIALS.filter(B=>typeof B.elo==='number'&&B.elo<=SM_MAX&&!B.trapBot);}
 function beatBot(id){return bestCrowns(id)>=3;} // the bot titles need all 3 crowns: a win with no hints and no takebacks
 function tiEarned(){return[BOTS.every(B=>beatBot(B.id))&&'BM',smBots().every(B=>beatBot(B.id))&&'SM'].filter(Boolean);}
 function tiClean(s){return String(s||'').split(',').filter((t,i,a)=>['BM','SM','GM','GL'].includes(t)&&a.indexOf(t)===i);}
@@ -4277,7 +4266,6 @@ function renderHome(){
         ${navigator.onLine?`<button class="hbtn" data-a="online"><span class="hic lt">${pieceHTML('k')}</span><span><b>Play online</b><small>Vs anyone, anywhere · sign in for rated games</small></span></button>`
           :`<button class="hbtn" disabled style="opacity:.55"><span class="hic lt">${pieceHTML('k')}</span><span><b>Play online</b><small>You're offline · computer opponents only</small></span></button>`}
         <button class="hbtn" data-a="friend">${icon('P')}<span><b>Pass &amp; play</b><small>2 players taking turns on this screen</small></span></button>
-        <button class="hbtn" data-a="trapdoor"><span class="hic trapico">${TRAP_IMG}</span><span><b>Trapdoor Chess</b><small>The edge falls after Black's 12th move</small></span></button>
         <h4 class="mhead">Learn</h4>
         <div class="hpair">
           <button class="hbtn sm" data-a="puzzles"><span class="hic lt">${menuIco('puzzle')}</span><span><b>Puzzles</b><small>${(()=>{const A=acad();return A.n?`Rating ${A.pr} · ${A.n} solved`:'Random puzzles at your level';})()}</small></span></button>
@@ -4484,7 +4472,6 @@ $('home').addEventListener('click',e=>{
   else if((a==='new'||a==='coachgame'||a==='quick'&&pref.bot!=='friend')&&!signedIn()){sfx('ui');needSignIn();}
   else if(a==='new')openSetup();
   else if(a==='friend')openSetup('friend');
-  else if(a==='trapdoor'){sfx('ui');openSetup(null,true);}
   else if(a==='challenge')openSetup(t.dataset.bot);
   else if(a==='tiprev')tiIntro([t.dataset.t],PROFILE&&PROFILE.name?PROFILE.name:'You',true);
   else if(a==='worldRetry'){WORLD.err=null;loadWorld(true);}
