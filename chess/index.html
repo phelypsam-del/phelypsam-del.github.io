@@ -6773,7 +6773,7 @@ async function applyResets(uid){
   let R;try{R=(await social('resets')).resets;}catch(e){return;}
   if(!Array.isArray(R)||!R.length||!state.user||state.user.uid!==uid)return;
   const H=store.get('history',[])||[],nm=id=>{const b=SPECIALS.concat(BOTS).find(x=>x.id===id);return b?b.name:id;};
-  let newR=null,changed=false;const show=[];
+  let newR=null,changed=false;const show=[];let hadBM=false;try{hadBM=tiEarned().includes('BM');}catch(e){}
   for(const x of R){ // enforced on every load, so an older copy of the progress can't bring the crowns or rating back
     const k='cc_u_'+uid+'_reset_'+x.id,after=H.filter(g=>g&&g.t>x.created),wiped={};
     if(Array.isArray(x.remove)&&x.remove.length){const c={...(store.get('crowns',{})||{})};let ch=false;
@@ -6782,7 +6782,8 @@ async function applyResets(uid){
         if((c[id]||0)>won){wiped[id]=(c[id]||0)-won;if(won)c[id]=won;else delete c[id];ch=true;}}
       if(ch){store.set('crowns',c);changed=true;}}
     if(typeof x.rating==='number'&&!after.some(g=>g&&g.rated)&&store.get('rating',800)!==x.rating){newR=x.rating;store.set('rating',x.rating);}
-    try{if(Object.keys(wiped).length&&!localStorage.getItem(k+'_w'))localStorage.setItem(k+'_w',JSON.stringify(wiped));}catch(e){}
+    try{if(Object.keys(wiped).length&&!localStorage.getItem(k+'_w')){localStorage.setItem(k+'_w',JSON.stringify(wiped));
+      if(hadBM&&Object.keys(wiped).some(id=>BOTS.some(B=>B.id===id)))localStorage.setItem(k+'_bm','1');}}catch(e){} // they had Bot Master and this reset took it away
     if(x.notify&&!x.seen)show.push(x);
   }
   if(newR!=null){CC.setRating(newR);if(chess)chess.rating=newR;try{await savePlayer({chess:{rating:newR}});}catch(e){console.warn('reset rating',e);}}
@@ -6829,7 +6830,8 @@ function resetNotice(uid,list,nm){
   const gone=ids.filter(id=>!capOf(id)),capped=ids.filter(id=>capOf(id));
   if(gone.length)items.push(`Your crowns were removed for: <b>${gone.map(id=>e(nm(id))).join(', ')}</b>.`);
   for(const id of capped)items.push(`<b>${e(nm(id))}</b>: lowered from 3 crowns to ${capOf(id)} crowns.`);
-  if(ids.some(id=>BOTS.some(B=>B.id===id)))items.push('Your <b>Bot Master (BM)</b> title was removed.');
+  let lostBM=false;try{lostBM=localStorage.getItem('cc_u_'+uid+'_reset_'+x.id+'_bm')==='1';}catch(err){}
+  if(lostBM)items.push('Your <b>Bot Master (BM)</b> title was removed.');
   const ov=document.createElement('div');ov.className='overlay on';ov.style.zIndex=200;
   ov.innerHTML=`<div class="modal" role="alertdialog" aria-labelledby="rsT" style="border-color:#8e2f2a">
     ${x.img&&/^[a-z0-9_\/.-]+$/i.test(x.img)?`<img src="${x.img}" alt="" style="display:block;width:100%;max-height:260px;object-fit:cover;border-radius:10px;margin:0 0 12px">`:''}
