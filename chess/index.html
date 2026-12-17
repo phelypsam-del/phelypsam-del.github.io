@@ -236,7 +236,20 @@ h1 span{font-size:12px;color:var(--muted);font-weight:500}
 .botbox[hidden]{display:none}
 .botbox .av{width:60px;height:60px;flex:none}
 .botbox .bn{font-weight:700;font-size:14px}.botbox .bn small{color:var(--muted);font-weight:500;margin-left:6px;font-size:12px}
-.botbox .say{display:inline-block;background:#35302a;border-radius:3px 12px 12px 12px;padding:6px 11px;margin-top:5px;font-size:14px;color:#ece4d6;animation:pop .25s ease}
+.botbox .say{display:inline-block;background:#f4f1ea;border-radius:3px 14px 14px 14px;padding:7px 12px;margin-top:6px;font-size:15px;font-weight:600;line-height:1.35;color:#1d1a15;box-shadow:0 3px 10px rgba(0,0,0,.3)}
+.botbox .say.fresh{animation:sayPop .45s cubic-bezier(.2,1.5,.4,1) backwards}
+.botbox.fresh{animation:sayGlow 1.6s ease-out backwards}
+@keyframes sayPop{from{transform:scale(.7) translateY(6px);opacity:0}}
+@keyframes sayGlow{0%,30%{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 55%,transparent),0 0 22px color-mix(in srgb,var(--accent) 35%,transparent)}}
+.left{position:relative}
+#saybub{position:absolute;z-index:40;pointer-events:none;width:max-content;background:#fffaf0;color:#1d1a15;border-radius:14px;padding:9px 14px;font-size:15px;font-weight:600;line-height:1.35;box-shadow:0 10px 28px rgba(0,0,0,.5);visibility:hidden;opacity:0;transform-origin:22px 0}
+#saybub::before{content:'';position:absolute;left:14px;top:-9px;border:9px solid transparent;border-top:0;border-bottom-color:#fffaf0}
+#saybub.below{transform-origin:22px 100%}#saybub.below::before{top:auto;bottom:-9px;border:9px solid transparent;border-bottom:0;border-top-color:#fffaf0}
+#saybub.on{visibility:visible;opacity:1;animation:sbIn .4s cubic-bezier(.2,1.5,.4,1)}
+#saybub.off{visibility:visible;animation:sbOut .4s ease forwards}
+@keyframes sbIn{from{opacity:0;transform:scale(.55) translateY(-6px)}}
+@keyframes sbOut{from{opacity:1}to{opacity:0;transform:translateY(-5px)}}
+@media(prefers-reduced-motion:reduce){.botbox .say.fresh,.botbox.fresh,#saybub.on{animation:none}}
 .botbox .pl{font-size:13px;color:var(--muted);margin-top:5px}
 .botbox .pl b{color:var(--text)}
 .botbox .warn{color:#ffb4a6}
@@ -286,6 +299,7 @@ body.psy-theme .panel{background:linear-gradient(160deg,rgba(43,29,78,.92),rgba(
 body.psy-theme .panel h1{color:#e6d8ff;text-shadow:0 0 12px rgba(184,140,255,.7)}
 body.psy-theme .ai,body.psy-theme .opening,body.psy-theme .botbox,body.psy-theme .moves{background:#1a1230;border-color:#4b3880}
 body.psy-theme .botbox .say{background:#3a2a66;color:#f0e8ff}
+body.psy-theme #saybub{background:#3a2a66;color:#f0e8ff}body.psy-theme #saybub::before{border-bottom-color:#3a2a66}body.psy-theme #saybub.below::before{border-bottom-color:transparent;border-top-color:#3a2a66}
 /* everything else goes purple too */
 body.psy-theme{--text:#f0e8ff;--bg:#0b0618}
 body.psy-theme .moves{background:#2a1c4c;border:1px solid #5a43a0;color:#efe6ff}
@@ -984,6 +998,7 @@ body.fourd #board::after{content:'4D CHESS · ' attr(data-fd) ' turns left';posi
       <div class="evalbar" title="Evaluation"><div class="top" id="evTop"></div><div class="bot" id="evBot"></div></div>
       <div id="board"></div>
     </div>
+    <div id="saybub" aria-live="polite"></div>
     <div class="prow"><div class="who" id="meWho"></div><span class="caps" id="capBot"></span><span class="clock" id="clkBot" hidden></span></div>
   </div>
   <aside class="panel">
@@ -3847,10 +3862,12 @@ function render(){
   $('tchip').hidden=true;
   // opponent chat
   const ai=$('ai');ai.hidden=!S.chat||!S.human||S.local;
+  chatFx();
   if(S.chat&&S.human&&!S.local){
-    const c=S.chat;
+    const c=S.chat,fa=Date.now()-CHATFX.at,fr=CHATFX.text&&c.text===CHATFX.text&&fa<1600;
+    ai.classList.toggle('fresh',!!fr);ai.style.animationDelay=fr?(-fa)+'ms':'';
     ai.innerHTML=`${avatar(B,botMood())}<div style="min-width:0;flex:1"><div class="bn">${B.name}<small>${B.show||B.elo||''} · ${B.tag}</small></div>`+
-      (c.text?`<div class="say">${c.text}</div>`:'')+
+      (c.text?`<div class="say${fr&&fa<450?' fresh':''}"${fr&&fa<450?` style="animation-delay:${-fa}ms"`:''}>${c.text}</div>`:'')+
       (c.played?`<div class="pl">Played <b>${c.played}</b>${c.extra?' — '+c.extra:''}${!S.over&&inCheck(G.w)&&humanTurn()?' <span class="warn">· check!</span>':''}</div>`:'')+`</div>`;
   }
   // coach card
@@ -4607,6 +4624,34 @@ function piano(t,n,vol,dest,dur,verb){ // soft felt piano: slightly stretched pa
 }
 function drum(t,vol,dest,low){tone(t,low?70:120,.28,'sine',vol,dest,{to:low?38:60,glide:.18});noise(t,.06,'lowpass',900,.7,vol*.35,dest);}
 // ---------- sound effects ----------
+// ---------- bot chat: make a new line easy to notice ----------
+// A new line pops in the side panel, the panel glows once, a bubble shows by the bot's name on the board for a few seconds,
+// and a soft blip plays (follows the sound-effects switch). Lines typed by a mod during a bot takeover go through the same path,
+// so they look and sound exactly like the bot's own.
+const CHATFX={text:null,at:0,t:0};
+function chatFx(){
+  const c=S.chat,txt=c&&c.text&&S.human&&!S.local?c.text:null;
+  if(!txt){if(CHATFX.text){CHATFX.text=null;sayBubHide(true);}return false;}
+  if(txt===CHATFX.text)return false;
+  CHATFX.text=txt;CHATFX.at=Date.now();
+  if(!S.net&&!S.ghost&&S.bot){sayBubShow(txt);setTimeout(()=>sfx('chat'),160);}
+  return true;
+}
+function sayBubShow(html){
+  const el=$('saybub'),L=el&&el.parentElement;if(!el||!L)return;
+  const top=topSide()===aiSide(),prow=$(top?'oppWho':'meWho').closest('.prow'),av=prow.querySelector('.av')||prow;
+  el.innerHTML=html;el.classList.toggle('below',!top);
+  const lr=L.getBoundingClientRect(),pr=prow.getBoundingClientRect(),ar=av.getBoundingClientRect(),x=Math.max(0,ar.left-lr.left);
+  el.style.left=x+'px';el.style.maxWidth=Math.max(160,Math.min(380,lr.width-x-12))+'px';
+  if(top){el.style.top=(pr.bottom-lr.top+4)+'px';el.style.bottom='';}else{el.style.bottom=(lr.bottom-pr.top+4)+'px';el.style.top='';}
+  el.classList.remove('on','off');void el.offsetWidth;el.classList.add('on');
+  const plain=el.textContent.length;clearTimeout(CHATFX.t);CHATFX.t=setTimeout(()=>sayBubHide(),Math.min(8000,3200+plain*45));
+}
+function sayBubHide(now){
+  const el=$('saybub');if(!el)return;clearTimeout(CHATFX.t);
+  if(now||!el.classList.contains('on')){el.classList.remove('on','off');return;}
+  el.classList.remove('on');el.classList.add('off');CHATFX.t=setTimeout(()=>el.classList.remove('off'),420);
+}
 function sfx(name,opt){
   if(!AU.set.sfx||document.hidden)return;
   if(!AU.ctx)auInit();
@@ -4636,6 +4681,7 @@ function sfxNow(name,opt){
     case'nope':tone(t,140,.12,'triangle',.22,D,{to:100});break;
     case'undo':noise(t,.08,'bandpass',1500,1,.25,D);tone(t,300,.1,'sine',.18,D,{to:520});break;
     case'hint':bell(t,81,.12,D,.9);break;
+    case'chat':tone(t,880,.07,'sine',.07,D,{a:.004});tone(t+.075,1318,.11,'sine',.055,D,{a:.004,verb:true});break;
     case'good':bell(t,76,.13,D,.8);bell(t+.08,83,.11,D,.9);break;
     case'wrong':tone(t,220,.14,'triangle',.18,D,{to:180});tone(t+.12,180,.2,'triangle',.16,D,{to:150});break;
     case'solved':[76,79,83,88].forEach((n,i)=>bell(t+i*.06,n,.13,D,1));break;
@@ -5953,6 +5999,7 @@ setInterval(()=>{
 },1500);
 function liveVsCpu(){return!!(S&&S.bot&&!S.net&&!S.ghost&&!S.local&&!S.tut&&!S.spectate&&S.bot.id!=='friend'&&!S.bot.levy&&!S.trap&&!(S.over&&S.over.type==='review'));}
 
+$('board').addEventListener('pointerdown',()=>sayBubHide(),{passive:true}); // the bubble never hides a piece the player is reaching for
 $('oppWho').addEventListener('click',()=>{if(S.ghost&&S.bot)openProfile(S.bot.rid||{name:S.bot.name,base:S.bot.elo});});
 /* ================= LEARN: tutorial lessons with the coach ================= */
 const isMateNow=()=>inCheck(G.w)&&legal(false).length===0;
@@ -6907,7 +6954,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-17j';
+const GAME_VERSION='2026-12-17k';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
