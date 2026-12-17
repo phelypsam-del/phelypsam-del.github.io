@@ -1980,9 +1980,12 @@ window.ChessCoach.applyPendingCrowns=guest=>{ // crowns and finished games from 
 window.ChessCoach.setAccount=(uid,restored)=>{if(store.setAccount(uid,restored)){try{if(typeof S!=='undefined'&&S.mode)render();}catch(e){}window.ChessCoach.refreshHome&&window.ChessCoach.refreshHome();}};
 
 /* ================= MODES ================= */
-const MODES=[{id:'casual',name:'Casual',sub:'no clock · unranked',t:0,inc:0},{id:'bullet',name:'Bullet',sub:'1 + 0',t:60,inc:0},
+const MODES=[{id:'casual',name:'Casual',sub:'no clock',t:0,inc:0},{id:'bullet',name:'Bullet',sub:'1 + 0',t:60,inc:0},
   {id:'blitz3',name:'Blitz',sub:'3 + 2',t:180,inc:2},{id:'blitz5',name:'Blitz',sub:'5 + 0',t:300,inc:0},{id:'rapid',name:'Rapid',sub:'10 + 0',t:600,inc:0}];
-const modeById=id=>MODES.find(m=>m.id===id)||MODES[0];
+// online play also has Ranked Casual: no clock, but it counts for rating (plain Casual online is unranked)
+const RANKED_CASUAL={id:'casualr',name:'Ranked Casual',sub:'no clock · ranked',t:0,inc:0};
+const ONLINE_MODES=[{...MODES[0],sub:'no clock · unranked'},RANKED_CASUAL].concat(MODES.slice(1));
+const modeById=id=>id==='casualr'?RANKED_CASUAL:MODES.find(m=>m.id===id)||MODES[0];
 
 /* ================= GAME / UI ================= */
 const Q={
@@ -5230,7 +5233,7 @@ function fakeMatchAt(M,k,tEnd0){
   }
 }
 // is a generated player in the middle of a game right now? (their next game, which shows up in their history when it ends)
-const PLY_SEC={casual:9,bullet:2.2,blitz3:4,blitz5:6,rapid:11};
+const PLY_SEC={casual:9,casualr:9,bullet:2.2,blitz3:4,blitz5:6,rapid:11};
 function fakeLive(M){
   if(!M||!M.playing)return null;
   const m=fakeMatchAt(M,M.games+1,RT0+(M.curJ+1)*M.gi),now=Date.now();
@@ -6563,7 +6566,7 @@ addEventListener('online',()=>{if($('home').classList.contains('on'))renderHome(
 addEventListener('offline',()=>{if($('home').classList.contains('on'))renderHome();if($('onlineOv').classList.contains('on'))renderOnline();});
 function renderOnline(){
   const v=$('onlineBody');if(!v)return;const st=ONLINE.stage,m=modeById(ONLINE.mode);
-  const modes=`<div class="seg sm wrap" id="olMode">${MODES.map(x=>`<button data-v="${x.id}" class="${ONLINE.mode===x.id?'on':''}">${x.name}<small>${x.sub}</small></button>`).join('')}</div>`;
+  const modes=`<div class="seg sm wrap" id="olMode">${ONLINE_MODES.map(x=>`<button data-v="${x.id}" class="${ONLINE.mode===x.id?'on':''}">${x.name}<small>${x.sub}</small></button>`).join('')}</div>`;
   let h='';
   const A=window.ChessCoach.authInfo?window.ChessCoach.authInfo():null,signedIn=!!(A&&A.user&&!A.user.anon&&!A.user.cf),cfName=A&&A.user&&A.user.cf?A.user.name:null;
   const BAN=st==='idle'?banNow():null;
