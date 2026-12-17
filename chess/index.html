@@ -6871,7 +6871,9 @@ async function applyResets(uid){
   for(const x of R){ // enforced on every load, so an older copy of the progress can't bring the crowns or rating back
     const k='cc_u_'+uid+'_reset_'+x.id,after=H.filter(g=>g&&g.t>x.created),wiped={};
     if(Array.isArray(x.remove)&&x.remove.length){const c={...(store.get('crowns',{})||{})};let ch=false;
-      for(const it of(x.remove.includes('*')?Object.keys(c):x.remove)){const[id,capS]=String(it).split(':'),cap=+capS||0; // "id:2" keeps 2 crowns
+      for(const it of x.remove.filter(r=>String(r).includes('='))){const[id,nS]=String(it).split('='),n=Math.min(3,+nS||0); // "id=3" gives crowns back (at least n)
+        if(id&&n>(c[id]||0)){c[id]=n;ch=true;}}
+      for(const it of(x.remove.includes('*')?Object.keys(c):x.remove.filter(r=>!String(r).includes('=')))){const[id,capS]=String(it).split(':'),cap=+capS||0; // "id:2" keeps 2 crowns
         const won=Math.max(cap,0,...after.filter(g=>g.bot===id).map(g=>g.crowns||0));
         if((c[id]||0)>won){wiped[id]=(c[id]||0)-won;if(won)c[id]=won;else delete c[id];ch=true;}}
       if(ch){store.set('crowns',c);changed=true;}}
