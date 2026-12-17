@@ -612,6 +612,11 @@ export default {
         if (!ok.meta.changes) return err(req, 'busy', 409);
         return json(req, { name });
       }
+      if (path === '/players' && req.method === 'GET') { // how many player accounts exist (Knightfall Online widget): Firebase usernames + username accounts that haven't moved
+        const a = await env.DB.prepare('SELECT COUNT(*) n FROM usernames').first();
+        const b = await env.DB.prepare('SELECT COUNT(*) n FROM users WHERE lower(name) NOT IN (SELECT lower FROM usernames)').first();
+        return new Response(JSON.stringify({ accounts: (a?.n || 0) + (b?.n || 0), now: Date.now() }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=60', ...cors(req) } });
+      }
       if (path === '/' ) return json(req, { ok: true, service: 'Hammerfall Games accounts' });
       return err(req, 'not-found', 404);
     } catch (e) {
