@@ -379,8 +379,8 @@ export default {
           return json(req, { ok: true });
         }
         if (op === 'resets') { // admin resets the game's owner set for this account (rating and/or crowns); the game applies them
-          const { results } = await env.DB.prepare('SELECT id,rating,rating_from,remove,warning,notify,note,created,seen FROM resets WHERE uid=? ORDER BY id').bind(me).all();
-          return json(req, { resets: results.map(r => ({ id: r.id, rating: r.rating, ratingFrom: r.rating_from, remove: JSON.parse(r.remove || '[]'), warning: r.warning, notify: !!r.notify, note: r.note || '', created: r.created, seen: !!r.seen })) });
+          const { results } = await env.DB.prepare('SELECT id,rating,rating_from,remove,warning,notify,note,created,seen,img FROM resets WHERE uid=? ORDER BY id').bind(me).all();
+          return json(req, { resets: results.map(r => ({ id: r.id, rating: r.rating, ratingFrom: r.rating_from, remove: JSON.parse(r.remove || '[]'), warning: r.warning, notify: !!r.notify, note: r.note || '', img: r.img || '', created: r.created, seen: !!r.seen })) });
         }
         if (op === 'resetSeen') { await env.DB.prepare('UPDATE resets SET seen=1 WHERE id=? AND uid=?').bind(parseInt(b.id) || 0, me).run(); return json(req, { ok: true }); }
         if (op === 'crowns' || (op === 'fpMe' && b.crowns)) { // the player's game reports its crowns per bot
