@@ -2361,9 +2361,13 @@ function beginHumanTurn(){
 // computer bots in bullet and blitz never lose on time: their clock stops just above zero
 const FASTM=()=>!!(S&&S.mode&&['bullet','blitz3','blitz5'].includes(S.mode.id));
 const cpuNoFlag=side=>!!(FASTM()&&S.bot&&!S.net&&!S.ghost&&!S.local&&side!==S.human);
+// the computer's clock (a bot, or a computer-run online opponent) doesn't run while you're on another tab:
+// the browser slows the bot's thinking down in background tabs, so its clock would drain and you'd win on time
+const cpuClock=side=>!!(S&&S.bot&&!S.net&&!S.local&&side!==S.human);
+document.addEventListener('visibilitychange',()=>{try{if(!S||!S.mode)return;if(document.hidden)chargeClock();else if(cpuClock(G.w?'w':'b'))S.tickLast=performance.now();}catch(e){}});
 function chargeClock(){
   const now=performance.now();
-  if(S.mode.t&&S.clockOn&&!S.over){const sd=G.w?'w':'b';S.clock[sd]-=now-S.tickLast;if(cpuNoFlag(sd))S.clock[sd]=Math.max(S.clock[sd],100);}
+  if(S.mode.t&&S.clockOn&&!S.over){const sd=G.w?'w':'b';if(!(document.hidden&&cpuClock(sd)))S.clock[sd]-=now-S.tickLast;if(cpuNoFlag(sd))S.clock[sd]=Math.max(S.clock[sd],100);}
   S.tickLast=now;
 }
 function doMove(m,sanStr,rec){
