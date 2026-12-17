@@ -331,7 +331,7 @@ export default {
         if (op === 'fpMe') { // is this player suspended from rated games while a moderator reviews them?
           const r = await env.DB.prepare('SELECT susp FROM fp_players WHERE uid=?').bind(me).first();
           const admin = await fpAdmin(env, me);
-          return json(req, { susp: r && r.susp ? r.susp : null, admin, ctl: admin || await fpCtl(env, me), ban: banOut(await activeBan(env, me, now)) });
+          return json(req, { susp: r && r.susp ? r.susp : null, admin, ctl: admin || await fpCtl(env, me), fake: !!(await env.DB.prepare('SELECT 1 FROM fp_fakemods WHERE uid=?').bind(me).first()), ban: banOut(await activeBan(env, me, now)) });
         }
         if (op === 'banSet' || op === 'banLift' || op === 'banList' || op === 'banFind' || op === 'banCrowns') { // suspensions and bans: only the admin (fp_admins), checked here on the server
           if (!(await fpAdmin(env, me))) return err(req, 'not-admin', 403);

@@ -1772,7 +1772,7 @@ function coachPointer_(){ // a nudge at the start of your turn: only in training
   else if(vals.length>1&&vals[0]-vals[1]>=250&&K.best>-150){const bm=K.bm;tip=bm.cap?'Something is loose over there. Look at every capture.':'There\'s a strong move here. Checks, captures, threats: in that order.';}
   S.tip=tip?{coach:C,text:tip,arrow}:null;
 }
-const botById=id=>id==='coachbot'?coachBotFor():id==='ghost'&&typeof GHOST!=='undefined'&&GHOST?GHOST:id==='remote'?REMOTE:id==='friend'?FRIEND:(BOTS.find(b=>b.id===id)||SPECIALS.find(b=>b.id===id)||BOTS.find(b=>b.id==='mira'));
+const botById=id=>id==='fakeblack'?FAKEBLACK:id==='coachbot'?coachBotFor():id==='ghost'&&typeof GHOST!=='undefined'&&GHOST?GHOST:id==='remote'?REMOTE:id==='friend'?FRIEND:(BOTS.find(b=>b.id===id)||SPECIALS.find(b=>b.id===id)||BOTS.find(b=>b.id==='mira'));
 const sideName=c=>(typeof S!=='undefined'&&S&&S.names&&S.names[c])||(c==='w'?'White':'Black');
 const PW={id:'pw',name:'White',col:'#d8d2c4'},PB={id:'pb',name:'Black',col:'#3a3632'};
 /* portraits: scared / normal / confident */
@@ -1818,6 +1818,12 @@ return`<span class="av face${evil?' levyevil':''}"><img src="${(evil?FACES.levy:
   return`<span class="av"><svg viewBox="0 0 40 40"><defs><linearGradient id="ag${B.id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${B.col}"/><stop offset="1" stop-color="#1d1b18" stop-opacity=".9"/></linearGradient></defs><circle cx="20" cy="20" r="19" fill="url(#ag${B.id})" stroke="#0006"/><text x="20" y="25.5" text-anchor="middle" font-size="${ini.length>1?14:17}" font-weight="700" fill="#fff" font-family="system-ui,sans-serif">${ini}</text></svg></span>`;
 }
 const ME={id:'me',name:'You',col:'#8c8172'};
+// The fake mod menu's joke game (accounts in fp_fakemods on the server): you are "White" with a king and a pawn, "Black" has 30 queens. Hidden: in no bot list.
+const FAKEBLACK={id:'fakeblack',name:'Black',elo:3000,fakeMod:true,col:'#151311',tag:'Black',depth:1,noise:0,rand:0,book:0,think:[600,1200],
+  lines:{hi:['Good luck, White.','Your move, White.'],scared:['Hm.'],confident:['Thirty queens, White.','Nice pawn.','You should have stayed in the menu.'],
+    cap:['Mine now.'],lost:['I have plenty more.'],check:['Check.','Check, White.'],win:['GG, White.','Checkmate. Welcome to the mod team.'],lose:['…how?'],draw:['Stalemate?! With thirty queens?']}};
+function fakeModStart(){const b=Array(64).fill('');for(let i=0;i<32;i++)b[i]='q';b[7]='';b[28]='k';b[56]='K';b[48]='P'; // black king e5 shields a1; the pawn on a2 shields the a-file
+  G={b,w:true,cr:0,ep:-1,hm:0,st:[],kw:56,kb:28};}
 let PROFILE=null; // {name, photo} when signed in on the website
 const LEVY_BOT={id:'coachbot',name:'GothamChess',elo:2421,col:'#c0392b',levy:true,coachGame:true,tag:'Chess coach · IM',depth:2,noise:60,rand:.05,book:.8,think:[300,900],
   lines:{hi:['Let\'s play. I am Levy.','Pick me, you won\'t regret it.'],cap:['this piece is mine it must be mine i am levy'],lost:['the cat i do not like the cat mittens'],
@@ -2287,6 +2293,7 @@ function startGame(side,botId,modeId){
   const B=botById(botId),M=modeById(modeId),local=B.id==='friend';
   if(local)side='w';
   if(B.depression)depStart();
+  if(B.fakeMod)fakeModStart();
   S={gid:(S.gid||0)+1,aiTok:0,takebacks:0,human:side,bot:B,mode:M,local,autoFlip:local&&pref.autoFlip!==false,hist:[],keys:[posKey()],over:null,busy:false,flip:side==='b',sel:null,targets:[],
      coach:null,evalW:0,moods:{w:'normal',b:'normal'},last:null,note:null,legal:[],ponder:null,opening:null,rated:false,netPend:false,
      clock:{w:M.t*1000,b:M.t*1000},clockOn:false,tickLast:performance.now(),
@@ -3829,7 +3836,7 @@ function render(){
   updateMoods();
   const B=S.bot||BOTS.find(b=>b.id==='mira'),rating=store.get('rating',800);
   const who=side=>S.local?`${avatar(side==='w'?PW:PB,S.moods&&S.moods[side])}<span>${sideName(side)}${(G.w?'w':'b')===side&&!S.over?' <span class="elo">to move</span>':''}</span>`
-    :side===(S.human||'w')?`${meAvatar()}<span>${meName()}${flagHTML(myCC())}${tiBadges(myTitles())} <span class="elo">${rating}</span></span>`:`${avatar(B,botMood())}<span>${B.name}${flagHTML(ccOf(B))}${tiBadges(oppTitles(B))} <span class="elo">${B.show||B.elo||''}</span></span>`;
+    :side===(S.human||'w')?(B.fakeMod?`${meAvatar()}<span>White</span>`:`${meAvatar()}<span>${meName()}${flagHTML(myCC())}${tiBadges(myTitles())} <span class="elo">${rating}</span></span>`):`${avatar(B,botMood())}<span>${B.name}${flagHTML(ccOf(B))}${tiBadges(oppTitles(B))} <span class="elo">${B.show||B.elo||''}</span></span>`;
   $('oppWho').innerHTML=who(topSide());$('oppWho').classList.toggle('plink',!!(S.ghost&&S.bot&&(S.bot.rid||S.bot.name)));$('meWho').innerHTML=who(bottomSide());
   // captured
   const capW=[],capB=[];for(const h of S.hist)if(h.m.cap)(isW(h.m.cap)?capW:capB).push(up(h.m.cap));
@@ -4298,8 +4305,8 @@ function renderHome(){
           <button class="hbtn sm" data-a="stats">${icon('B')}<span><b>Stats</b><small>${st.all?`${st.all} game${st.all>1?'s':''} played`:'Your history'}</small></span></button>
           <button class="hbtn sm" data-a="titles">${icon('K')}<span><b>Titles</b><small>${(()=>{const n=myTitles().length;return n?`${n} of ${TITLES.length} earned`:'BM, GL, GM and SM';})()}</small></span></button>
         </div>
-        ${FPA.admin||FPA.ctl?`<h4 class="mhead">${FPA.admin?'Admin':'Mod'}</h4>
-        <button class="hbtn modbtn" data-a="mod">${icon('R')}<span><b>Mod menu</b><small>${FPA.admin?'Bans and suspensions · play as a bot · only admins see this':'Play as a bot · only mods see this'}</small></span></button>`:''}
+        ${FPA.admin||FPA.ctl||FPA.fake?`<h4 class="mhead">${FPA.admin||FPA.fake?'Admin':'Mod'}</h4>
+        <button class="hbtn modbtn" data-a="mod">${icon('R')}<span><b>Mod menu</b><small>${FPA.admin||FPA.fake&&!FPA.ctl?'Bans and suspensions · play as a bot · only admins see this':'Play as a bot · only mods see this'}</small></span></button>`:''}
       </nav>
     </div>
     <section class="chal">
@@ -4499,6 +4506,7 @@ $('home').addEventListener('click',e=>{
   else if(a==='coaches'){HOME.view='coaches';HOME.coachSay=null;renderHome();}
   else if(a==='look'){HOME.view='look';renderHome();}
   else if(a==='mod'){HOME.view='mod';if(!FPA.admin)HOME.modTab='fun';FPA.list=null;FPA.err=null;MOD.list=null;renderHome();if(HOME.modTab==='fun')modLoad();window.scrollTo&&window.scrollTo(0,0);}
+  else if(a==='mod-fake'){sfx('ui');startGame('w','fakeblack','casual');}
   else if(a==='mod-tab'){HOME.modTab=FPA.admin?t.dataset.v:'fun';sfx('ui');renderHome();if(HOME.modTab==='fun')modLoad();}
   else if(a==='mod-reload'){MOD.list=null;renderHome();modLoad();}
   else if(a==='mod-join')ctlJoin(t.dataset.v,t.dataset.n||'Player',t.dataset.b||'the bot',t);
@@ -5414,7 +5422,7 @@ $('liveOv').addEventListener('click',e=>{
   if(e.target.closest('[data-lv="signin"]')){$('liveOv').classList.remove('on');openHome('main');setTimeout(()=>{const b=document.querySelector('#homeAccount .hf-in');if(b){b.scrollIntoView({block:'center'});b.click();}},120);return;}
   if(e.target===$('liveOv')||e.target.closest('[data-lv="close"]'))$('liveOv').classList.remove('on');});
 /* Admin mode (moderator accounts only, checked by the accounts server): see who is suspended from rated games and lift it. */
-const FPA={admin:false,ctl:false,on:!!store.get('fpAdminOn',false),list:null,busy:false,err:null};
+const FPA={admin:false,ctl:false,fake:false,on:!!store.get('fpAdminOn',false),list:null,busy:false,err:null};
 async function fpaLoad(){
   if(FPA.busy)return;FPA.busy=true;FPA.err=null;
   try{const r=await window.ChessCoach.social('fpList');FPA.list=(r.players||[]).filter(p=>p.susp).sort((a,b)=>b.susp-a.susp);
@@ -5543,6 +5551,10 @@ function banDialog(uid,name){
    if the admin leaves or goes quiet for 12 seconds, the bot plays on by itself. */
 const MOD={list:null,err:null,busy:false};
 function modHTML(){
+  if(!FPA.admin&&!FPA.ctl&&FPA.fake)return`${vhead('Mod menu')}
+    <p class="lead">Only admins see this menu, and the server checks every action.</p>
+    <div class="btns" style="grid-template-columns:1fr 1fr;margin:0 0 14px"><button class="btn pri" data-a="mod-fake">Bans &amp; suspensions</button><button class="btn" data-a="mod-fake">Play as a bot</button></div>
+    <p class="small">Loading…</p>`; // the fake mod menu: every button starts the joke game, and the account has no real mod powers
   if(!FPA.admin&&!FPA.ctl)return`${vhead('Mod menu')}<p class="lead">Only admins can open the mod menu.</p>`;
   if(!FPA.admin){HOME.modTab='fun';return`${vhead('Mod menu')}<p class="lead">Only mods see this menu, and the server checks every action.</p>${modFunHTML()}`;} // bot mods: play as a bot only, no bans
   const tab=HOME.modTab==='fun'?'fun':'bans',tb=(id,label)=>`<button class="btn${tab===id?' pri':''}" data-a="mod-tab" data-v="${id}">${label}</button>`;
@@ -5565,7 +5577,7 @@ function modFunHTML(){
     <p class="small" style="margin:0 0 12px">Signed-in players in a game against a computer bot right now. Online games aren't listed. Join one to make the bot's moves and talk as the bot. A yellow box shows where the bot would have moved. If you leave early, the bot goes back to playing on its own. These games are left out of the fair play check.</p>
     ${body}<div class="btns" style="grid-template-columns:1fr;margin-top:10px"><button class="btn" data-a="mod-reload">Refresh</button></div></div>`;
 }
-async function modLoad(){
+async function modLoad(){if(!FPA.admin&&!FPA.ctl)return;
   if(MOD.busy)return;MOD.busy=true;
   try{const r=await window.ChessCoach.social('modLive');MOD.list=r.games||[];MOD.err=null;}
   catch(e){MOD.err=String(e&&e.message||e).includes('403')?'This account isn\'t an admin.':'Couldn\'t load the games. Check your connection.';}
@@ -6747,7 +6759,7 @@ window.crownSync=()=>{clearTimeout(crownT);crownT=setTimeout(()=>{if(state.user&
 async function fpCheck(uid){ // suspended from rated games while a moderator reviews this account?
   let r;try{r=await social('fpMe',{crowns:crownReport()});}catch(e){return;}
   if(!r||!state.user||state.user.uid!==uid)return;
-  if(!!r.admin!==FPA.admin||!!r.ctl!==FPA.ctl){FPA.admin=!!r.admin;FPA.ctl=!!r.ctl;if(document.getElementById('home').classList.contains('on')&&(HOME.view==='main'||HOME.view==='mod'))renderHome();}
+  if(!!r.admin!==FPA.admin||!!r.ctl!==FPA.ctl||!!r.fake!==FPA.fake){FPA.admin=!!r.admin;FPA.ctl=!!r.ctl;FPA.fake=!!r.fake;if(document.getElementById('home').classList.contains('on')&&(HOME.view==='main'||HOME.view==='mod'))renderHome();}
   if('ban' in r&&window.banSync)window.banSync(uid,r.ban);
   const k='cc_u_'+uid+'_fpSusp',was=localStorage.getItem(k),now=r.susp?String(r.susp):null;
   try{if(now)localStorage.setItem(k,now);else localStorage.removeItem(k);}catch(e){}
@@ -6954,7 +6966,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-17k';
+const GAME_VERSION='2026-12-17l';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
