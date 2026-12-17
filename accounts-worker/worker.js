@@ -129,6 +129,11 @@ async function fpUpdatePlayer(env, uid) {
     .bind(uid, name, rating, counted.length, sus, watch, acpl, t1, acc, level, now, review, reviewed, susp).run();
 }
 async function fpAdmin(env, me) { return !!(await env.DB.prepare('SELECT 1 FROM fp_admins WHERE uid=?').bind(me).first()); }
+// ---- Mod menu: an admin plays the computer bot in a signed-in player's game against the computer (table ctl, one row per player) ----
+// The admin's page beats a heartbeat (ahb) about once a second. The player's own game reads the row with op ctlMe, reports the move its bot
+// would have played (sug, for ply), plays the admin's move (mv for mply) and goes back to its own bot once the heartbeat is CTL_STALE old.
+const CTL_STALE = 12000, UCI = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
+const ctlChat = r => { try { return JSON.parse(r.chat || '[]'); } catch (e) { return []; } };
 // ---- Suspensions and bans set by the admin (fp_admins accounts only, checked here on the server) ----
 // A suspension ends at `until`; a permanent ban has until = NULL. Lifting one sets `lifted`. A ban can also take away all the player's crowns
 // (through a resets row with remove ["*"], which the player's own game applies, like the other admin resets).
@@ -262,7 +267,9 @@ export default {
             .bind(claims.sub, g.name, t0, g.side, g.myR || 800, g.oppR, g.opp, g.mode, mv, JSON.stringify(over), now, vsBot ? 'bot' : 'online', hp).run().catch(e => console.error('fp queue', e));
         }
         if (Math.random() < 0.05) await env.DB.prepare('DELETE FROM live WHERE updated<?').bind(now - 600e3).run();
-        return json(req, { ok: true });
+        let ctl = false; // is an admin playing the bot in this game right now? (mod menu)
+        if (!over && / \(bot\)$/.test(g.opp)) ctl = !!(await env.DB.prepare('SELECT 1 FROM ctl WHERE uid=? AND t0=? AND ahb>?').bind(claims.sub, g.t0, now - CTL_STALE).first().catch(() => null));
+        return json(req, { ok: true, ctl });
       }
       if (path === '/live' && req.method === 'GET') { // who's playing right now (or one player's game)
         const id = new URL(req.url).searchParams.get('id'), now = Date.now(), hdr = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...cors(req) };
@@ -367,6 +374,57 @@ export default {
           await env.DB.prepare('DELETE FROM live WHERE uid=?').bind(to).run().catch(() => {});
           await env.DB.prepare('DELETE FROM challenges WHERE frm=?').bind(to).run().catch(() => {});
           return json(req, { ok: true, ban: { ...banOut({ id: ins.meta.last_row_id, reason, created: now, until, crowns: remove.length ? 1 : 0 }), uid: to, name: pname, removed: remove } });
+        }
+        if (op === 'ctlMe') { // the player's own game: is an admin playing my bot? Report the bot's own move, get the admin's move and messages
+          const r = await env.DB.prepare('SELECT * FROM ctl WHERE uid=?').bind(me).first();
+          if (!r || r.ahb <= now - CTL_STALE || (b.t0 != null && r.t0 !== +b.t0)) return json(req, { on: false });
+          const ply = Number.isInteger(b.ply) && b.ply >= 0 && b.ply < 2000 ? b.ply : null, sug = ply != null && UCI.test(String(b.sug || '')) ? String(b.sug) : null;
+          if (ply != null) await env.DB.prepare('UPDATE ctl SET phb=?, ply=?, sug=? WHERE uid=?').bind(now, ply, sug, me).run();
+          else await env.DB.prepare('UPDATE ctl SET phb=? WHERE uid=?').bind(now, me).run();
+          return json(req, { on: true, started: r.started, mply: r.mply, mv: r.mv, chat: ctlChat(r) });
+        }
+        if (op === 'modLive' || op === 'ctlStart' || op === 'ctlPoll' || op === 'ctlMove' || op === 'ctlSay' || op === 'ctlEnd') { // mod menu: only the admin (fp_admins), checked here
+          if (!(await fpAdmin(env, me))) return err(req, 'not-admin', 403);
+          if (op === 'modLive') { // signed-in players in a game against a computer bot right now (not online games)
+            const { results } = await env.DB.prepare('SELECT data,updated FROM live WHERE updated>? ORDER BY updated DESC LIMIT 100').bind(now - 45e3).all();
+            const { results: cs } = await env.DB.prepare('SELECT uid,admin,aname,t0 FROM ctl WHERE ahb>?').bind(now - CTL_STALE).all();
+            const games = results.map(r => ({ g: JSON.parse(r.data), updated: r.updated })).filter(x => !x.g.over && / \(bot\)$/.test(x.g.opp || '') && x.g.uid !== me)
+              .map(({ g, updated }) => { const c = cs.find(c => c.uid === g.uid && c.t0 === g.t0);
+                return { uid: g.uid, name: g.name, bot: String(g.opp).replace(/ \(bot\)$/, ''), botR: g.oppR, myR: g.myR, side: g.side, mode: g.mode, plies: String(g.mv || '').split(' ').filter(Boolean).length, updated, by: c ? (c.admin === me ? 'you' : c.aname || 'another admin') : null }; });
+            return json(req, { games, now });
+          }
+          if (!to) return err(req, 'bad-user');
+          const row = await env.DB.prepare('SELECT * FROM ctl WHERE uid=?').bind(to).first(), mine = !!row && row.admin === me;
+          if (op === 'ctlStart') { // take over the bot in this player's current game
+            const lv = await env.DB.prepare('SELECT data FROM live WHERE uid=? AND updated>?').bind(to, now - 45e3).first(), g = lv && JSON.parse(lv.data);
+            if (!g || g.over || !/ \(bot\)$/.test(g.opp || '')) return err(req, 'no-game', 404);
+            if (row && !mine && row.ahb > now - CTL_STALE && row.t0 === g.t0) return err(req, 'taken', 409);
+            await env.DB.prepare('DELETE FROM ctl WHERE uid=?').bind(to).run();
+            await env.DB.prepare("INSERT INTO ctl(uid,admin,aname,t0,started,ahb,chat) VALUES(?,?,?,?,?,?,'[]')").bind(to, me, name, g.t0, now, now).run();
+            return json(req, { ok: true, game: g, now });
+          }
+          if (op === 'ctlEnd') { if (mine) await env.DB.prepare('DELETE FROM ctl WHERE uid=? AND admin=?').bind(to, me).run(); return json(req, { ok: true }); }
+          if (!mine) return op === 'ctlPoll' ? json(req, { ended: row ? 'taken' : 'gone', now }) : err(req, 'not-yours', 409);
+          if (op === 'ctlPoll') { // the admin's heartbeat; returns the game as the player's game last shared it, and what their game reported
+            await env.DB.prepare('UPDATE ctl SET ahb=? WHERE uid=?').bind(now, to).run();
+            const lv = await env.DB.prepare('SELECT data,updated FROM live WHERE uid=?').bind(to).first(), g = lv ? { ...JSON.parse(lv.data), updated: lv.updated } : null;
+            if (g && g.t0 !== row.t0) { await env.DB.prepare('DELETE FROM ctl WHERE uid=?').bind(to).run(); return json(req, { ended: 'new-game', now }); }
+            return json(req, { game: g, now, ctl: { ply: row.ply, sug: row.sug, mply: row.mply, mv: row.mv, phb: row.phb, started: row.started, chat: ctlChat(row) } });
+          }
+          if (op === 'ctlMove') {
+            const ply = Number.isInteger(b.ply) && b.ply >= 0 && b.ply < 2000 ? b.ply : null, mv = String(b.mv || '');
+            if (ply == null || !UCI.test(mv)) return err(req, 'bad-move');
+            await env.DB.prepare('UPDATE ctl SET mply=?, mv=?, ahb=? WHERE uid=? AND admin=?').bind(ply, mv, now, to, me).run();
+            return json(req, { ok: true });
+          }
+          if (op === 'ctlSay') { // the admin talks as the bot; the player's game shows it in the bot's speech bubble
+            const text = str(b.text, 200).replace(/[<>]/g, '').replace(/\s+/g, ' ').trim();
+            if (!text) return err(req, 'empty');
+            const chat = ctlChat(row), i = (chat.length ? chat[chat.length - 1].i : 0) + 1;
+            chat.push({ i, text, t: now });
+            await env.DB.prepare('UPDATE ctl SET chat=?, ahb=? WHERE uid=? AND admin=?').bind(JSON.stringify(chat.slice(-20)), now, to, me).run();
+            return json(req, { ok: true, i });
+          }
         }
         if (op === 'fpList' || op === 'fpGames' || op === 'fpGame' || op === 'fpMark') { // fair play review: only for moderator accounts (fp_admins), checked here on the server
           if (!(await fpAdmin(env, me))) return err(req, 'not-admin', 403);

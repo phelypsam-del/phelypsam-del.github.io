@@ -47,7 +47,7 @@ dialog.bd::backdrop{background:rgba(0,0,0,.6)}
   <div id="main" hidden></div>
 </div>
 <script type="module">
-import { mountAccount, onAuth, social, state } from '../auth.js?v=fb5';
+import { mountAccount, onAuth, social, state } from '../auth.js?v=fb6';
 const $ = id => document.getElementById(id);
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ago = t => { if (!t) return 'never'; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' days ago'; };

@@ -42,6 +42,19 @@ button{font:inherit;color:inherit;cursor:pointer}
 .sq.l{background-color:var(--light);background-image:var(--ltx,none)}.sq.d{background-color:var(--dark);background-image:var(--dtx,none)}
 .sq{background-size:var(--txs,100% 100%);box-shadow:var(--sqline,none)}.sq:nth-child(3n){background-position:35% 65%}.sq:nth-child(3n+1){background-position:75% 25%}.sq:nth-child(5n){background-position:10% 90%}
 .sq .hl{position:absolute;inset:0;pointer-events:none}
+/* mod menu: the box where the bot would have moved (admin's board), the admin's bot chat panel, the list of bot games */
+.ctlbox{position:absolute;inset:4%;border:3px solid #ffd23f;border-radius:6px;box-shadow:0 0 12px rgba(255,210,63,.85),inset 0 0 10px rgba(255,210,63,.45);pointer-events:none;z-index:2;animation:ctlb 1.4s ease-in-out infinite}
+.ctlbox.from{border-style:dashed;border-width:2px;box-shadow:none;animation:none;opacity:.75}
+@keyframes ctlb{50%{opacity:.55}}
+.ctlbar{position:fixed;right:10px;bottom:10px;z-index:50;width:min(320px,calc(100vw - 20px));box-sizing:border-box;display:none;flex-direction:column;gap:8px;padding:12px;border-radius:14px;background:rgba(22,19,15,.96);border:1px solid #ffd23f;box-shadow:0 8px 30px rgba(0,0,0,.5);color:var(--text)}
+.ctlbar.on{display:flex}.ctlbar .cb-h b{display:block}.ctlbar .cb-h small{opacity:.75}
+.cb-log{max-height:96px;overflow:auto;display:flex;flex-direction:column;gap:4px}.cb-log:empty{display:none}
+.cb-m{align-self:flex-start;background:#f4f1ea;color:#1d1a15;border-radius:10px;padding:5px 9px;font-size:13px;max-width:100%;overflow-wrap:anywhere}.cb-m.err{background:#5a2a22;color:#fff}
+.cb-f{display:flex;gap:6px}.cb-f input{flex:1;min-width:0;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.3);color:inherit;font:inherit}
+.modlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.modlist li{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.05)}
+.modlist .ml-t{flex:1;min-width:0}.modlist small{opacity:.75}.modlist .ml-s{display:block;margin-top:2px}
+.hbtn.modbtn{border-color:rgba(240,138,122,.55)}
 .sq.last .hl{background:rgba(245,205,50,.42)}
 .sq.sel .hl{background:rgba(70,160,90,.6)}
 .sq.check .hl{background:radial-gradient(circle,rgba(255,30,30,.95) 0%,rgba(255,30,30,.55) 45%,transparent 75%)}
@@ -2277,6 +2290,7 @@ function doMove(m,sanStr,rec){
   const hh=S.hist[S.hist.length-1];hh.snap=snapState();hh.chk=inCheck(G.w)?(G.w?G.kw:G.kb):-1;
 }
 function humanMove(m){
+  if(S.spectate&&S.spectate.ctl){ctlSend(m);return;} // mod menu: the admin's move for the bot
   if(S.over)return;
   skTouch(); // any move in any game, lesson, puzzle or trainer keeps the daily streak going
   if(S.tut){tutMove(m);return;}
@@ -2745,7 +2759,7 @@ function aiTurn(){
       if(S.bong&&S.hist.length<=3){const want=G.w?(S.hist.length<2?['e2','e4']:['e1','e2']):(S.hist.length<2?['e7','e5']:['e8','e7']);
         const f=sqi(want[0]),t=sqi(want[1]),bm=legal(false).find(x=>x.from===f&&x.to===t);
         if(bm){move=bm;book=false;make(bm);score=-qs(-INF,INF,0);unmake(bm);hBong=up(G.b[f])==='K';}else S.bong=false;}}
-    if(B.gpt){const h=gptHallucinate();if(h){gptPlay(h,gid,tok);return;}}
+    if(B.gpt&&!ctlActive()){const h=gptHallucinate();if(h){gptPlay(h,gid,tok);return;}}
     if(B.ghost&&ghostResigns(B,score)){S.busy=false;setTimeout(()=>{if(S.gid===gid&&!S.over)endGame({type:'resign',winner:S.human,them:true});},1200+Math.random()*2500);return;}
     const lm=legal(false);const aiW=G.w;const sanStr=san(move,lm);
     const others=order(lm.slice()).filter(m=>!(m.from===move.from&&m.to===move.to));
@@ -2762,9 +2776,10 @@ function aiTurn(){
     const nLook=B.ghost||B.invis||lm.length===1||remain<500?0:Math.max(1,Math.min(pool.length,Math.round(remain/520)));
     const seq=pool.slice(0,nLook).concat(remain>=250?[move]:[]);
     const per=seq.length?remain/seq.length:0;
-    let i=0;
+    let i=0,ctlTried=false;
     const next=()=>{
       if(S.gid!==gid||S.aiTok!==tok||S.over)return;
+      if(!ctlTried&&ctlActive()){ctlTried=true;S.ponder=null;ctlWait(move,gid,tok,()=>{i=seq.length;next();});return;} // mod menu: an admin plays this bot
       if(i<seq.length){S.ponder={from:seq[i].from,to:seq[i].to};render();i++;setTimeout(next,per);return;}
       animateMove(move,anim,()=>{
         if(S.gid!==gid||S.aiTok!==tok||S.over)return;
@@ -3375,7 +3390,7 @@ function onPointerDown(e,sq){
     }else{S.sel=null;S.targets=[];S.premove=null;}
     render();return;
   }
-  if(!S.human||S.over||S.busy||!humanTurn())return;
+  if(!ctlCan()&&(!S.human||S.over||S.busy||!humanTurn()))return;
   e.preventDefault();
   const p=G.b[sq];S.note=null;
   if(S.sel!=null&&S.sel!==sq&&tryMove(S.sel,sq))return;
@@ -3419,7 +3434,7 @@ window.addEventListener('pointermove',e=>{
 function endDrag(e,cancel){
   if(!D||(e&&e.pointerId!=null&&e.pointerId!==D.pid))return;
   const d=D;D=null;d.ghost.remove();document.body.classList.remove('dragging');S.dragFrom=null;S.dragOver=-1;
-  if(S.over){render();return;}
+  if(S.over&&!ctlCan()){render();return;}
   if(d.pre&&!humanTurn()){ // still the opponent's move: queue it
     const to=cancel?-1:sqFromPoint(e.clientX,e.clientY);
     if(d.moved&&to!==d.from&&S.targets.some(t=>t.to===to)){setPremove(d.from,to);return;}
@@ -3673,7 +3688,7 @@ function render(){
   // move-quality badge on the square the last shown move landed on
   let QB=null;{const k=curPly(),hq=k>0?(S.review&&S.review.data[k-1]?S.review.data[k-1].q:S.hist[k-1]&&S.hist[k-1].q):null;
     if(hq&&Q[hq]&&hq!=='illegal'&&LM&&pref.badges!==false){const key=S.gid+':'+k+':'+hq;QB={sq:LM.to,q:hq,pop:key!==S.qbKey};if(QB.pop){S.qbKey=key;if(/brilliant|great/.test(hq)&&!viewing)setTimeout(()=>sfx('select'),120);}}}
-  const MKS=MK.key===mkKey()?MK.sqs:[];
+  const MKS=MK.key===mkKey()?MK.sqs:[],CSG=S.spectate&&S.spectate.ctl&&S.spectate.ctl.botTurn&&!S.spectate.ctl.sent?S.spectate.ctl.sug:null;
   for(let i=0;i<64;i++){
     const sq=S.flip?63-i:i,r=sq>>3,c=sq&7,p=VB[sq];
     const d=document.createElement('div');
@@ -3691,6 +3706,7 @@ function render(){
     d.className=cls;
     if(TRT.on)d.style.animationDelay=trtDelay(r,c);
     let h='<div class="hl"></div>';
+    if(CSG&&!viewing&&sq===CSG.to)h+='<div class="ctlbox"></div>';else if(CSG&&!viewing&&sq===CSG.from)h+='<div class="ctlbox from"></div>';
     if(MKS.includes(sq))h+='<div class="mkq"></div>';
     if(cls.includes(' poison'))h+='<div class="psn"><i>'+ic('skull')+'</i></div>';
     if(QB&&sq===QB.sq)h+=`<span class="qbadge${QB.pop?' pop':''}" style="--qc:${Q[QB.q].col}" title="${Q[QB.q].label}">${QSYM[QB.q]||''}</span>`;
@@ -4148,6 +4164,8 @@ function renderHome(){
           <button class="hbtn sm" data-a="stats">${icon('B')}<span><b>Stats</b><small>${st.all?`${st.all} game${st.all>1?'s':''} played`:'Your history'}</small></span></button>
           <button class="hbtn sm" data-a="titles">${icon('K')}<span><b>Titles</b><small>${(()=>{const n=myTitles().length;return n?`${n} of ${TITLES.length} earned`:'BM, GL, GM and SM';})()}</small></span></button>
         </div>
+        ${FPA.admin?`<h4 class="mhead">Admin</h4>
+        <button class="hbtn modbtn" data-a="mod">${icon('R')}<span><b>Mod menu</b><small>Bans and suspensions · play as a bot · only admins see this</small></span></button>`:''}
       </nav>
     </div>
     <section class="chal">
@@ -4221,6 +4239,8 @@ function renderHome(){
     v.innerHTML=lookHTML();
     {const cs=$('ccSel');if(cs){cs.onchange=()=>{setMyCC(cs.value);renderHome();};
       ccWire($('ccFind'),cs,'<option value="">No flag</option>',(c,enter)=>{if(!c)return;setMyCC(c);if(enter)renderHome();else{const f=document.querySelector('#homeView .ccpick .flag');if(f)f.outerHTML=flagHTML(c);}});}}
+  }else if(HOME.view==='mod'){
+    v.innerHTML=modHTML();
   }else if(HOME.view==='streak'){
     v.innerHTML=skHTML();
   }else if(HOME.view==='titles'){
@@ -4343,7 +4363,11 @@ $('home').addEventListener('click',e=>{
   else if(a==='board'||a==='stats'||a==='how'||a==='learn'||a==='basics'||a==='puzzles'||a==='titles')openHome(a);
   else if(a==='puzzle-go')startRandomPuzzle();
   else if(a==='coaches'){HOME.view='coaches';HOME.coachSay=null;renderHome();}
-  else if(a==='look'){HOME.view='look';if(FPA.on)FPA.list=null;renderHome();}
+  else if(a==='look'){HOME.view='look';renderHome();}
+  else if(a==='mod'){HOME.view='mod';FPA.list=null;FPA.err=null;MOD.list=null;renderHome();if(HOME.modTab==='fun')modLoad();window.scrollTo&&window.scrollTo(0,0);}
+  else if(a==='mod-tab'){HOME.modTab=t.dataset.v;sfx('ui');renderHome();if(HOME.modTab==='fun')modLoad();}
+  else if(a==='mod-reload'){MOD.list=null;renderHome();modLoad();}
+  else if(a==='mod-join')ctlJoin(t.dataset.v,t.dataset.n||'Player',t.dataset.b||'the bot',t);
   else if(a==='fpa-toggle'){FPA.on=!FPA.on;store.set('fpAdminOn',FPA.on);FPA.list=null;FPA.err=null;sfx('ui');renderHome();}
   else if(a==='fpa-reload'){FPA.list=null;FPA.err=null;renderHome();}
   else if(a==='ban-open')banDialog(t.dataset.v,t.dataset.n||'Player');
@@ -5158,7 +5182,7 @@ function watchLive(x){ // watch on the real game board: no moving, just Menu and
     if(!L){$('liveBody').innerHTML='<div class="empty">That game just finished. It\'s in their match history now.</div>';$('liveOv').classList.add('on');return;}
     W={real:false,L,key:L.m.owner+':'+L.m.t};
   }
-  if(gameInProgress()&&!confirm('Leave your current game to watch this one?'))return;
+  if(!x.noAsk&&gameInProgress()&&!confirm('Leave your current game to watch this one?'))return;
   $('profOv').classList.remove('on');$('liveOv').classList.remove('on');$('home').classList.remove('on');
   startGame('w','friend','casual');
   S.autoFlip=false;S.chat=null;S.spectate=W;S.over={type:'review',winner:null,how:'review'};S.busy=false;S.clockOn=false;
@@ -5167,6 +5191,10 @@ function watchLive(x){ // watch on the real game board: no moving, just Menu and
   setTimeout(()=>{if(S.spectate!==W)return;if(!W.real&&!SIM_CACHE[W.key]){try{simSave(W.key,simMatch(W.L.m));}catch(e){console.warn(e);}}specTick(true);},40);
 }
 function specApply(W,mv,st,n,first){
+  if(W.ctl&&W.started){const loc=encMoves().split(' ').filter(Boolean),all0=String(mv||'').split(' ').filter(Boolean);
+    for(let k=0;k<Math.min(loc.length,all0.length);k++)if(loc[k]!==all0[k]){
+      if(W.ctl.sent&&k===W.ctl.sent.ply)frToast(`Your move didn't reach ${esc(W.name)}'s game in time, so ${esc(W.ctl.bot)} played its own move.`);
+      W.ctl.sent=null;resetPos();S.hist=[];S.keys=[];S.last=null;S.view=null;W.started=false;break;}}
   if(!W.started){W.started=true;
     if(st&&st.b){G.b=st.b.split('').map(x=>x==='.'?'':x);G.w=st.w!==false;G.cr=st.cr|0;G.ep=st.ep==null?-1:st.ep;G.kw=G.b.indexOf('K');G.kb=G.b.indexOf('k');WALLS=st.wl?Uint8Array.from(st.wl):null;REVP=!!st.rev;}
     S.startState=snapState();S.keys=[posKey()];}
@@ -5182,10 +5210,12 @@ async function specTick(first){
   const W=S&&S.spectate;if(!W)return;
   let names,mv,st,n,over=null,mode,side;
   if(W.real){
-    if(!first&&Date.now()-W.t<1800)return;W.t=Date.now();
-    let r=null;try{r=await window.ChessCoach.liveGet(W.uid);}catch(e){}
+    if(!first&&Date.now()-W.t<(W.ctl?900:1800)||W.busy)return;W.t=Date.now();W.busy=true;
+    let r=null;try{r=W.ctl?await window.ChessCoach.social('ctlPoll',{to:W.uid}):await window.ChessCoach.liveGet(W.uid);}catch(e){}
+    W.busy=false;
     if(S.spectate!==W)return;
-    if(r){W.g=r.game;W.skew=r.now?Date.now()-r.now:0;}const g=W.g;
+    if(W.ctl&&r&&r.ended){ctlLost(W,r.ended);return;}
+    if(r){W.g=r.game;W.skew=r.now?Date.now()-r.now:0;if(W.ctl)W.ctl.info=r.ctl||null;}const g=W.g;
     if(!g){if(first){S.card={q:null,title:'Game over',text:`${esc(W.name)}'s game has ended.`};render();}else if(!W.ended){W.ended=true;S.card={q:null,title:'Game over',text:'The game has ended.'};render();}return;}
     const me=`${g.name||W.name}${g.myR?' ('+g.myR+')':''}`,op=`${g.opp||'Opponent'}${g.oppR?' ('+g.oppR+')':''}`;
     names=g.side==='w'?{w:me,b:op}:{w:op,b:me};mv=g.mv;st=g.st;n=1e9;mode=g.mode;side=g.side;
@@ -5197,9 +5227,11 @@ async function specTick(first){
     const f=Math.max(0,Math.min(1,(Date.now()-W.L.t0)/W.L.D));n=Math.floor(plies*f);
     if(f>=1)over={winner:G0.winner,how:G0.type};
   }
-  if(first){S.names=names;S.flip=side==='b';W.mode=mode;S.mode=modeById(mode||'casual');S.clockOn=false;}
+  if(first){S.names=names;S.flip=side==='b';W.mode=mode;S.mode=modeById(mode||'casual');S.clockOn=false;
+    if(W.ctl){W.ctl.side=side;S.human=side==='w'?'b':'w';S.flip=side==='w';}} // in a takeover you sit on the bot's side of the board
   const added=specApply(W,mv,st,n,first);
   if(over&&!W.ended){W.ended=true;S.over={type:'review',winner:over.winner||null,how:over.how==='gone'?'':over.how};sfx('ui');}
+  if(W.ctl){ctlAfter(W,mv,first||added);return;}
   if(first||added||W.ended&&!W.endDrawn){if(W.ended)W.endDrawn=true;
     const md=modeById(W.mode||'casual');
     S.card={q:null,title:W.ended?'Game over':'Watching live',text:W.ended?`${esc(sideName('w'))} vs ${esc(sideName('b'))} has finished. Use the arrows to look back through the moves.`:`${esc(sideName('w'))} vs ${esc(sideName('b'))} · ${esc(md.name)}${md.t?' '+md.sub:''}. You're watching, so you can't move. Use the arrows to look back at earlier moves.`};
@@ -5223,7 +5255,7 @@ async function fpaLoad(){
   try{const r=await window.ChessCoach.social('fpList');FPA.list=(r.players||[]).filter(p=>p.susp).sort((a,b)=>b.susp-a.susp);
     const rb=await window.ChessCoach.social('banList');FPA.bans=(rb.bans||[]).filter(b=>b.active);}
   catch(e){FPA.err=String(e&&e.message||e).includes('403')?'This account isn\'t a moderator.':'Couldn\'t load suspended players. Check your connection.';}
-  FPA.busy=false;if(HOME.view==='look')renderHome();
+  FPA.busy=false;if(HOME.view==='mod')renderHome();
 }
 function fpaResHTML(){ // players matching the admin's search, each with a Suspend or ban button
   const R=FPA.found;if(!FPA.q)return'';
@@ -5244,7 +5276,7 @@ function fpaSearch(q){
 function fpAdminHTML(){
   const day=t=>{const d=new Date(t);return d.toLocaleDateString(undefined,{month:'short',day:'numeric'})+', '+d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});};
   let body='';
-  if(FPA.on){
+  {
     if(!FPA.list&&!FPA.err&&!FPA.busy)setTimeout(fpaLoad,0);
     body+=`<div style="margin:12px 0 4px"><label for="fpaQ" style="display:block;margin-bottom:6px"><b>Suspend or ban a player</b></label>
       <input id="fpaQ" type="search" autocomplete="off" placeholder="Type their username" value="${esc(FPA.q||'')}" style="width:100%;box-sizing:border-box;padding:9px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.25);color:inherit;font:inherit">
@@ -5260,9 +5292,8 @@ function fpAdminHTML(){
         <button class="btn sm" data-a="ban-lift" data-v="${b.id}" data-n="${esc(b.name)}">Lift</button></li>`).join('')}</ul>`);
     body+=`<div class="btns" style="grid-template-columns:1fr 1fr;margin-top:10px"><button class="btn" data-a="fpa-reload">Refresh</button><a class="btn" href="fairplay.html" style="text-align:center;text-decoration:none">Open full review</a></div>`;
   }
-  return`<h4 class="fr-sec">Admin mode</h4>
-    <div style="padding:12px;border-radius:12px;border:1px solid rgba(240,138,122,.45);margin-bottom:14px">
-      <div style="display:flex;align-items:center;gap:10px"><span style="flex:1">Only admins see this. ${FPA.on?'Suspend or ban players, and see who is suspended.':'Turn it on to suspend or ban players and see who is suspended.'}</span>
+  return`<div style="padding:12px;border-radius:12px;border:1px solid rgba(240,138,122,.45);margin-bottom:14px">
+      <div style="display:flex;align-items:center;gap:10px"><span style="flex:1">Admin tools on player profiles <small style="display:block;opacity:.75">${FPA.on?'Shown: open any player\'s profile to suspend or ban them.':'Hidden: turn on to suspend or ban from a player\'s profile.'}</small></span>
         <button class="btn sm${FPA.on?' pri':''}" data-a="fpa-toggle">${FPA.on?'On':'Off'}</button></div>${body}</div>`;
 }
 /* Suspend or ban a player from their profile (admin mode on). The server checks the account is an admin before saving anything. */
@@ -5337,8 +5368,161 @@ function banDialog(uid,name){
     a.disabled=true;a.textContent='Saving…';
     try{const r=await window.ChessCoach.social('banSet',{to:uid,toName:name,days:perm?null:n,permanent:perm,reason,crowns:crownPickValue(ov)});
       ov.remove();frToast(r.ban&&r.ban.permanent?`<b>${esc(name)}</b> is banned from online play for good.`:`<b>${esc(name)}</b> is suspended from online play until ${esc(banWhen(r.ban))}.`);
-      FPA.list=null;FPA.found=null;if(FPA.q)fpaSearch(FPA.q);admLoad(uid,name);if(HOME.view==='look')renderHome();
+      FPA.list=null;FPA.found=null;if(FPA.q)fpaSearch(FPA.q);admLoad(uid,name);if(HOME.view==='mod')renderHome();
     }catch(x){a.disabled=false;upd();err(String(x&&x.message||x).includes('403')?'Only the admin account can do this, and admins can\'t be suspended.':'Couldn\'t save it. Check your connection and try again.');}
+  });
+}
+/* ================= MOD MENU (admins only: fp_admins, checked by the accounts server on every action) =================
+   Bans & suspensions (moved here from Settings), and "Play as the bot": take over the computer bot in a signed-in player's
+   game against the computer. The player's own game plays the admin's moves and shows the admin's messages as the bot's;
+   if the admin leaves or goes quiet for 12 seconds, the bot plays on by itself. */
+const MOD={list:null,err:null,busy:false};
+function modHTML(){
+  if(!FPA.admin)return`${vhead('Mod menu')}<p class="lead">Only admins can open the mod menu.</p>`;
+  const tab=HOME.modTab==='fun'?'fun':'bans',tb=(id,label)=>`<button class="btn${tab===id?' pri':''}" data-a="mod-tab" data-v="${id}">${label}</button>`;
+  return`${vhead('Mod menu')}
+    <p class="lead">Only admins see this menu, and the server checks every action.</p>
+    <div class="btns" style="grid-template-columns:1fr 1fr;margin:0 0 14px">${tb('bans','Bans &amp; suspensions')}${tb('fun','Play as a bot')}</div>
+    ${tab==='bans'?fpAdminHTML():modFunHTML()}`;
+}
+function modFunHTML(){
+  const L=MOD.list;let body;
+  if(MOD.err)body=`<div class="neterr">${esc(MOD.err)}</div>`;
+  else if(!L)body=`<p class="small">Looking for games…</p>`;
+  else if(!L.length)body=`<p class="small" style="opacity:.85">Nobody who's signed in is playing a computer bot right now. The list checks again every few seconds.</p>`;
+  else body=`<ul class="modlist">${L.map(g=>{const md=modeById(g.mode||'casual');
+    return`<li><span class="ml-t"><b>${esc(g.name||'Player')}</b>${g.myR?` <small>${g.myR}</small>`:''} vs <b>${esc(g.bot)}</b>${g.botR?` <small>${g.botR}</small>`:''}
+      <small class="ml-s">${esc(md.name)}${md.t?' '+esc(md.sub):''} · move ${Math.floor((g.plies||0)/2)+1}${g.by?` · ${g.by==='you'?'you\'re playing this bot':esc(g.by)+' is playing this bot'}`:''}</small></span>
+      <button class="btn sm pri" data-a="mod-join" data-v="${esc(g.uid)}" data-n="${esc(g.name||'Player')}" data-b="${esc(g.bot)}"${g.by&&g.by!=='you'?' disabled':''}>${g.by==='you'?'Rejoin':'Play as bot'}</button></li>`;}).join('')}</ul>`;
+  return`<div style="padding:12px;border-radius:12px;border:1px solid rgba(255,210,63,.45)">
+    <p style="margin:0 0 6px"><b>Play as the bot</b></p>
+    <p class="small" style="margin:0 0 12px">Signed-in players in a game against a computer bot right now. Online games aren't listed. Join one to make the bot's moves and talk as the bot. A yellow box shows where the bot would have moved. If you leave early, the bot goes back to playing on its own. These games are left out of the fair play check.</p>
+    ${body}<div class="btns" style="grid-template-columns:1fr;margin-top:10px"><button class="btn" data-a="mod-reload">Refresh</button></div></div>`;
+}
+async function modLoad(){
+  if(MOD.busy)return;MOD.busy=true;
+  try{const r=await window.ChessCoach.social('modLive');MOD.list=r.games||[];MOD.err=null;}
+  catch(e){MOD.err=String(e&&e.message||e).includes('403')?'This account isn\'t an admin.':'Couldn\'t load the games. Check your connection.';}
+  MOD.busy=false;if(homeOpen()&&HOME.view==='mod'&&HOME.modTab==='fun')renderHome();
+}
+setInterval(()=>{if(homeOpen()&&HOME.view==='mod'&&HOME.modTab==='fun'&&!document.hidden)modLoad();},5000);
+/* admin side: the takeover runs on the watch-live board, sitting on the bot's side */
+async function ctlJoin(uid,name,bot,btn){
+  if(gameInProgress()&&!confirm('Leave your current game to play as this bot?'))return;
+  if(btn){btn.disabled=true;btn.textContent='Joining…';}
+  try{await window.ChessCoach.social('ctlStart',{to:uid});}
+  catch(e){const m=String(e&&e.message||e);alert(m.includes('409')?'Another admin is already playing this bot.':m.includes('404')?'That game just ended.':m.includes('403')?'Only admins can do this.':'Couldn\'t join. Check your connection and try again.');MOD.list=null;renderHome();modLoad();return;}
+  watchLive({uid,name,noAsk:true});
+  const W=S.spectate;if(!W||W.uid!==uid)return;
+  W.ctl={uid,bot,log:[],sent:null,sug:null,info:null,botTurn:false,key:''};
+  S.card={q:null,title:`Playing as ${esc(bot)}`,text:'Connecting to the game…'};ctlBar();render();
+}
+function ctlCan(){const W=S&&S.spectate,C=W&&W.ctl;return!!(C&&!W.ended&&!C.left&&C.botTurn&&!C.sent);}
+function ctlAfter(W,mv,changed){
+  const C=W.ctl;if(!C||C.done&&C.left)return;
+  const I=C.info||{},n=String(mv||'').split(' ').filter(Boolean).length,was=C.key,bot=C.side==='w'?'b':'w';
+  if(C.sent&&n>C.sent.ply)C.sent=null; // their game has played it
+  C.botTurn=!W.ended&&!!I.phb&&(G.w?'w':'b')===bot&&S.hist.length===n;
+  C.sug=C.botTurn&&I.ply===S.hist.length&&/^[a-h][1-8][a-h][1-8]/.test(I.sug||'')?{from:sqi(I.sug.slice(0,2)),to:sqi(I.sug.slice(2,4))}:null;
+  if(W.ended&&!C.done){C.done=true;window.ChessCoach.social('ctlEnd',{to:W.uid}).catch(()=>{});}
+  C.key=[C.botTurn,C.sug?C.sug.from+'-'+C.sug.to:'',C.sent?1:0,W.ended?1:0,S.hist.length,I.phb?1:0].join('|');
+  if(C.key===was&&!changed)return;
+  S.legal=C.botTurn&&!C.sent?legal(false):[];
+  if(!C.botTurn||C.sent){S.sel=null;S.targets=[];}
+  ctlCard(W);ctlBar();render();
+}
+function ctlCard(W){
+  const C=W.ctl,I=C.info||{},bot=esc(C.bot),them=esc(W.name);let title,text;
+  if(W.ended){title='Game over';text=`${them}'s game against ${bot} has finished. Use the arrows to look back through it, or leave to go back to the mod menu.`;}
+  else if(!I.phb){title=`Playing as ${bot}`;text=`Waiting for ${them}'s game to pick up the takeover. That takes up to 15 seconds. Until then ${bot} plays its own moves.`;}
+  else if(C.sent){title='Move sent';text=`Waiting for ${them}'s game to play it.`;}
+  else if(C.botTurn){title=`Your move as ${bot}`;text=C.sug?`Move one of ${bot}'s pieces. The yellow box shows where ${bot} would have moved.`:`Move one of ${bot}'s pieces. The yellow box shows up once ${bot} has picked its own move.`;}
+  else{title=`${them} is thinking`;text=`You're playing as ${bot}. Type in the box to talk as ${bot}.`;}
+  S.card={q:null,title,text};
+}
+function ctlSend(m){
+  const W=S.spectate,C=W&&W.ctl;if(!ctlCan())return;
+  const lm=legal(false),sn=san(m,lm),ply=S.hist.length,uci=mvTok(m);
+  C.sent={ply,uci};
+  make(m);S.hist.push({m,san:sn,snap:snapState(),chk:inCheck(G.w)?(G.w?G.kw:G.kb):-1});S.keys.push(posKey());S.last=m;
+  S.sel=null;S.targets=[];S.legal=[];S.note=null;C.botTurn=false;C.sug=null;
+  sfx(m.castle?'castle':m.promo?'promote':(m.cap||m.ep)?'capture':'move');
+  ctlCard(W);render();
+  window.ChessCoach.social('ctlMove',{to:C.uid,ply,mv:uci}).catch(()=>{
+    if(S.spectate!==W||!C.sent||C.sent.ply!==ply)return;
+    C.sent=null;resetPos();S.hist=[];S.keys=[];S.last=null;W.started=false;
+    const g=W.g||{};specApply(W,g.mv,g.st,1e9,true);C.key='';ctlAfter(W,g.mv,true);
+    frToast('Couldn\'t send your move. Check your connection and try again.');});
+}
+async function ctlSay(){
+  const W=S&&S.spectate,C=W&&W.ctl,inp=$('cbIn');if(!C||!inp)return;
+  const text=inp.value.replace(/\s+/g,' ').trim().slice(0,200);if(!text)return;
+  if(W.ended||C.done){frToast('The takeover has ended.');return;}
+  inp.value='';const item={text};C.log.push(item);ctlBar();
+  try{await window.ChessCoach.social('ctlSay',{to:C.uid,text});}catch(e){item.err=true;item.text=text+' (not sent)';ctlBar();}
+}
+function ctlLeave(){
+  const W=S&&S.spectate,C=W&&W.ctl;
+  if(C&&!C.done){C.done=true;window.ChessCoach.social('ctlEnd',{to:C.uid}).catch(()=>{});}
+  if(C)C.left=true;if(W)W.ended=true;S.legal=[];S.sel=null;S.targets=[];
+  ctlBar();HOME.modTab='fun';MOD.list=null;openHome('mod');modLoad();
+}
+function ctlLost(W,why){
+  const C=W.ctl;if(!C||C.done)return;C.done=true;W.ended=true;C.botTurn=false;S.legal=[];S.sel=null;S.targets=[];
+  S.card={q:null,title:'Takeover ended',text:why==='new-game'?`${esc(W.name)} started a new game, so the takeover ended.`:why==='taken'?'Another admin took over this bot.':`The takeover ended. ${esc(C.bot)} is playing on its own again.`};
+  ctlBar();render();
+}
+function ctlBar(){
+  const W=S&&S.spectate,C=W&&W.ctl,on=!!(C&&!C.left);let el=$('ctlBar');
+  if(!el){if(!on)return;el=document.createElement('div');el.id='ctlBar';el.className='ctlbar';
+    el.innerHTML=`<div class="cb-h"><b id="cbBot"></b><small id="cbSub"></small></div><div id="cbLog" class="cb-log"></div>
+      <form id="cbForm" class="cb-f"><input id="cbIn" maxlength="200" placeholder="Talk as the bot…" autocomplete="off" aria-label="Message as the bot"><button class="btn sm pri" type="submit">Send</button></form>
+      <button class="btn sm" type="button" id="cbLeave"></button>`;
+    document.body.appendChild(el);$('cbForm').onsubmit=e=>{e.preventDefault();ctlSay();};$('cbLeave').onclick=ctlLeave;}
+  el.classList.toggle('on',on);if(!on)return;
+  $('cbBot').textContent='Playing as '+C.bot;$('cbSub').textContent=`vs ${W.name}`+(W.ended?' · takeover over':'');
+  $('cbLeave').textContent=W.ended?'Back to the mod menu':'Leave (the bot plays on)';
+  const lg=$('cbLog');lg.innerHTML=C.log.map(x=>`<div class="cb-m${x.err?' err':''}">${esc(x.text)}</div>`).join('');lg.scrollTop=lg.scrollHeight;
+}
+setInterval(()=>{const el=$('ctlBar');if(el&&el.classList.contains('on')&&!(S&&S.spectate&&S.spectate.ctl&&!S.spectate.ctl.left))el.classList.remove('on');},1000); // a new game hides it
+/* player side: your own game finds out from the live-sharing reply that an admin is playing its bot */
+const CTL={on:false,gid:0,t0:null,seen:0,started:null,wait:null,busy:false,fails:0};
+const mvTok=m=>sqn(m.from)+sqn(m.to)+(m.promo?String(m.promo).toLowerCase():'');
+function ctlActive(){return!!(CTL.on&&S&&S.gid===CTL.gid&&!S.over&&liveVsCpu());}
+function ctlOff(){CTL.on=false;const w=CTL.wait;CTL.wait=null;if(w)w.fallback();}
+function ctlWait(move,gid,tok,fallback){ // the bot picked `move`; the admin plays instead
+  CTL.wait={ply:S.hist.length,uci:mvTok(move),gid,tok,fallback:()=>{if(S.gid===gid&&S.aiTok===tok&&!S.over)fallback();}};
+  render();ctlPoll();
+}
+async function ctlPoll(){
+  if(!CTL.on||CTL.busy)return;
+  if(CTL.wait&&(S.gid!==CTL.wait.gid||S.aiTok!==CTL.wait.tok||S.over))CTL.wait=null;
+  if(!ctlActive()){ctlOff();return;}
+  CTL.busy=true;const w=CTL.wait;let r=null;
+  try{r=await window.ChessCoach.social('ctlMe',w?{t0:CTL.t0,ply:w.ply,sug:w.uci}:{t0:CTL.t0});}catch(e){}
+  CTL.busy=false;
+  if(!CTL.on)return;
+  if(!r){if(++CTL.fails>=8)ctlOff();return;} // can't reach the server for a while: the bot plays on
+  CTL.fails=0;
+  if(!r.on){ctlOff();return;}
+  if(S.gid!==CTL.gid)return;
+  if(r.started!==CTL.started){CTL.started=r.started;CTL.seen=0;}
+  for(const c of r.chat||[])if(c.i>CTL.seen){CTL.seen=c.i;S.chat={text:esc(c.text)};S.chatHold=S.hist.length;sfx('ui');render();}
+  if(w&&CTL.wait===w&&r.mv&&r.mply===w.ply){
+    CTL.wait=null;
+    if(S.gid!==w.gid||S.aiTok!==w.tok||S.over||S.hist.length!==w.ply)return;
+    const lm=legal(false),m=lm.find(x=>mvTok(x)===r.mv);
+    if(m)ctlPlay(m,lm,w);else w.fallback();
+  }
+}
+setInterval(()=>{if(CTL.on)ctlPoll();},1000);
+function ctlPlay(m,lm,w){
+  const sn=san(m,lm);
+  animateMove(m,650,()=>{
+    if(S.gid!==w.gid||S.aiTok!==w.tok||S.over)return;
+    doMove(m,sn,{ai:true});
+    S.chat={text:S.chat&&!S.chat.played?S.chat.text:null,played:sn,extra:m.cap?`took your ${pieceName(m.cap)}`:m.castle?'castled':null};
+    S.busy=false;beginHumanTurn();
   });
 }
 /* ================= DAILY STREAK: a move in any game, lesson, puzzle or trainer counts for the day ================= */
@@ -5438,7 +5622,6 @@ function lookHTML(){
   const mtb=x=>`<button class="lk-b${x.id===mt?' on':''}" data-a="look-menu" data-v="${x.id}"><span class="lk-mini lk-mt" style="background:${x.v[0]}"><i style="background:${x.v[1]}"></i><i style="background:${x.v[6]}"></i><i style="background:${x.v[2]}"></i><i style="background:${x.v[4]}"></i></span><small>${x.name}</small></button>`;
   const shb=x=>`<button class="lk-p${x.id===PIECE_SHAPE?' on':''}" data-a="look-shape" data-v="${x.id}"><span class="lk-ps" style="background:linear-gradient(90deg,${T.l} 50%,${T.d} 50%)">${PIECE_STYLE==='classic'?tintedSVG('wN',x.id)+tintedSVG('bK',x.id):styledSVG('wN',PIECE_STYLES.find(p=>p.id===PIECE_STYLE),true,x.id)+styledSVG('bK',PIECE_STYLES.find(p=>p.id===PIECE_STYLE),true,x.id)}</span><small>${x.name}</small></button>`;
   return`${vhead('Settings')}
-    ${FPA.admin?fpAdminHTML():''}
     <p class="lead">Pick how Knightfall looks. It's saved on this device.</p>
     <h4 class="fr-sec">Menu theme</h4><div class="lk-grid">${MENU_THEMES.filter(skHas).map(mtb).join('')}</div>
     <h4 class="fr-sec">Preview</h4>
@@ -5643,17 +5826,20 @@ setInterval(()=>{
 let LIVE_PUSH={key:'',t:0,busy:false};
 setInterval(()=>{
   const CCx=window.ChessCoach,A=CCx.authInfo?CCx.authInfo():null;
-  const vsCpu=!!(S&&S.bot&&!S.net&&!S.ghost&&!S.local&&!S.tut&&!S.spectate&&S.bot.id!=='friend'&&!S.bot.levy&&!(S.over&&S.over.type==='review'));
+  const vsCpu=liveVsCpu();
   if(!CCx.livePost||!A||!A.user||A.user.anon||!S||!S.mode||!(S.net||S.ghost||vsCpu)||!S.hist||LIVE_PUSH.busy)return;
   if(!S.liveT0||S.liveGid!==S.gid){S.liveGid=S.gid;S.liveT0=Date.now();}
   const over=S.over&&S.over.type!=='review'?{winner:S.over.winner||null,type:S.over.type}:null;
   const key=S.gid+':'+S.hist.length+':'+(over?1:0);
   if(over&&LIVE_PUSH.key===key)return; // the finished game was already sent
   if(key===LIVE_PUSH.key&&Date.now()-LIVE_PUSH.t<15000)return;
-  LIVE_PUSH.busy=true;
-  CCx.livePost({name:myNetName(),side:S.human,opp:vsCpu?S.bot.name+' (bot)':S.ghost?S.bot.name:(NET.peer||'Opponent'),oppR:vsCpu?(S.bot.show!=null?S.bot.show:S.bot.elo):onlineOppR(),myR:store.get('rating',800),mode:S.mode.id,mv:encMoves(),st:encStart(),over,t0:S.liveT0,online:!!(S.net||S.ghost),rated:!!((S.net||S.ghost)&&!S.friendly&&!fpSusp()),help:vsCpu?!!(S.takebacks||S.bot.coachGame||S.bot.id==='coachbot'):undefined,hp:S.hist.reduce((a,h,i)=>(h.hm&&a.push(i),a),[])})
-    .then(()=>{LIVE_PUSH.key=key;LIVE_PUSH.t=Date.now();}).catch(()=>{}).finally(()=>{LIVE_PUSH.busy=false;});
+  LIVE_PUSH.busy=true;const pg=S.gid,pt0=S.liveT0;
+  CCx.livePost({name:myNetName(),side:S.human,opp:vsCpu?S.bot.name+' (bot)':S.ghost?S.bot.name:(NET.peer||'Opponent'),oppR:vsCpu?(S.bot.show!=null?S.bot.show:S.bot.elo):onlineOppR(),myR:store.get('rating',800),mode:S.mode.id,mv:encMoves(),st:encStart(),over,t0:S.liveT0,online:!!(S.net||S.ghost),rated:!!((S.net||S.ghost)&&!S.friendly&&!fpSusp()),help:vsCpu?!!(S.takebacks||S.bot.coachGame||S.bot.id==='coachbot'||S.ctlUsed):undefined,hp:S.hist.reduce((a,h,i)=>(h.hm&&a.push(i),a),[])})
+    .then(r=>{LIVE_PUSH.key=key;LIVE_PUSH.t=Date.now();
+      if(r&&r.ctl&&vsCpu&&S.gid===pg&&S.liveT0===pt0&&!S.over&&!(CTL.on&&CTL.gid===pg)){CTL.on=true;CTL.gid=pg;CTL.t0=pt0;CTL.seen=0;CTL.fails=0;S.ctlUsed=true;ctlPoll();}})
+    .catch(()=>{}).finally(()=>{LIVE_PUSH.busy=false;});
 },1500);
+function liveVsCpu(){return!!(S&&S.bot&&!S.net&&!S.ghost&&!S.local&&!S.tut&&!S.spectate&&S.bot.id!=='friend'&&!S.bot.levy&&!(S.over&&S.over.type==='review'));}
 
 $('oppWho').addEventListener('click',()=>{if(S.ghost&&S.bot)openProfile(S.bot.rid||{name:S.bot.name,base:S.bot.elo});});
 /* ================= LEARN: tutorial lessons with the coach ================= */
@@ -6319,7 +6505,7 @@ if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.ser
 
 <script type="module">
 // Google sign-in: your rating and game record follow your Google account across devices.
-import {signIn,signInUser,authMsg,saveAccountProgress,saveProgress,progressOf,fetchOldProgress,markOldProgressDone,mountAccount,onAuth,loadPlayer,savePlayer,recordChessGame,publishLeaderboard,fetchLeaderboard,publishHistory,fetchHistory,livePost,liveList,liveGet,social,state,myUid,onlineCreate,onlineJoin,onlineFindPublic,onlineSend,onlinePing,onlineClose,onlineWatch} from '../auth.js?v=fb5';
+import {signIn,signInUser,authMsg,saveAccountProgress,saveProgress,progressOf,fetchOldProgress,markOldProgressDone,mountAccount,onAuth,loadPlayer,savePlayer,recordChessGame,publishLeaderboard,fetchLeaderboard,publishHistory,fetchHistory,livePost,liveList,liveGet,social,state,myUid,onlineCreate,onlineJoin,onlineFindPublic,onlineSend,onlinePing,onlineClose,onlineWatch} from '../auth.js?v=fb6';
 const CC=window.ChessCoach;let chess=null;
 CC.authInfo=()=>({configured:state.configured,user:state.user});
 CC.dbReady=()=>state.ready&&!state.error;
@@ -6402,7 +6588,7 @@ window.crownSync=()=>{clearTimeout(crownT);crownT=setTimeout(()=>{if(state.user&
 async function fpCheck(uid){ // suspended from rated games while a moderator reviews this account?
   let r;try{r=await social('fpMe',{crowns:crownReport()});}catch(e){return;}
   if(!r||!state.user||state.user.uid!==uid)return;
-  if(!!r.admin!==FPA.admin){FPA.admin=!!r.admin;if(HOME.view==='look')renderHome();}
+  if(!!r.admin!==FPA.admin){FPA.admin=!!r.admin;if(document.getElementById('home').classList.contains('on')&&(HOME.view==='main'||HOME.view==='mod'))renderHome();}
   if('ban' in r&&window.banSync)window.banSync(uid,r.ban);
   const k='cc_u_'+uid+'_fpSusp',was=localStorage.getItem(k),now=r.susp?String(r.susp):null;
   try{if(now)localStorage.setItem(k,now);else localStorage.removeItem(k);}catch(e){}
@@ -6609,7 +6795,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-17c';
+const GAME_VERSION='2026-12-17d';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');

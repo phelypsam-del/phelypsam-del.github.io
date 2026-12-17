@@ -257,7 +257,8 @@ export async function livePost(g) {
   if (!u || u.isAnonymous || !state.user || state.user.anon) return false;
   const t = await u.getIdToken();
   const r = await fetch(`${ACCT_API}/live`, { method: 'POST', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: JSON.stringify({ ...g, name: state.user.name || g.name }), keepalive: true });
-  return r.ok;
+  if (!r.ok) return false;
+  return r.json().catch(() => ({ ok: true })); // { ok, ctl }: ctl = an admin is playing the bot in this game (mod menu)
 }
 // Friends, friend requests and challenges (kept on the accounts server)
 export async function social(op, body = {}) {
