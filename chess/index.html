@@ -420,6 +420,7 @@ body.trt-theme .sq .coord{color:rgba(255,245,225,.75);text-shadow:0 1px 2px #000
 .upd #updTxt b{color:var(--accent)}
 #tiOv{z-index:439}#tiOv .modal{text-align:center;border-color:#d9b44a}#tiOv .nbtag{display:inline-block;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#1d1b18;background:#d9b44a;border-radius:999px;padding:3px 10px;margin-bottom:8px}#tiOv h2{margin:0 0 8px}#tiOv .bdg{font-size:15px;padding:6px 9px;min-width:42px;text-align:center;flex:none}#tiOv .nbcard .ok{color:#7fd17f;font-weight:700}#tiOv .tiacts{display:flex;flex-direction:column;gap:8px}#tiOv .tiacts .btn{width:100%}
 #nbOv{z-index:440}#nbOv .modal{text-align:center;border-color:var(--accent)}#nbOv .nbtag{display:inline-block;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#1d1b18;background:var(--accent);border-radius:999px;padding:3px 10px;margin-bottom:8px}
+#mhOv{z-index:441}#mhOv .modal{text-align:center}#mhOv .nbtag{display:inline-block;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;padding:4px 12px;border-radius:999px;margin-bottom:8px}#mhOv h2{margin:0 0 12px}#mhOv .tiacts{display:flex;flex-direction:column;gap:8px}#mhOv .tiacts .btn{width:100%}
 #nbOv h2{margin:0 0 12px}.nblist{display:flex;flex-direction:column;gap:10px;max-height:60vh;overflow:auto;margin-bottom:12px}
 .nbcard{display:flex;gap:12px;align-items:center;text-align:left;padding:10px;border-radius:12px;border:1px solid var(--line);background:#302b26}
 .nbcard .av{width:64px;height:64px;flex:none}.nbcard .nbi{flex:1;min-width:0}.nbcard .nbi b{display:block;font-size:16px}.nbcard .nbi .e{color:var(--muted);font-weight:600;font-size:13px}.nbcard .nbi small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
@@ -1946,7 +1947,7 @@ function countryHTML(){
 const pickLine=(B,k)=>{const a=B.lines[k];return a[Math.floor(Math.random()*a.length)];};
 /* Settings save for everyone. Progress (rating, crowns, history, academy…) only saves for signed-in accounts, per account;
    a player who isn't signed in starts fresh every visit. */
-const PROGRESS_KEYS=['rating','history','crowns','peak','ratedGames','beatChuck','acad','tutDone','netPending','friends','openings','streak'];
+const PROGRESS_KEYS=['rating','history','crowns','peak','ratedGames','beatChuck','intro','acad','tutDone','netPending','friends','openings','streak'];
 const store={ns:null,mem:{},
   key(k){return PROGRESS_KEYS.includes(k)?(this.ns?'cc_u_'+this.ns+'_'+k:null):'cc_'+k;},
   get(k,d){const K=this.key(k);if(K==null)return k in this.mem?this.mem[k]:d;try{const v=localStorage.getItem(K);return v==null?d:JSON.parse(v);}catch(e){return d;}},
@@ -2120,6 +2121,8 @@ function endGame(res){
   S.ratingChange=null; // games against the computer never change your rating
   if(S.ghost&&S.bot.chuck&&res.winner===S.human&&!store.get('beatChuck',false)){store.set('beatChuck',true);try{window.ChessCoach.publishLB&&window.ChessCoach.publishLB();}catch(e){}
     setTimeout(()=>{S.card={q:null,title:ic('crown')+' You beat chuckisurmom!',text:`That's half the job. Get your rating past <b>${CHUCK.rating}</b> and the <b>GL</b> badge and the #1 spot are yours.`};render();},400);}
+  if(S.ghost&&S.bot.slayer&&res.winner===S.human&&!store.get('intro',false)){store.set('intro',true);
+    setTimeout(()=>{S.card={q:null,title:'You beat the unknown slayer!',text:'His intro is yours forever. From now on, when you start an online game, your opponent gets a black screen first: <b>'+esc(myNetName())+' arrives</b>.'};render();},400);}
   // online games (real or quick-match) are the rated ones
   if((S.net||S.ghost)&&!S.friendly&&!casualMode()&&!fpSusp()&&(res.type!=='abandon'||res.winner)&&S.hist.length>=2&&!S.rated){
     S.rated=true;S.ratingChange=rateOnline(score,res.type==='resign'&&score===0?2:1); // resigning costs double
@@ -5103,6 +5106,7 @@ setInterval(()=>{
   if(S.net&&!mine&&el>=IDLE_MS+IDLE_COUNT+5000)endGame({type:'idle',winner:S.human,them:true});
 },250);
 function netRecv(msg){
+  if(msg.t==='hi'&&msg.intro&&!S.introShown&&!S.over){S.introShown=true;const nm=String(msg.name||'opponent').slice(0,24);try{slayerArrive(()=>{},nm);}catch(e){}} // they won the intro
   if(msg.t==='hi'){NET.peer=msg.name||NET.peer;NET.peerCC=validCC(msg.cc);NET.peerTi=tiClean(msg.ti).join(',');if(msg.g){ONLINE.friendly=true;if(S.net)S.friendly=true;} // a guest on either side: not rated
    if(typeof msg.r==='number'){NET.peerRating=msg.r;REMOTE.elo=msg.r;}REMOTE.name=NET.peer;renderNet();if(S.net)render();}
   else if(msg.t==='start'){if(typeof ONLINE!=='undefined'){ONLINE.held=null;ONLINE.begun=true;}startNetGame(msg.color,msg.mode);}
@@ -6242,7 +6246,7 @@ function onlineWatchGame(){
     if(ONLINE.role==='host'&&!ONLINE.started&&d.guest){ // someone joined my game
       ONLINE.started=true;clearInterval(ONLINE.ping);clearTimeout(ONLINE.ghostT);
       Object.assign(NET,{peerCC:'',peerTi:'',peer:d.guestName||'Opponent',role:'host',open:true,myRematch:false,theirRematch:false,lastHostColor:ONLINE.myColor});
-      O.send(ONLINE.code,{t:'hi',name:myNetName(),cc:myCC(),ti:myTitles().join(','),r:store.get('rating',800),g:ONLINE.friendly?1:0,from:uid,id:Math.random().toString(36).slice(2)}).catch(()=>{});
+      O.send(ONLINE.code,{t:'hi',name:myNetName(),cc:myCC(),ti:myTitles().join(','),intro:store.get('intro',false)?1:0,r:store.get('rating',800),g:ONLINE.friendly?1:0,from:uid,id:Math.random().toString(36).slice(2)}).catch(()=>{});
       netOpts.mode=d.mode;startNetGame(ONLINE.myColor,d.mode);S.online=true;S.friendly=!!ONLINE.friendly;$('onlineOv').classList.remove('on');sfx('start');render();
     }
     const ev=d.events||[];
@@ -6298,9 +6302,9 @@ const SLAYER={name:'unknown slayer',col:'#6b5a3e'};
 function slayerRating(){return WORLD.slayerR||Math.max(1536,CHUCK.rating-20);}
 function slayerBot(){return ghostTemper({id:'ghost',ghost:true,slayer:true,rid:'slayer',name:SLAYER.name,elo:slayerRating(),col:REMOTE.col,tag:'Online player',sf:true,depth:4,noise:0,rand:0,book:1,
   think:[1500,4200],lines:QUIET_LINES},false);}
-function slayerArrive(done){ // black screen, then the arrival typed out letter by letter
-  const t=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),msg=t+' the unknown slayer arrives';
-  const ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;z-index:400;background:#000;display:flex;align-items:center;justify-content:center;padding:24px;opacity:1;transition:opacity .7s';
+function slayerArrive(done,who){ // black screen, then the arrival typed out letter by letter
+  const t=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),msg=t+' '+(who||'the unknown slayer')+' arrives';
+  const ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;z-index:1000;background:#000;display:flex;align-items:center;justify-content:center;padding:24px;opacity:1;transition:opacity .7s';
   const p=document.createElement('div');p.style.cssText='color:#e8e2d6;font:600 clamp(18px,5vw,30px)/1.4 "Courier New",ui-monospace,monospace;letter-spacing:.04em;text-align:center;min-height:1.4em';
   ov.appendChild(p);document.body.appendChild(ov);let i=0;
   setTimeout(function type(){p.textContent=msg.slice(0,++i)+(i<msg.length?'▌':'');if(i<msg.length)setTimeout(type,70+Math.random()*60);
@@ -6510,7 +6514,7 @@ async function p2pQuick(){
       {const conn=got;
         if(conn&&live()){P2P.conn=conn;ONLINE.started=true;ONLINE.stage='playing';ONLINE.role='guest';
           Object.assign(NET,{peerCC:'',peerTi:'',peer:'Opponent',role:'guest',open:true,myRematch:false,theirRematch:false});
-          netSend({t:'hi',name:myNetName(),cc:myCC(),ti:myTitles().join(','),r:store.get('rating',800),g:1});return;}
+          netSend({t:'hi',name:myNetName(),cc:myCC(),ti:myTitles().join(','),intro:store.get('intro',false)?1:0,r:store.get('rating',800),g:1});return;}
       }
       try{me.destroy();}catch(e){}P2P.peer=null;if(!live())return;
       // 2) nobody: wait in the first free slot for a while, then look again
@@ -6537,7 +6541,7 @@ async function p2pJoin(code){
     const t=setTimeout(()=>{if(ONLINE.stage==='joining'&&!ONLINE.started){ONLINE.err='Couldn\'t reach that game. Make sure the other device is still showing the code, then try again.';onlineStop(false);renderOnline();}},15000);
     conn.on('open',()=>{clearTimeout(t);ONLINE.started=true;ONLINE.stage='playing';
       Object.assign(NET,{peerCC:'',peerTi:'',peer:'Friend',role:'guest',open:true,myRematch:false,theirRematch:false});
-      netSend({t:'hi',name:myNetName(),cc:myCC(),ti:myTitles().join(','),r:store.get('rating',800),g:ONLINE.friendly?1:0});renderOnline();});
+      netSend({t:'hi',name:myNetName(),cc:myCC(),ti:myTitles().join(','),intro:store.get('intro',false)?1:0,r:store.get('rating',800),g:ONLINE.friendly?1:0});renderOnline();});
   }catch(e){p2pClose();ONLINE.p2p=false;ONLINE.err='Couldn\'t connect. Check your internet connection and try again.';ONLINE.stage='idle';renderOnline();}
 }
 async function onlineHost(pub){
@@ -6576,7 +6580,7 @@ function onlineBeginGuest(code,g){
   Object.assign(NET,{peerCC:'',peerTi:'',peer:g.hostName||'Opponent',role:'guest',open:true,myRematch:false,theirRematch:false});
   netOpts.mode=g.mode;startNetGame(mine,g.mode);S.online=true;S.friendly=!!ONLINE.friendly;
   $('onlineOv').classList.remove('on');onlineWatchGame();
-  OL().send(code,{t:'hi',name:myNetName(),cc:myCC(),ti:myTitles().join(','),r:store.get('rating',800),g:ONLINE.friendly?1:0,from:OL().uid(),id:Math.random().toString(36).slice(2)}).catch(()=>{});
+  OL().send(code,{t:'hi',name:myNetName(),cc:myCC(),ti:myTitles().join(','),intro:store.get('intro',false)?1:0,r:store.get('rating',800),g:ONLINE.friendly?1:0,from:OL().uid(),id:Math.random().toString(36).slice(2)}).catch(()=>{});
   render();
 }
 function openOnline(code){
@@ -6726,7 +6730,7 @@ function invBegin(){ // start the friend game now
   if(invHold.title){document.title=invHold.title;invHold.title=null;}
   document.querySelectorAll('.overlay.on').forEach(o=>o.classList.remove('on'));
   const color=ONLINE.myColor,mode=ONLINE.invMode||ONLINE.mode;ONLINE.mode=mode;
-  netSend({t:'hi',name:myNetName(),cc:myCC(),ti:myTitles().join(','),r:store.get('rating',800),g:ONLINE.friendly?1:0});
+  netSend({t:'hi',name:myNetName(),cc:myCC(),ti:myTitles().join(','),intro:store.get('intro',false)?1:0,r:store.get('rating',800),g:ONLINE.friendly?1:0});
   netOpts.mode=mode;netSend({t:'start',color:color==='w'?'b':'w',mode});
   startNetGame(color,mode);sfx('start');render();invUI();
 }
@@ -6769,7 +6773,7 @@ function mergeOldProgress(o){ // keep the best of both: more crowns, every game,
   const nowR=g('ratedGames',0)||0,oldR=o.ratedGames||0;
   if(typeof o.rating==='number'&&(oldR>nowR||(nowR===0&&(g('rating',800)===800))))store.set('rating',o.rating);
   store.set('ratedGames',Math.max(nowR,oldR));store.set('peak',Math.max(g('peak',0)||0,o.peak||0,store.get('rating',800)));
-  if(o.beatChuck)store.set('beatChuck',true);if(o.tutDone)store.set('tutDone',true);
+  if(o.beatChuck)store.set('beatChuck',true);if(o.intro)store.set('intro',true);if(o.tutDone)store.set('tutDone',true);
   if(o.acad&&typeof o.acad==='object')store.set('acad',Object.assign({},o.acad,g('acad',{})||{}));
   if(o.openings&&typeof o.openings==='object'&&window.OTmerge)store.set('openings',window.OTmerge(o.openings,g('openings',null)));
   if(o.streak&&typeof o.streak==='object'&&window.SKmerge)store.set('streak',window.SKmerge(o.streak,g('streak',null)));
@@ -6784,7 +6788,7 @@ function mergeProgress(uid,R){ // this device's saved progress + the account's s
   if(lr>rr&&typeof L.rating==='number'){out.rating=L.rating;} // this device played rated games the saved copy doesn't have yet
   if(lr||rr)out.ratedGames=Math.max(lr,rr);
   if(L.peak!=null||R.peak!=null)out.peak=Math.max(num(L.peak,0),num(R.peak,0));
-  if(L.beatChuck)out.beatChuck=true;if(L.tutDone)out.tutDone=true;
+  if(L.beatChuck)out.beatChuck=true;if(L.intro||R.intro)out.intro=true;if(L.tutDone)out.tutDone=true;
   if(L.acad&&typeof L.acad==='object')out.acad=Object.assign({},L.acad,R.acad||{});
   if(L.openings&&typeof L.openings==='object'&&window.OTmerge)out.openings=window.OTmerge(L.openings,R.openings);
   if(L.streak&&typeof L.streak==='object'&&window.SKmerge)out.streak=window.SKmerge(L.streak,R.streak);
@@ -7039,6 +7043,11 @@ rebuild();
   <div class="modal"><div class="nbtag">New</div><h2 id="tiOvT">Titles are here!</h2><p id="tiOvSub" style="margin:-4px 0 12px;color:var(--muted);font-size:14px">Earn a title and it shows next to your name everywhere, and your opponents see a special intro when a game starts.</p><div class="nblist" id="tiList"></div>
     <div class="tiacts"><button class="btn pri" id="tiGo" type="button">See my titles</button><button class="btn nbclose" id="tiClose" type="button">Maybe later</button></div></div>
 </div>
+<div class="overlay" id="mhOv" role="dialog" aria-modal="true" aria-labelledby="mhOvT">
+  <div class="modal" style="border-color:#5a1d1d"><div class="nbtag" style="background:#8e2f2a;color:#fff">Event</div><h2 id="mhOvT">The Intro Manhunt</h2>
+    <p style="margin:-4px 0 12px;color:var(--muted);font-size:15px;line-height:1.5">A new intro has been given to a player at random. Everyone else has a <b style="color:#f2e9dc">2% chance</b> of getting them in a match. Whoever beats them gets their intro <b style="color:#f2e9dc">forever</b>.</p>
+    <div class="tiacts"><button class="btn pri" id="mhPrev" type="button">Preview the intro</button><button class="btn nbclose" id="mhClose" type="button">Got it</button></div></div>
+</div>
 <div class="overlay" id="nbOv" role="dialog" aria-modal="true" aria-labelledby="nbOvT">
   <div class="modal"><div class="nbtag">New</div><h2 id="nbOvT">New bot!</h2><div class="nblist" id="nbList"></div>
     <button class="btn nbclose" id="nbClose" type="button">Maybe later</button></div>
@@ -7048,7 +7057,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-17u';
+const GAME_VERSION='2026-12-17v';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
@@ -7115,6 +7124,18 @@ if(ls.get('cc_titlesSeen')!=='1'){
     };
     const t2=setInterval(()=>{if(tiBusy())return;clearInterval(t2);showTi();},1500);
   }
+}
+
+/* ---- once per player: the Intro Manhunt event (the unknown slayer's intro goes to whoever beats him) ---- */
+if(ls.get('cc_manhuntSeen')!=='1'){
+  const mhBusy=()=>{try{if(!homeOpen()&&gameInProgress())return true;}catch(e){}
+    return!![...document.querySelectorAll('.overlay.on')].some(o=>o.id!=='mhOv'&&o.id!=='setup')||!!document.getElementById('tiIntro');};
+  const showMh=()=>{const ov=document.getElementById('mhOv');
+    const close=()=>{ov.classList.remove('on');ls.set('cc_manhuntSeen','1');};
+    document.getElementById('mhClose').onclick=close;ov.onclick=e=>{if(e.target===ov)close();};
+    document.getElementById('mhPrev').onclick=()=>{ov.classList.remove('on');try{slayerArrive(()=>ov.classList.add('on'));}catch(e){ov.classList.add('on');}};
+    ov.classList.add('on');};
+  const t3=setInterval(()=>{if(mhBusy())return;clearInterval(t3);showMh();},1800);
 }
 
 /* ---- while the page is open: is a newer version live? ---- */
