@@ -2346,9 +2346,11 @@ function beginHumanTurn(){
   const g=S.gid;
   setTimeout(()=>{if(S.gid===g&&!S.coach&&!S.over&&humanTurn()){analyze();coachPointer();render();}},30);
 }
+// computer bots in bullet never lose on time: their clock stops just above zero
+const cpuNoFlag=side=>!!(S&&S.mode&&S.mode.id==='bullet'&&S.bot&&!S.net&&!S.ghost&&!S.local&&side!==S.human);
 function chargeClock(){
   const now=performance.now();
-  if(S.mode.t&&S.clockOn&&!S.over){S.clock[G.w?'w':'b']-=now-S.tickLast;}
+  if(S.mode.t&&S.clockOn&&!S.over){const sd=G.w?'w':'b';S.clock[sd]-=now-S.tickLast;if(cpuNoFlag(sd))S.clock[sd]=Math.max(S.clock[sd],100);}
   S.tickLast=now;
 }
 function doMove(m,sanStr,rec){
@@ -3199,7 +3201,7 @@ setInterval(()=>{
   chargeClock();
   const side=G.w?'w':'b';
   if(side===S.human&&S.clock[side]<10000&&S.clock[side]>0){const sec=Math.ceil(S.clock[side]/1000);if(sec!==S.lastTick){S.lastTick=sec;sfx('tick');}}
-  if(S.clock[side]<=0){
+  if(S.clock[side]<=0&&!cpuNoFlag(side)){
     S.clock[side]=0;
     const winner=side==='w'?'b':'w';
     const winnerHasMaterial=G.b.some(p=>p&&up(p)!=='K'&&(isW(p)===(winner==='w')));
@@ -6968,7 +6970,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-17m';
+const GAME_VERSION='2026-12-17n';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
