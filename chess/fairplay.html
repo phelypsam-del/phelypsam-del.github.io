@@ -32,6 +32,11 @@ tr.click{cursor:pointer}tr.click:hover{background:var(--panel2)}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .mv{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
 .bad{color:var(--red)}.ok{color:var(--green)}
+dialog.bd{background:var(--panel);color:var(--text);border:1px solid #8e2f2a;border-radius:14px;padding:18px;max-width:440px;width:calc(100% - 24px)}
+dialog.bd::backdrop{background:rgba(0,0,0,.6)}
+.fld{width:100%;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:#1c1a17;color:inherit;font:inherit}
+.seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 12px}.seg button.on{border-color:var(--accent);color:var(--accent)}
+.btn.red{background:#8e2f2a;border-color:#8e2f2a}
 #msg{padding:12px;border-radius:10px;background:var(--panel2);border:1px solid var(--line)}
 </style>
 </head>
@@ -51,6 +56,10 @@ const num = v => v == null ? '–' : Math.round(v);
 const LV = ['Normal', 'Possible', 'Likely cheating'];
 const lvTag = l => `<span class="tag l${l || 0}">${LV[l || 0]}</span>`;
 const spTag = p => p.susp ? '<span class="tag" style="background:#5a1f1a;color:#ffd0c8">Suspended from rated games</span>' : '';
+let bans = {}; // uid -> active suspension or ban (from all online play)
+const banWhen = b => b.permanent ? 'for good' : 'until ' + new Date(b.until).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const bnTag = p => { const b = bans[p.uid]; return b ? `<span class="tag" style="background:#3a1512;color:#ffb3a6;border:1px solid #8e2f2a">${b.permanent ? 'Banned for good' : 'Suspended from online play'}</span>` : ''; };
+async function loadBans() { try { const r = await social('banList'); bans = {}; (r.bans || []).filter(b => b.active).forEach(b => { if (!bans[b.uid]) bans[b.uid] = b; }); } catch (e) {} }
 const rvTag = r => r ? `<span class="tag rv">${r === 'cleared' ? 'You cleared them' : 'You marked: cheating'}</span>` : '';
 const mvStr = u => u ? u.slice(0, 2) + '-' + u.slice(2, 4) + (u[4] ? '=' + u[4].toUpperCase() : '') : '';
 mountAccount($('acct'));
@@ -61,7 +70,7 @@ async function load() {
   if (!state.ready) return msg('Loading…');
   if (!state.user || state.user.anon) return msg('Sign in (top right) with a moderator account to see the review.');
   if (loading) return; loading = true;
-  try { list = await social('fpList'); }
+  try { list = await social('fpList'); await loadBans(); }
   catch (e) { loading = false; return msg(String(e.message).includes('403') ? 'This account isn\'t a Knightfall moderator.' : 'Couldn\'t load the review. Check your connection and reload.'); }
   loading = false; $('msg').hidden = true; $('main').hidden = false; draw();
 }
@@ -81,7 +90,7 @@ function draw() {
 }
 function table(P) {
   return `<div class="card" style="padding:4px 8px;overflow-x:auto"><table><tr><th>Player</th><th>Rating</th><th>Verdict</th><th>Games checked</th><th>Engine-like games</th><th>Accuracy</th><th>Avg loss (usual)</th><th>Stockfish's first choice</th></tr>
-    ${P.map(p => `<tr class="click" data-uid="${esc(p.uid)}"><td><b>${esc(p.name || 'Player')}</b></td><td>${num(p.rating)}</td><td>${lvTag(p.level)} ${rvTag(p.review)} ${spTag(p)}</td><td>${p.games}</td>
+    ${P.map(p => `<tr class="click" data-uid="${esc(p.uid)}"><td><b>${esc(p.name || 'Player')}</b></td><td>${num(p.rating)}</td><td>${lvTag(p.level)} ${rvTag(p.review)} ${spTag(p)} ${bnTag(p)}</td><td>${p.games}</td>
       <td>${p.sus}${p.watch ? ` <span class="muted">(+${p.watch} very strong)</span>` : ''}</td><td>${num(p.acc)}</td><td>${num(p.acpl)} <span class="muted">(${p.expected})</span></td><td>${pct(p.t1)}</td></tr>`).join('')}</table></div>`;
 }
 async function drawPlayer() {
@@ -90,16 +99,54 @@ async function drawPlayer() {
   const G = view.games;
   $('main').innerHTML = `<div class="row" style="margin-bottom:10px"><button class="btn" id="back">← All players</button></div>
     <div class="card"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">${esc(p.name)} <span class="muted">${num(p.rating)}</span></h2>
-      <div style="margin-top:4px">${lvTag(p.level)} ${rvTag(p.review)} ${spTag(p)}</div></div>
+      <div style="margin-top:4px">${lvTag(p.level)} ${rvTag(p.review)} ${spTag(p)} ${bnTag(p)}</div></div>
       <div class="row"><button class="btn" data-mark="cleared">Mark as cleared</button><button class="btn" data-mark="cheating">Mark as cheating</button>${p.review ? '<button class="btn" data-mark="">Undo mark</button>' : ''}</div></div>
-      <p class="note" style="margin:10px 0 0">Mark as cleared lifts any suspension, so their online games count for rating again. Mark as cheating keeps them suspended from rated games (or suspends them). Nothing else happens to the player.</p></div>
+      <p class="note" style="margin:10px 0 0">Mark as cleared lifts any suspension, so their online games count for rating again. Mark as cheating keeps them suspended from rated games (or suspends them). Marking doesn't keep them out of online play. To do that, suspend or ban them below.</p></div>
+    <div class="card" style="border-color:#8e2f2a"><h2 style="margin:0 0 6px">Suspend or ban</h2>
+      ${bans[p.uid] ? `<p style="margin:0 0 8px"><b class="bad">${bans[p.uid].permanent ? 'Banned for good' : 'Suspended ' + esc(banWhen(bans[p.uid]))}</b><br><span class="note">Reason: ${esc(bans[p.uid].reason)}${bans[p.uid].crowns ? ' · crowns taken away' : ''}</span></p>` : `<p class="note" style="margin:0 0 8px">${p.review === 'cheating' ? 'You marked them as cheating. ' : ''}A suspension or ban keeps them out of all online play and shows them your reason. You can also take away their crowns.</p>`}
+      <div class="row"><button class="btn red" id="banOpen">${bans[p.uid] ? 'Change' : 'Suspend or ban'}</button>${bans[p.uid] ? '<button class="btn" id="banLift">Lift it</button>' : ''}</div></div>
     <div class="card" style="padding:4px 8px;overflow-x:auto"><table><tr><th>When</th><th>Opponent</th><th>Result</th><th>Verdict</th><th>Accuracy</th><th>Avg loss</th><th>First choice</th><th></th></tr>
     ${G.map(g => { const res = g.result && g.result.winner ? (g.result.winner === g.side ? 'Won' : 'Lost') : 'Draw';
       return `<tr class="click" data-gid="${g.id}"><td>${new Date(g.t0).toLocaleString()}</td><td>${esc(g.opp)} <span class="muted">${num(g.opp_r)}</span></td><td>${res}${g.result && g.result.type ? ' <span class="muted">(' + esc(g.result.type) + ')</span>' : ''}</td>
         <td>${g.analyzed ? lvTag(g.level) : '<span class="tag rv">Not checked yet</span>'}${g.why ? `<div class="note">${esc(g.why)}</div>` : ''}</td><td>${num(g.acc)}</td><td>${num(g.acpl)}</td><td>${g.t1n ? pct(g.t1) + ' <span class="muted">of ' + g.t1n + '</span>' : '–'}</td><td>›</td></tr>`; }).join('')}</table></div>`;
   $('back').onclick = () => { view.who = null; draw(); };
   $('main').querySelectorAll('[data-mark]').forEach(b => b.onclick = async () => { b.disabled = true; try { await social('fpMark', { to: p.uid, status: b.dataset.mark }); p.review = b.dataset.mark || null; p.susp = p.review === 'cleared' ? null : p.review === 'cheating' ? (p.susp || Date.now()) : (p.level === 2 ? Date.now() : null); } catch (e) { alert('Couldn\'t save that. Try again.'); } draw(); });
+  $('banOpen').onclick = () => banDialog(p);
+  if ($('banLift')) $('banLift').onclick = async () => { if (!confirm(`Lift the suspension or ban for ${p.name}? They can play online again right away. Crowns taken away with it don't come back.`)) return;
+    try { await social('banLift', { id: bans[p.uid].id }); delete bans[p.uid]; } catch (e) { alert('Couldn\'t lift it. Try again.'); } draw(); };
   $('main').querySelectorAll('[data-gid]').forEach(tr => tr.onclick = async () => { view.game = { id: +tr.dataset.gid }; draw(); window.scrollTo(0, 0); });
+}
+function banDialog(p) {
+  const d = document.createElement('dialog'); d.className = 'bd';
+  d.innerHTML = `<h2 style="margin:0 0 12px">Suspend or ban ${esc(p.name)}</h2>
+    <div class="seg" id="bdKind" style="margin-bottom:12px"><button data-v="s" class="on">Suspend</button><button data-v="p">Ban for good</button></div>
+    <div id="bdDaysRow" style="margin-bottom:12px"><label for="bdDays" style="display:block;margin-bottom:6px">Days suspended</label>
+      <div class="row"><input id="bdDays" class="fld" type="number" min="1" max="3650" step="1" value="3" style="width:90px"><div class="seg" id="bdQuick">${[1, 3, 7, 30].map(n => `<button data-d="${n}" class="${n === 3 ? 'on' : ''}">${n}</button>`).join('')}</div></div></div>
+    <label for="bdReason" style="display:block;margin-bottom:6px">Reason (${esc(p.name)} sees this)</label>
+    <textarea id="bdReason" class="fld" maxlength="300" rows="3" style="resize:vertical;margin-bottom:12px" placeholder="For example: cheating with an engine in online games">${p.review === 'cheating' ? 'Cheating in online games' : ''}</textarea>
+    <label style="display:flex;gap:8px;align-items:flex-start;margin-bottom:4px;cursor:pointer"><input type="checkbox" id="bdCrowns" style="margin-top:3px"> <span>Also take away all their crowns</span></label>
+    <p class="note" style="margin:0 0 12px">Crowns taken away don't come back if you lift it later. Crowns they win after this are kept.</p>
+    <p class="bad" id="bdErr" hidden style="margin:0 0 10px"></p>
+    <div class="row" style="justify-content:flex-end"><button class="btn" data-bd="cancel">Cancel</button><button class="btn red" data-bd="go">Suspend for 3 days</button></div>`;
+  document.body.appendChild(d); d.showModal(); d.addEventListener('close', () => d.remove());
+  let perm = false; const q = x => d.querySelector(x), days = () => parseInt(q('#bdDays').value, 10);
+  const upd = () => { q('#bdDaysRow').hidden = perm; const n = days(); q('[data-bd="go"]').textContent = perm ? 'Ban for good' : n >= 1 && n <= 3650 ? `Suspend for ${n} day${n === 1 ? '' : 's'}` : 'Suspend';
+    q('#bdQuick').querySelectorAll('button').forEach(x => x.classList.toggle('on', +x.dataset.d === n)); };
+  q('#bdDays').addEventListener('input', upd);
+  d.addEventListener('click', async e => {
+    const k = e.target.closest('#bdKind button'); if (k) { perm = k.dataset.v === 'p'; q('#bdKind').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === k)); upd(); return; }
+    const qd = e.target.closest('#bdQuick button'); if (qd) { q('#bdDays').value = qd.dataset.d; upd(); return; }
+    const a = e.target.closest('[data-bd]'); if (!a) return;
+    if (a.dataset.bd === 'cancel') return d.close();
+    const err = m => { q('#bdErr').textContent = m; q('#bdErr').hidden = false; };
+    const reason = q('#bdReason').value.trim(), n = days();
+    if (!perm && !(n >= 1 && n <= 3650)) return err('Pick a number of days from 1 to 3650.');
+    if (!reason) return err('Write a reason. The player sees it.');
+    a.disabled = true; a.textContent = 'Saving…';
+    try { const r = await social('banSet', { to: p.uid, toName: p.name, days: perm ? null : n, permanent: perm, reason, crowns: q('#bdCrowns').checked });
+      bans[p.uid] = { ...r.ban, uid: p.uid, name: p.name }; d.close(); draw(); }
+    catch (x) { a.disabled = false; upd(); err(String(x && x.message || x).includes('403') ? 'Only the admin account can do this, and admins can\'t be suspended.' : 'Couldn\'t save it. Check your connection and try again.'); }
+  });
 }
 async function drawGame() {
   if (!view.game.data) { $('main').innerHTML = '<div class="card">Loading game…</div>'; try { view.game.data = (await social('fpGame', { id: view.game.id })).game; } catch (e) { view.game.data = null; } }

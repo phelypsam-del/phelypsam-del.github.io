@@ -4320,6 +4320,7 @@ async function loadWorld(force){
 }
 setInterval(()=>{if(homeOpen()&&HOME.view==='board'&&HOME.tab==='world')loadWorld(true);},12000); // keeps ratings and LIVE games fresh
 setTimeout(()=>loadWorld(),1500); // fetch real players early so the board is ready when opened
+$('home').addEventListener('input',e=>{if(e.target&&e.target.id==='fpaQ')fpaSearch(e.target.value);});
 $('home').addEventListener('click',e=>{
   const rg=e.target.closest('[data-rg]');
   if(rg){const g=gameHistory()[+rg.dataset.rg];if(g){const B=g.local?null:botById(g.bot),sd=g.side||'w';reviewRecord(g,g.local?null:{[sd]:meName(),[sd==='w'?'b':'w']:g.net||B.name});}return;}
@@ -4345,6 +4346,7 @@ $('home').addEventListener('click',e=>{
   else if(a==='look'){HOME.view='look';if(FPA.on)FPA.list=null;renderHome();}
   else if(a==='fpa-toggle'){FPA.on=!FPA.on;store.set('fpAdminOn',FPA.on);FPA.list=null;FPA.err=null;sfx('ui');renderHome();}
   else if(a==='fpa-reload'){FPA.list=null;FPA.err=null;renderHome();}
+  else if(a==='ban-open')banDialog(t.dataset.v,t.dataset.n||'Player');
   else if(a==='ban-lift'){const id=t.dataset.v;if(!confirm(`Lift the suspension or ban for ${t.dataset.n}? They can play online again right away. Crowns taken away with it don't come back.`))return;
     t.disabled=true;window.ChessCoach.social('banLift',{id:+id}).then(()=>{FPA.bans=(FPA.bans||[]).filter(b=>String(b.id)!==id);renderHome();}).catch(()=>{t.disabled=false;alert('Couldn\'t lift it. Try again.');});}
   else if(a==='fpa-lift'){const uid=t.dataset.v;if(!confirm(`Lift the suspension for ${t.dataset.n}? Their online games will count for rating again.`))return;
@@ -5223,17 +5225,36 @@ async function fpaLoad(){
   catch(e){FPA.err=String(e&&e.message||e).includes('403')?'This account isn\'t a moderator.':'Couldn\'t load suspended players. Check your connection.';}
   FPA.busy=false;if(HOME.view==='look')renderHome();
 }
+function fpaResHTML(){ // players matching the admin's search, each with a Suspend or ban button
+  const R=FPA.found;if(!FPA.q)return'';
+  if(R==='err')return`<div class="neterr">Couldn't search. Check your connection.</div>`;
+  if(!R)return`<p class="small">Searching…</p>`;
+  if(!R.length)return`<p class="small">No player with a username starting with “${esc(FPA.q)}”.</p>`;
+  return`<ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px">${R.map(p=>`<li style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,.05)">
+    <span style="flex:1;min-width:0"><b>${esc(p.name)}</b>${p.banned?' <small style="color:#f08a7a">suspended or banned now</small>':''}</span>
+    <button class="btn sm pri" data-a="ban-open" data-v="${esc(p.uid)}" data-n="${esc(p.name)}">${p.banned?'Change':'Suspend or ban'}</button></li>`).join('')}</ul>`;
+}
+let fpaT=0;
+function fpaSearch(q){
+  FPA.q=q.trim();FPA.found=null;clearTimeout(fpaT);const el=$('fpaRes');if(el)el.innerHTML=fpaResHTML();
+  if(!FPA.q)return;const mine=FPA.q;
+  fpaT=setTimeout(async()=>{let r;try{r=(await window.ChessCoach.social('banFind',{q:mine})).players||[];}catch(e){r='err';}
+    if(FPA.q!==mine)return;FPA.found=r;const el2=$('fpaRes');if(el2)el2.innerHTML=fpaResHTML();},300);
+}
 function fpAdminHTML(){
   const day=t=>{const d=new Date(t);return d.toLocaleDateString(undefined,{month:'short',day:'numeric'})+', '+d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});};
   let body='';
   if(FPA.on){
     if(!FPA.list&&!FPA.err&&!FPA.busy)setTimeout(fpaLoad,0);
-    body=FPA.err?`<div class="neterr">${esc(FPA.err)}</div>`:!FPA.list?`<p class="small">Loading suspended players…</p>`
-      :!FPA.list.length?`<p class="small">Nobody is suspended right now.</p>`
-      :`<ul style="list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:8px">${FPA.list.map(p=>`<li style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.05)">
+    body+=`<div style="margin:12px 0 4px"><label for="fpaQ" style="display:block;margin-bottom:6px"><b>Suspend or ban a player</b></label>
+      <input id="fpaQ" type="search" autocomplete="off" placeholder="Type their username" value="${esc(FPA.q||'')}" style="width:100%;box-sizing:border-box;padding:9px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.25);color:inherit;font:inherit">
+      <div id="fpaRes" style="margin-top:8px">${fpaResHTML()}</div></div>`;
+    body+=FPA.err?`<div class="neterr">${esc(FPA.err)}</div>`:!FPA.list?`<p class="small">Loading suspended players…</p>`
+      :!FPA.list.length?`<p class="small" style="margin:14px 0 0">Nobody is suspended from rated games for cheating right now.</p>`
+      :`<p class="small" style="margin:14px 0 0">Suspended from rated games for cheating:</p><ul style="list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:8px">${FPA.list.map(p=>`<li style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.05)">
         <span style="flex:1;min-width:0"><b>${esc(p.uname||p.name||'Player')}</b> <small style="opacity:.75">${p.rating!=null?Math.round(p.rating)+' rating · ':''}${p.review==='cheating'?'marked as cheating':'likely cheating'} · since ${day(p.susp)}</small></span>
         <button class="btn sm" data-a="fpa-lift" data-v="${esc(p.uid)}" data-n="${esc(p.uname||p.name||'this player')}">Lift</button></li>`).join('')}</ul>`;
-    if(FPA.list&&FPA.bans)body+=`<p class="small" style="margin:14px 0 0">Suspended or banned from online play:</p>`+(!FPA.bans.length?`<p class="small" style="opacity:.8">Nobody right now. To suspend or ban a player, open their profile from the leaderboard or your friends list.</p>`
+    if(FPA.list&&FPA.bans)body+=`<p class="small" style="margin:14px 0 0">Suspended or banned from online play:</p>`+(!FPA.bans.length?`<p class="small" style="opacity:.8">Nobody right now.</p>`
       :`<ul style="list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:8px">${FPA.bans.map(b=>`<li style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.05)">
         <span style="flex:1;min-width:0"><b>${esc(b.name)}</b> <small style="opacity:.75">${b.permanent?'banned for good':'suspended until '+esc(banWhen(b))} · ${esc(b.reason)}${b.crowns?' · crowns taken':''}</small></span>
         <button class="btn sm" data-a="ban-lift" data-v="${b.id}" data-n="${esc(b.name)}">Lift</button></li>`).join('')}</ul>`);
@@ -5241,7 +5262,7 @@ function fpAdminHTML(){
   }
   return`<h4 class="fr-sec">Admin mode</h4>
     <div style="padding:12px;border-radius:12px;border:1px solid rgba(240,138,122,.45);margin-bottom:14px">
-      <div style="display:flex;align-items:center;gap:10px"><span style="flex:1">Only moderators see this. ${FPA.on?'Players suspended from rated games:':'Turn it on to see suspended players.'}</span>
+      <div style="display:flex;align-items:center;gap:10px"><span style="flex:1">Only admins see this. ${FPA.on?'Suspend or ban players, and see who is suspended.':'Turn it on to suspend or ban players and see who is suspended.'}</span>
         <button class="btn sm${FPA.on?' pri':''}" data-a="fpa-toggle">${FPA.on?'On':'Off'}</button></div>${body}</div>`;
 }
 /* Suspend or ban a player from their profile (admin mode on). The server checks the account is an admin before saving anything. */
@@ -5296,7 +5317,7 @@ function banDialog(uid,name){
     a.disabled=true;a.textContent='Saving…';
     try{const r=await window.ChessCoach.social('banSet',{to:uid,toName:name,days:perm?null:n,permanent:perm,reason,crowns:q('#bdCrowns').checked});
       ov.remove();frToast(r.ban&&r.ban.permanent?`<b>${esc(name)}</b> is banned from online play for good.`:`<b>${esc(name)}</b> is suspended from online play until ${esc(banWhen(r.ban))}.`);
-      FPA.list=null;admLoad(uid,name);
+      FPA.list=null;FPA.found=null;if(FPA.q)fpaSearch(FPA.q);admLoad(uid,name);if(HOME.view==='look')renderHome();
     }catch(x){a.disabled=false;upd();err(String(x&&x.message||x).includes('403')?'Only the admin account can do this, and admins can\'t be suspended.':'Couldn\'t save it. Check your connection and try again.');}
   });
 }
@@ -6561,7 +6582,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-17a';
+const GAME_VERSION='2026-12-17b';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');

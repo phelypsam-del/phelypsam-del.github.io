@@ -307,8 +307,14 @@ export default {
           const r = await env.DB.prepare('SELECT susp FROM fp_players WHERE uid=?').bind(me).first();
           return json(req, { susp: r && r.susp ? r.susp : null, admin: await fpAdmin(env, me), ban: banOut(await activeBan(env, me, now)) });
         }
-        if (op === 'banSet' || op === 'banLift' || op === 'banList') { // suspensions and bans: only the admin (fp_admins), checked here on the server
+        if (op === 'banSet' || op === 'banLift' || op === 'banList' || op === 'banFind') { // suspensions and bans: only the admin (fp_admins), checked here on the server
           if (!(await fpAdmin(env, me))) return err(req, 'not-admin', 403);
+          if (op === 'banFind') { // find players by username so the admin can suspend anyone, not only players on the leaderboard
+            const q = String(b.q == null ? '' : b.q).toLowerCase().replace(/[%_\\]/g, '').trim().slice(0, 24);
+            if (!q) return json(req, { players: [] });
+            const { results } = await env.DB.prepare("SELECT u.uid, u.name, (SELECT COUNT(*) FROM bans x WHERE x.uid=u.uid AND x.lifted IS NULL AND (x.until IS NULL OR x.until>?)) banned FROM usernames u WHERE u.lower LIKE ? ORDER BY (u.lower=?) DESC, u.lower LIMIT 12").bind(now, q + '%', q).all();
+            return json(req, { players: results.map(r => ({ uid: r.uid, name: r.name, banned: !!r.banned, admin: false })) });
+          }
           if (op === 'banList') { // every ban, or one player's (to)
             const { results } = await env.DB.prepare("SELECT b.*, (SELECT name FROM usernames WHERE uid=b.uid) uname FROM bans b WHERE ?='' OR b.uid=? ORDER BY b.id DESC LIMIT 200").bind(to, to).all();
             return json(req, { bans: results.map(r => ({ ...banOut(r), uid: r.uid, name: r.uname || r.name || 'Player', lifted: r.lifted || null, active: !r.lifted && (r.until == null || r.until > now) })), now });
