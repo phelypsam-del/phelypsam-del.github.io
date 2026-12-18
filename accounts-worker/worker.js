@@ -229,6 +229,22 @@ async function introGet(env, now) {
   if (r.kind === 'player' && now - (r.active || r.since) > INTRO_IDLE) return introRandom(env, now, r);
   return r;
 }
+// ---- World Champion: one holder (table champ, one row k=1). Claimed when empty by a player with every title; taken by a
+// player with BM, SM and GM who beats the champion in a rated online game (the champion's own game reports the loss, with
+// the winner's uid). Lost after 7 days without a rated online game. Weekly activity per player is kept in act(uid,last).
+const CHAMP_IDLE = 7 * 864e5;
+async function champGet(env, now) {
+  const r = await env.DB.prepare('SELECT uid,name,since,active,lost_to,lost_at FROM champ WHERE k=1').first().catch(() => null);
+  if (!r || !r.uid) return null;
+  if (now - (r.active || r.since) > CHAMP_IDLE) { await env.DB.prepare('DELETE FROM champ WHERE k=1').run().catch(() => {}); return null; }
+  return r;
+}
+async function champSet(env, uid, name, now) {
+  await env.DB.prepare('INSERT INTO champ(k,uid,name,since,active,lost_to,lost_at) VALUES(1,?,?,?,?,NULL,NULL) ON CONFLICT(k) DO UPDATE SET uid=excluded.uid,name=excluded.name,since=excluded.since,active=excluded.active,lost_to=NULL,lost_at=NULL')
+    .bind(uid, name || '', now, now).run();
+  return { uid, name: name || '', since: now, active: now };
+}
+const champOut = c => (c ? { uid: c.uid, name: c.name, since: c.since, active: c.active } : null);
 const banOut = r => (r ? { id: r.id, reason: r.reason || '', created: r.created, until: r.until == null ? null : r.until, permanent: r.until == null, crowns: !!r.crowns } : null);
 
 export default {
@@ -346,6 +362,14 @@ export default {
           await env.DB.prepare('INSERT INTO fp_games(uid,name,t0,side,my_r,opp_r,opp,mode,mv,result,created,kind,hp,tm,fl) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(uid,t0) DO UPDATE SET mv=excluded.mv,result=excluded.result,hp=excluded.hp,tm=excluded.tm,fl=excluded.fl WHERE fp_games.analyzed IS NULL')
             .bind(claims.sub, g.name, t0, g.side, g.myR || 800, g.oppR, g.opp, g.mode, mv, JSON.stringify(over), now, vsBot ? 'bot' : 'online', hp, tm, fl).run().catch(e => console.error('fp queue', e));
         }
+        if (over && online && b.rated !== false && plies >= 10) { // a finished rated online game: counts as this week's activity
+          await env.DB.prepare('INSERT INTO act(uid,last) VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET last=excluded.last').bind(claims.sub, now).run().catch(() => {});
+          const ch = await champGet(env, now).catch(() => null);
+          if (ch && ch.uid === claims.sub) {
+            const lost = b.real === true && over.winner && over.winner !== g.side && /^[A-Za-z0-9_-]{6,128}$/.test(str(b.oppUid, 128));
+            await env.DB.prepare('UPDATE champ SET active=?, lost_to=?, lost_at=? WHERE k=1').bind(now, lost ? str(b.oppUid, 128) : ch.lost_to, lost ? now : ch.lost_at).run().catch(() => {});
+          }
+        }
         if (Math.random() < 0.05) await env.DB.prepare('DELETE FROM live WHERE updated<?').bind(now - 600e3).run();
         let ctl = false; // is an admin playing the bot in this game right now? (mod menu)
         if (!over && / \(bot\)$/.test(g.opp)) ctl = !!(await env.DB.prepare('SELECT 1 FROM ctl WHERE uid=? AND t0=? AND ahb>?').bind(claims.sub, g.t0, now - CTL_STALE).first().catch(() => null));
@@ -372,9 +396,11 @@ export default {
         hs.forEach(r => { hide[r.uid] = 0; });
         const on = await env.DB.prepare('SELECT uid FROM presence WHERE t>?').bind(Date.now() - 45e3).all().then(x => x.results.map(r => r.uid)).catch(() => []); // players whose game is open right now (green dot on the leaderboard)
         const intro = await introGet(env, Date.now()).catch(() => null); // who holds the intro right now
+        const champ = champOut(await champGet(env, Date.now()).catch(() => null)); // the World Champion
+        const act = Object.fromEntries((await env.DB.prepare('SELECT uid,last FROM act WHERE last>?').bind(Date.now() - 30 * 864e5).all().then(x => x.results).catch(() => [])).map(r => [r.uid, r.last]));
         const bmRank = {}; // the Bot Masters with the most checkmates against 2000+ bots get #1, #2 and #3 next to BM
         tr.filter(r => String(r.t || '').split(',').includes('BM') && (r.m2k || 0) > 0).sort((a, b) => b.m2k - a.m2k || a.updated - b.updated).slice(0, 3).forEach((r, i) => { bmRank[r.uid] = i + 1; });
-        return new Response(JSON.stringify({ map: Object.fromEntries(results.map(r => [r.uid, r.cc])), titles: Object.fromEntries(tr.map(r => [r.uid, r.t])), hide, on, intro, bmRank }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=20', ...cors(req) } });
+        return new Response(JSON.stringify({ map: Object.fromEntries(results.map(r => [r.uid, r.cc])), titles: Object.fromEntries(tr.map(r => [r.uid, r.t])), hide, on, intro, bmRank, champ, act }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=20', ...cors(req) } });
       }
       if (path === '/social' && req.method === 'POST') { // friends, friend requests and challenges between signed-in players
         const claims = await firebaseClaims(req);
@@ -589,6 +615,18 @@ export default {
             return json(req, { intro: await introSet(env, { kind: 'bot', id: str(b.bot, 40), name: str(b.botName, 24) }, now), lost: true });
           if (op === 'introActive' && cur.kind === 'player' && cur.id === me) { await env.DB.prepare('UPDATE intro SET active=? WHERE k=1').bind(now).run(); cur.active = now; }
           return json(req, { intro: cur });
+        }
+        if (op === 'champClaim') { // claim an empty World Champion title, or take it after beating the champion
+          const cur = await champGet(env, now);
+          if (cur && cur.uid === me) return json(req, { champ: champOut(cur), ok: true });
+          if (await activeBan(env, me, now)) return json(req, { champ: champOut(cur), ok: false, why: 'banned' });
+          const tr = await env.DB.prepare('SELECT t FROM titles WHERE uid=?').bind(me).first().catch(() => null);
+          const has = String((tr && tr.t) || '').split(','), cl = String(b.t || '').split(','); // BM / SM from the server, GM / GL as the game checked them on the leaderboard
+          if (!has.includes('BM') || !has.includes('SM') || !cl.includes('GM')) return json(req, { champ: champOut(cur), ok: false, why: 'titles' });
+          const u = await env.DB.prepare('SELECT name FROM usernames WHERE uid=?').bind(me).first();
+          if (!cur) { if (!cl.includes('GL')) return json(req, { champ: null, ok: false, why: 'gl' }); return json(req, { champ: champOut(await champSet(env, me, u ? u.name : name, now)), ok: true, claimed: true }); }
+          if (cur.lost_to === me && now - (cur.lost_at || 0) < 3600e3) return json(req, { champ: champOut(await champSet(env, me, u ? u.name : name, now)), ok: true, took: true });
+          return json(req, { champ: champOut(cur), ok: false, why: 'beat' });
         }
         if (op === 'titles') { // the titles only the player's own game can check (BM: beat every default bot, SM: beat every special bot rated 2000 or below)
           const t = String(b.t || '').split(',').filter((x, i, a) => (x === 'BM' || x === 'SM') && a.indexOf(x) === i).join(',');
