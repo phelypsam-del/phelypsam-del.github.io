@@ -4232,8 +4232,9 @@ function buildMenu(){
 }
 function seg(id){const el=$(id);el.onclick=e=>{const b=e.target.closest('button');if(!b||b.parentElement!==el)return;[...el.children].forEach(x=>x.classList.toggle('on',x===b));};}
 seg('sideSeg');seg('modeSeg');seg('botGrid');
+$('botGrid').addEventListener('click',e=>{if(e.target.closest('#cbPanel'))e.stopPropagation();}); // clicks inside the custom bot's settings don't pick a bot
 function syncMenu(){const f=$('botGrid').querySelector('.on');const fr=f&&f.dataset.v==='friend';$('sideOpt').hidden=fr;$('flipOpt').hidden=!fr;
-  const cb=!!(f&&f.dataset.v==='custom');$('cbPanel').hidden=!cb;if(cb)cbRender();}
+  const cb=!!(f&&f.dataset.v==='custom'),P=$('cbPanel');if(!P)return;if(cb&&!P.firstChild)cbRender();P.hidden=!cb;} // draw the settings once: redrawing on every click closed the Personality list
 function cbRender(){const c=cbCfg();
   $('cbPanel').innerHTML=`<label class="cbrow"><span>Name</span><input id="cbName" maxlength="20" value="${esc(c.name)}"></label>
     <label class="cbrow"><span>Rating <b id="cbEloV">${c.elo}</b></span><input id="cbElo" type="range" min="100" max="3000" step="50" value="${c.elo}"></label>
@@ -7672,7 +7673,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-18d';
+const GAME_VERSION='2026-12-18e';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
