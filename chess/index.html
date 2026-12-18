@@ -22,7 +22,7 @@
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "VideoGame", "name": "Knightfall", "alternateName": "Knightfall Chess", "description": "Free online chess in your browser: play bots from 400 to 3700+ Elo including Stockfish, play friends online or on one device, and learn with a chess coach and game review.", "url": "https://phelypsam-del.github.io/chess/", "image": "https://phelypsam-del.github.io/chess/preview.jpg", "genre": ["Chess", "Board game", "Strategy"], "gamePlatform": "Web browser", "applicationCategory": "Game", "operatingSystem": "Any", "playMode": ["SinglePlayer", "MultiPlayer"], "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Organization", "name": "Knightfall", "url": "https://phelypsam-del.github.io/chess/"}}</script>
 <meta name="theme-color" content="#141414">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=UnifrakturMaguntia&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&display=swap">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -441,8 +441,10 @@ body.trt-theme .sq .coord{color:rgba(255,245,225,.75);text-shadow:0 1px 2px #000
 .evnext .evq{flex:none;width:48px;height:48px;border-radius:12px;display:grid;place-items:center;font:800 26px/1 system-ui;color:#8b7f6c;background:#241f1a;border:1px solid #3a322a}
 .evnext small{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#8b7f6c}.evnext b{display:block;font-size:16px;margin:2px 0}.evnext span{font-size:13px;color:var(--muted)}
 /* Bot Master: green shimmering name, glowing green profile */
+.modal.bmmx{position:relative;overflow-x:hidden;background:#030803!important;border-color:#1f8f45!important}.modal.bmmx>.bmrain{position:absolute;left:0;top:0;width:100%;pointer-events:none;opacity:.45;border-radius:inherit;z-index:0}
+.modal.bmmx>*:not(.bmrain){position:relative;z-index:1}
 .bdg.intro{font:800 10px/1 system-ui;letter-spacing:.1em;color:#fff;background:#111;border:1px solid #e8e2d6;border-radius:6px;padding:3px 6px;margin-right:6px;vertical-align:middle}
-.bmname{font-family:"Gothic Cardinal","Cardinal","UnifrakturMaguntia",serif;font-weight:400;font-size:1.12em;letter-spacing:.02em;background:linear-gradient(90deg,#2ee06f,#b8ffcf,#1fbf5a,#7dffaa,#2ee06f);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:bmShine 3s linear infinite;text-shadow:none;filter:drop-shadow(0 0 6px rgba(46,224,111,.45))}
+.bmname{background:linear-gradient(90deg,#2ee06f,#b8ffcf,#1fbf5a,#7dffaa,#2ee06f);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:bmShine 3s linear infinite;text-shadow:none;filter:drop-shadow(0 0 6px rgba(46,224,111,.45))}
 @keyframes bmShine{to{background-position:300% 0}}
 .bmav{position:relative;display:inline-grid;place-items:center;flex:none;border-radius:50%;padding:3px;background:conic-gradient(from 0deg,#2ee06f,#b8ffcf,#14a84a,#7dffaa,#2ee06f);animation:bmSpin 2.6s linear infinite,bmGlow 2s ease-in-out infinite}
 .bmav>.av{position:relative;border-radius:50%;box-shadow:0 0 0 2px #10150f}.bmav>.av svg circle{fill:#1f6b3c}
@@ -5355,6 +5357,26 @@ const SIM_CACHE=(()=>{try{return JSON.parse(localStorage.getItem('cc_simGames')|
 function simSave(key,g){SIM_CACHE[key]=g;try{const ks=Object.keys(SIM_CACHE);if(ks.length>80)ks.slice(0,ks.length-80).forEach(k=>delete SIM_CACHE[k]);localStorage.setItem('cc_simGames',JSON.stringify(SIM_CACHE));}catch(e){}}
 // Bot Master holders get a green, animated name and profile (right now that's only lilkidknee)
 function isBMuid(uid){if(!uid)return false;try{if(uid===myAcctId())return myTitles().includes('BM');}catch(e){}return tiClean((WORLD.ti||{})[uid]).includes('BM');}
+// a Bot Master's profile card gets green Matrix rain behind it
+let BMX=null;
+function bmMatrix(on){
+  const M=$('profOv').querySelector('.modal');M.classList.toggle('bmmx',on);
+  if(BMX){cancelAnimationFrame(BMX.raf);BMX.cv.remove();BMX=null;}
+  if(!on)return;
+  const cv=document.createElement('canvas');cv.className='bmrain';M.prepend(cv);
+  const ctx=cv.getContext('2d'),dpr=Math.min(2,devicePixelRatio||1),FS=14;let W=0,H=0,cols=[],last=0;
+  const size=()=>{W=M.clientWidth;H=Math.max(M.scrollHeight,M.clientHeight);cv.width=W*dpr;cv.height=H*dpr;cv.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0);
+    const n=Math.ceil(W/FS);cols=Array.from({length:n},(_,i)=>cols[i]!=null?cols[i]:Math.random()*-H/FS);ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);};
+  size();
+  const tick=t=>{BMX.raf=requestAnimationFrame(tick);if(!$('profOv').classList.contains('on')){bmMatrix(false);return;}
+    if(t-last<55)return;last=t;
+    if(Math.abs(M.clientWidth-W)>2||Math.abs(Math.max(M.scrollHeight,M.clientHeight)-H)>2)size();
+    ctx.fillStyle='rgba(0,0,0,.09)';ctx.fillRect(0,0,W,H);ctx.font='700 '+FS+'px ui-monospace,Menlo,Consolas,monospace';
+    for(let i=0;i<cols.length;i++){const y=cols[i]*FS,ch=String(Math.floor(Math.random()*10));
+      ctx.fillStyle=Math.random()<.08?'#d9ffe6':'#2ee06f';ctx.fillText(ch,i*FS,y);
+      if(y>H&&Math.random()>.975)cols[i]=0;else cols[i]++;}};
+  BMX={cv,raf:requestAnimationFrame(tick)};
+}
 function openProfile(key){
   PMATCH=[];
   // key: roster id, 'chuck', 'me', or {real row}
@@ -5404,7 +5426,7 @@ function openProfile(key){
       <div class="pinfo"><span><small>Member since</small><b>${M.joined.toLocaleDateString(undefined,{month:'short',year:'numeric'})}</b></span><span><small>Favourite opening</small><b>${esc(M.fav)}</b></span><span><small>Plays mostly</small><b>${esc(md.name)}${md.t?' '+md.sub:''}</b></span></div>
       <h3>Recent matches</h3><ol class="pms">${ms.map(matchRow).join('')}</ol>`;
   }
-  PROF_KEY=key;$('profBody').innerHTML=h;$('profOv').classList.add('on');$('profOv').querySelector('.modal').scrollTop=0;
+  PROF_KEY=key;$('profBody').innerHTML=h;bmMatrix(key==='me'?myTitles().includes('BM'):!!(key&&key.uid&&isBMuid(key.uid)));$('profOv').classList.add('on');$('profOv').querySelector('.modal').scrollTop=0;
 }
 $('profOv').addEventListener('click',e=>{
   if(e.target===$('profOv')||e.target.closest('[data-p="close"]')){$('profOv').classList.remove('on');return;}
