@@ -452,6 +452,8 @@ body.trt-theme .sq .coord{color:rgba(255,245,225,.75);text-shadow:0 1px 2px #000
 .sgacts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.sgbtn{width:100%}
 #setup .setfoot{position:sticky;bottom:-22px;z-index:5;margin:8px -22px -22px;padding:12px 22px 16px;background:var(--panel);border-top:1px solid #3a322a;box-shadow:0 -10px 24px rgba(0,0,0,.45);backdrop-filter:blur(6px)}
 #setup .setfoot .opt{margin-bottom:10px}
+.keep{display:flex;flex-direction:column;gap:6px;margin:10px 0 2px}.keeprow{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;color:var(--muted);background:rgba(255,255,255,.04);border:1px solid #3a322a;border-radius:10px;padding:7px 10px}
+.keeprow b{color:#f1e9dc}.keeprow .keept{font-variant-numeric:tabular-nums;white-space:nowrap}.keeprow.soon{border-color:#8e2f2a;background:rgba(192,57,43,.12)}.keeprow.soon .keept{color:#ff8a76}
 .cbpanel{margin-top:10px;padding:12px 14px;border-radius:14px;background:#1d1a16;border:1px solid #5b7fa6;display:flex;flex-direction:column;gap:10px}
 .cbrow{display:flex;flex-direction:column;gap:6px;font-size:14px}.cbrow>span{display:flex;justify-content:space-between;color:var(--muted)}.cbrow>span b{color:#f1e9dc}
 .cbrow input:not([type]),.cbrow select{font:inherit;padding:9px 11px;border-radius:10px;border:1px solid #4a4036;background:#16130f;color:#f1e9dc}.cbrow input[type=range]{width:100%;accent-color:#5b7fa6}
@@ -4505,6 +4507,18 @@ function tiBadges(L){const s=new Set(L||[]),rk=L&&L.uid?(WORLD.bmRank||{})[L.uid
 const ACT_WEEK=7*864e5,ACT_START=Date.UTC(2026,11,18); // everyone starts the clock when this rule began
 function activeUid(uid){if(!uid)return false;let a=(WORLD.act||{})[uid]||0;if(uid===myAcctId())a=Math.max(a,store.get('lastOnlineRated',0));const now=Date.now();return a?now-a<ACT_WEEK:now<ACT_START+ACT_WEEK;}
 function champHolder(){if(WORLD.champ===undefined)WORLD.champ=store.get('worldChamp',null);const c=WORLD.champ;return c&&c.uid&&Date.now()-(c.active||c.since||0)<ACT_WEEK?c:null;}
+// what you'd lose for not playing, and how long you have: WC, GM, GL need a rated online match every 7 days, the intro a ranked game every 4
+function keepList(){
+  const me=myAcctId();if(!me)return[];const now=Date.now(),out=[],T=myTitles();
+  let a=Math.max((WORLD.act||{})[me]||0,store.get('lastOnlineRated',0));const wkEnd=(a||ACT_START)+ACT_WEEK;
+  const wk=['WC','GM','GL'].filter(t=>T.includes(t));
+  if(wk.length)out.push({what:wk.join(', '),end:wkEnd,how:'a rated online game'});
+  if(typeof hasIntro==='function'&&hasIntro()){const h=introHolder();out.push({what:'the intro',end:Math.max(h.active||h.since||0,store.get('lastOnlineRated',0))+4*864e5,how:'a ranked game'});}
+  return out.filter(x=>x.end>now);
+}
+function keepHTML(){const L=keepList();if(!L.length)return'';
+  return`<div class="keep">${L.map(x=>{const ms=x.end-Date.now(),soon=ms<864e5;return`<div class="keeprow${soon?' soon':''}"><span>Keep <b>${esc(x.what)}</b>: play ${x.how} within</span><b class="keept" data-end="${x.end}">${evLeft(x.end,true)}</b></div>`;}).join('')}</div>`;}
+setInterval(()=>{document.querySelectorAll('.keept[data-end]').forEach(el=>{const e=+el.dataset.end;el.textContent=evLeft(e,true);el.parentElement.classList.toggle('soon',e-Date.now()<864e5);});},30000);
 let WTOP={t:0,v:null};
 function worldTop(){if(Date.now()-WTOP.t>4000){try{WTOP.v=worldRows(WORLD.real).find(x=>!x.real||activeUid(x.uid))||null;}catch(e){WTOP.v=null;}WTOP.t=Date.now();}return WTOP.v;}
 function amTop(){const id=myAcctId(),t=worldTop();return!!(id&&t&&t.real&&t.uid===id);}
@@ -4577,7 +4591,7 @@ function renderHome(){
         <div class="pc-top">${meAvatar()}<div class="pc-id"><b>${esc(PROFILE&&PROFILE.name?PROFILE.name:'You')}${flagHTML(myCC())}${skBadge()}${tiBadges(myTitles())}</b>${rankBadge(r,true)}</div>
           <div class="pc-rt"><span>${r}</span><small>rating</small></div></div>
         <div class="prog"><div class="bar"><i style="width:${k.pct}%"></i></div>
-          <small>${k.next?`${k.next.at-r} points to <b>${k.next.name}</b>`:'Top rank reached. Long live the Grandmaster!'}</small></div>
+          <small>${k.next?`${k.next.at-r} points to <b>${k.next.name}</b>`:'Top rank reached. Long live the Grandmaster!'}</small></div>${keepHTML()}
         <div class="pc-stats">
           <div><b>${st.online}</b><small>online games</small></div>
           <div><b>${st.ow}<i>·</i>${st.ol}<i>·</i>${st.od}</b><small>W · L · D</small></div>
