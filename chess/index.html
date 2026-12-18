@@ -7353,7 +7353,7 @@ function mergeOldProgress(o){ // keep the best of both: more crowns, every game,
   try{window.ChessCoach.refreshHome&&window.ChessCoach.refreshHome();render();}catch(e){}
 }
 // one time (Dec 18 2026): everyone below 800 goes back up to 800
-function r800Fix(){try{if(store.get('r800fix',false))return;const r=store.get('rating',800);store.set('r800fix',true);if(typeof r==='number'&&r<800){store.set('rating',800);WTOP.t=0;}}catch(e){}}
+function r800Fix(){try{if(store.get('r800fix',false))return false;const r=store.get('rating',800);store.set('r800fix',true);if(typeof r==='number'&&r<800){store.set('rating',800);WTOP.t=0;return true;}}catch(e){}return false;}
 setTimeout(()=>{if(!myAcctId())r800Fix();},4000); // signed-in players get it when their account loads
 function mergeProgress(uid,R){ // this device's saved progress + the account's saved copy: keep the best of both
   const L={};PROGRESS_KEYS.forEach(k=>{try{const v=localStorage.getItem('cc_u_'+uid+'_'+k);if(v!=null)L[k]=JSON.parse(v);}catch(e){}});
@@ -7487,14 +7487,16 @@ onAuth(async st=>{
       try{if(typeof S!=='undefined'&&S.mode)render();}catch(e){}}
     fbReady=true;
     CC.applyPendingCrowns(false); // crowns from the Medieval King's board that arrived while this was loading
-    if(!(PD&&PD.r800fix)){store.set('r800fix',false);r800Fix();needSave=true;} // one time: below 800 goes back to 800
+    let bumped=false;if(!(PD&&PD.r800fix)){store.set('r800fix',false);bumped=r800Fix();needSave=true;} // one time: below 800 goes back to 800
     if(needSave)fbSave(); // first time, or this device had progress the saved copy was missing
     if(st.user.username&&!(d&&d.legacyDone)){ // a username account from the old system: bring its old progress in (once)
       try{const o=await fetchOldProgress();if(!state.user||state.user.uid!==uid0)return;
         if(o&&o.data)mergeOldProgress(o.data);
         await markOldProgressDone();fbSave();if(o&&o.data&&typeof o.data.rating==='number'&&chess)chess.rating=store.get('rating',800);}
       catch(e){console.warn('Could not bring in old progress',e);}}
+    const lbR=chess&&typeof chess.rating==='number'?chess.rating:null;if(lbR!=null&&lbR<800&&store.get('rating',800)>=800)bumped=true; // fixed earlier, but the leaderboard still had the old number
     if(PD&&typeof PD.rating==='number'){if(chess)chess.rating=store.get('rating',800);}
+    if(bumped){const rr=Math.max(800,store.get('rating',800));CC.setRating(rr);if(chess)chess.rating=rr;try{await savePlayer({chess:{rating:rr}});}catch(e){console.warn('800 fix',e);}try{publish();}catch(e){}CC.refreshHome&&CC.refreshHome();} // the leaderboard shows 800 too
     else if(chess&&typeof chess.rating==='number')CC.setRating(chess.rating);
     else{chess={rating:CC.getRating(),games:0,wins:0,losses:0,draws:0};await savePlayer({chess});}
     await applyResets(uid0);if(!state.user||state.user.uid!==uid0)return;
