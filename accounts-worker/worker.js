@@ -556,6 +556,29 @@ export default {
           else await env.DB.prepare('DELETE FROM countries WHERE uid=?').bind(me).run();
           return json(req, { ok: true });
         }
+        if (op === 'suggest') { // a signed-in player sends a suggestion (at most 5 a day)
+          const text = str(b.text, 1000).trim(), kind = ['bot', 'feature', 'bug', 'other'].includes(b.kind) ? b.kind : 'other';
+          if (text.length < 3) return err(req, 'too-short');
+          const day = await env.DB.prepare('SELECT count(*) n FROM suggestions WHERE uid=? AND created>?').bind(me, now - 864e5).first();
+          if (day && day.n >= 5) return err(req, 'too-many', 429);
+          const u = await env.DB.prepare('SELECT name FROM usernames WHERE uid=?').bind(me).first();
+          await env.DB.prepare("INSERT INTO suggestions(uid,name,kind,text,created,status) VALUES(?,?,?,?,?,'new')").bind(me, u ? u.name : name, kind, text, now).run();
+          return json(req, { ok: true });
+        }
+        if (op === 'suggMine') { // your own suggestions and what happened to them
+          const { results } = await env.DB.prepare('SELECT id,kind,text,created,status FROM suggestions WHERE uid=? ORDER BY created DESC LIMIT 20').bind(me).all();
+          return json(req, { list: results });
+        }
+        if (op === 'suggList' || op === 'suggSet') { // admins read and sort the suggestions
+          if (!(await fpAdmin(env, me))) return err(req, 'not-admin', 403);
+          if (op === 'suggSet') {
+            const id = parseInt(b.id) || 0, st = String(b.status || '');
+            if (st === 'delete') await env.DB.prepare('DELETE FROM suggestions WHERE id=?').bind(id).run();
+            else if (['new', 'seen', 'done', 'no'].includes(st)) await env.DB.prepare('UPDATE suggestions SET status=? WHERE id=?').bind(st, id).run();
+          }
+          const { results } = await env.DB.prepare("SELECT id,uid,name,kind,text,created,status FROM suggestions ORDER BY (status='new') DESC, created DESC LIMIT 200").all();
+          return json(req, { list: results });
+        }
         if (op === 'introWin' || op === 'introLose' || op === 'introActive') { // the intro changes hands (see introGet)
           const cur = await introGet(env, now);
           if (op === 'introWin' && cur.kind === 'bot' && str(b.hid, 64) === cur.id) { // you beat the bot holding it

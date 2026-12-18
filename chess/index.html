@@ -443,6 +443,13 @@ body.trt-theme .sq .coord{color:rgba(255,245,225,.75);text-shadow:0 1px 2px #000
 /* Bot Master: green shimmering name, glowing green profile */
 .modal.bmmx{position:relative;overflow-x:hidden;background:#030803!important;border-color:#1f8f45!important}.modal.bmmx>.bmrain{position:absolute;left:0;top:0;width:100%;pointer-events:none;opacity:.45;border-radius:inherit;z-index:0}
 .modal.bmmx>*:not(.bmrain){position:relative;z-index:1}
+.sgta{width:100%;box-sizing:border-box;font:inherit;font-size:15px;padding:12px;border-radius:12px;border:1px solid #4a4036;background:#16130f;color:#f1e9dc;resize:vertical;min-height:110px;outline:none}.sgta:focus{border-color:var(--accent)}
+.sgok{color:#7de0a6;font-weight:600;margin:6px 0}
+.sglist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}.sglist li{background:#221d18;border:1px solid #362e25;border-radius:12px;padding:10px 12px}.sglist li.new{border-color:#a37c2c}
+.sglist p{margin:6px 0 0;white-space:pre-wrap;word-break:break-word;font-size:14px}.sgtop{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sgtop small{margin-left:auto;color:var(--muted);font-size:12px}
+.sgk{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#cfc4b2;background:#2c261f;border-radius:999px;padding:3px 8px}
+.sgst{font-size:11px;font-weight:700;border-radius:999px;padding:3px 8px;background:#3a2f1a;color:#f2c75c}.sgst.seen{background:#1f2a36;color:#9cc4ef}.sgst.done{background:#173322;color:#7de0a6}.sgst.no{background:#2e1f1d;color:#e8a49a}
+.sgacts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.sgbtn{width:100%}
 .bdg .bmrk{font-style:normal;margin-left:3px;opacity:.9}
 .bdg.intro{font:800 10px/1 system-ui;letter-spacing:.1em;color:#fff;background:#111;border:1px solid #e8e2d6;border-radius:6px;padding:3px 6px;margin-right:6px;vertical-align:middle}
 .bmname{background:linear-gradient(90deg,#2ee06f,#b8ffcf,#1fbf5a,#7dffaa,#2ee06f);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:bmShine 3s linear infinite;text-shadow:none;filter:drop-shadow(0 0 6px rgba(46,224,111,.45))}
@@ -4404,6 +4411,7 @@ function renderHome(){
           <button class="hbtn sm" data-a="stats">${icon('B')}<span><b>Stats</b><small>${st.all?`${st.all} game${st.all>1?'s':''} played`:'Your history'}</small></span></button>
           <button class="hbtn sm" data-a="titles">${icon('K')}<span><b>Titles</b><small>${(()=>{const n=myTitles().length;return n?`${n} of ${TITLES.length} earned`:'BM, GL, GM and SM';})()}</small></span></button>
         </div>
+        <button class="hbtn sm sgbtn" data-a="suggest"><span class="hic lt">${SG_ICO}</span><span><b>Suggestions</b><small>Tell us what to add or fix</small></span></button>
         ${FPA.admin||FPA.ctl||FPA.fake?`<h4 class="mhead">${FPA.admin||FPA.fake?'Admin':'Mod'}</h4>
         <button class="hbtn modbtn" data-a="mod">${icon('R')}<span><b>Mod menu</b><small>${FPA.admin||FPA.fake&&!FPA.ctl?'Bans and suspensions · play as a bot · only admins see this':'Play as a bot · only mods see this'}</small></span></button>`:''}
       </nav>
@@ -4483,6 +4491,8 @@ function renderHome(){
     v.innerHTML=modHTML();
   }else if(HOME.view==='streak'){
     v.innerHTML=skHTML();
+  }else if(HOME.view==='suggest'){
+    v.innerHTML=sgHTML();if(!SG.mine&&!SG.busy)sgMine();
   }else if(HOME.view==='events'){
     v.innerHTML=eventsHTML();
   }else if(HOME.view==='titles'){
@@ -4609,7 +4619,10 @@ $('home').addEventListener('click',e=>{
   else if(a==='challenge')openSetup(t.dataset.bot);
   else if(a==='tiprev')tiIntro([t.dataset.t],PROFILE&&PROFILE.name?PROFILE.name:'You',true);
   else if(a==='worldRetry'){WORLD.err=null;loadWorld(true);}
-  else if(a==='board'||a==='stats'||a==='how'||a==='learn'||a==='basics'||a==='puzzles'||a==='titles'||a==='events')openHome(a);
+  else if(a==='board'||a==='stats'||a==='how'||a==='learn'||a==='basics'||a==='puzzles'||a==='titles'||a==='events'||a==='suggest')openHome(a);
+  else if(a==='sg-kind'){SG.kind=t.dataset.v;renderHome();}
+  else if(a==='sg-send')sgSend();
+  else if(a==='sgm')sgAdmin(t.dataset.id,t.dataset.v);
   else if(a==='playmenu'){HOME.playOpen=!HOME.playOpen;sfx('ui');renderHome();}
   else if(a==='evprev'){try{slayerArrive(()=>{},introHolderName()||undefined);}catch(e){}}
   else if(a==='evplay'){openOnline();}
@@ -4618,7 +4631,7 @@ $('home').addEventListener('click',e=>{
   else if(a==='look'){HOME.view='look';renderHome();}
   else if(a==='mod'){HOME.view='mod';if(!FPA.admin)HOME.modTab='fun';FPA.list=null;FPA.err=null;MOD.list=null;renderHome();if(HOME.modTab==='fun')modLoad();window.scrollTo&&window.scrollTo(0,0);}
   else if(a==='mod-fake'){sfx('ui');startGame('w','fakeblack','casual');}
-  else if(a==='mod-tab'){HOME.modTab=FPA.admin?t.dataset.v:'fun';sfx('ui');renderHome();if(HOME.modTab==='fun')modLoad();}
+  else if(a==='mod-tab'){HOME.modTab=FPA.admin?t.dataset.v:'fun';if(HOME.modTab==='sugg')SG.adm=null;sfx('ui');renderHome();if(HOME.modTab==='fun')modLoad();}
   else if(a==='mod-reload'){MOD.list=null;renderHome();modLoad();}
   else if(a==='mod-join')ctlJoin(t.dataset.v,t.dataset.n||'Player',t.dataset.b||'the bot',t);
   else if(a==='fpa-toggle'){FPA.on=!FPA.on;store.set('fpAdminOn',FPA.on);FPA.list=null;FPA.err=null;sfx('ui');renderHome();}
@@ -5688,6 +5701,39 @@ function banDialog(uid,name){
    game against the computer. The player's own game plays the admin's moves and shows the admin's messages as the bot's;
    if the admin leaves or goes quiet for 12 seconds, the bot plays on by itself. */
 const MOD={list:null,err:null,busy:false};
+/* ---- suggestions: players send ideas from the menu, admins read them in the mod menu ---- */
+const SG_ICO='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const SG={kind:'feature',msg:null,err:null,busy:false,mine:null,adm:null,admBusy:false};
+const SG_KINDS=[['bot','Bot idea'],['feature','Feature'],['bug','Bug'],['other','Other']];
+const SG_ST={new:['New',''],seen:['Seen','seen'],done:['Added ✓','done'],no:['Not planned','no']};
+const sgWhen=t=>new Date(t).toLocaleDateString([],{month:'short',day:'numeric'});
+function sgHTML(){
+  if(!myAcct())return vhead('Suggestions')+`<p class="lead">Sign in to send a suggestion. Admins read every one.</p><button class="btn pri" onclick="needSignIn()">Sign in</button>`;
+  const mine=SG.mine?SG.mine.length?`<h4 class="mhead">Your suggestions</h4><ul class="sglist">${SG.mine.map(x=>`<li><div class="sgtop"><span class="sgk">${esc((SG_KINDS.find(k=>k[0]===x.kind)||['','Other'])[1])}</span><span class="sgst ${(SG_ST[x.status]||SG_ST.new)[1]}">${(SG_ST[x.status]||SG_ST.new)[0]}</span><small>${sgWhen(x.created)}</small></div><p>${esc(x.text)}</p></li>`).join('')}</ul>`:'':'<p class="small">Loading your suggestions…</p>';
+  return vhead('Suggestions')+`<p class="lead">Got an idea for a new bot, a feature, or found a bug? Tell us. Admins read every suggestion.</p>
+    <div class="seg sm wrap" style="margin-bottom:10px">${SG_KINDS.map(([k,l])=>`<button data-a="sg-kind" data-v="${k}" class="${SG.kind===k?'on':''}">${l}</button>`).join('')}</div>
+    <textarea id="sgText" class="sgta" maxlength="1000" rows="5" placeholder="Your suggestion…"></textarea>
+    ${SG.err?`<div class="neterr">${esc(SG.err)}</div>`:''}${SG.msg?`<p class="sgok">${esc(SG.msg)}</p>`:''}
+    <button class="btn pri" data-a="sg-send" style="width:100%;margin:8px 0 6px"${SG.busy?' disabled':''}>${SG.busy?'Sending…':'Send suggestion'}</button>${mine}`;
+}
+function sgMine(){const C=window.ChessCoach;if(!C||!C.social||!myAcct())return;SG.busy=true;
+  C.social('suggMine',{}).then(r=>{SG.mine=r&&r.list||[];}).catch(()=>{SG.mine=[];}).finally(()=>{SG.busy=false;if(homeOpen()&&HOME.view==='suggest')renderHome();});}
+function sgSend(){const el=$('sgText'),text=el?el.value.trim():'';SG.msg=null;SG.err=null;
+  if(text.length<3){SG.err='Write a little more first.';renderHome();return;}
+  SG.busy=true;renderHome();const keep=text;
+  window.ChessCoach.social('suggest',{kind:SG.kind,text:keep,name:myNetName()}).then(()=>{SG.msg='Thanks! Your suggestion was sent.';SG.mine=null;})
+    .catch(e=>{SG.err=/too-many/.test(String(e&&e.message||e))?'You\'ve sent 5 suggestions today. Try again tomorrow.':'Couldn\'t send it. Check your connection and try again.';setTimeout(()=>{const t=$('sgText');if(t)t.value=keep;},0);})
+    .finally(()=>{SG.busy=false;renderHome();});}
+function sgAdminLoad(op,extra){if(SG.admBusy)return;SG.admBusy=true;
+  window.ChessCoach.social(op||'suggList',extra||{}).then(r=>{SG.adm=r&&r.list||[];}).catch(()=>{SG.adm=SG.adm||[];}).finally(()=>{SG.admBusy=false;if(homeOpen()&&HOME.view==='mod')renderHome();});}
+function sgAdmin(id,st){if(st==='delete'&&!confirm('Delete this suggestion?'))return;SG.admBusy=false;sgAdminLoad('suggSet',{id:+id,status:st});}
+function sgAdminHTML(){
+  if(!SG.adm){sgAdminLoad();return'<p class="small">Loading suggestions…</p>';}
+  if(!SG.adm.length)return'<p class="small">No suggestions yet.</p>';
+  const b=(x,v,l)=>`<button class="btn sm${x.status===v?' pri':''}" data-a="sgm" data-id="${x.id}" data-v="${v}">${l}</button>`;
+  return`<ul class="sglist">${SG.adm.map(x=>`<li class="${x.status==='new'?'new':''}"><div class="sgtop"><b>${esc(x.name||'Player')}</b><span class="sgk">${esc((SG_KINDS.find(k=>k[0]===x.kind)||['','Other'])[1])}</span><span class="sgst ${(SG_ST[x.status]||SG_ST.new)[1]}">${(SG_ST[x.status]||SG_ST.new)[0]}</span><small>${sgWhen(x.created)}</small></div>
+    <p>${esc(x.text)}</p><div class="sgacts">${b(x,'seen','Seen')}${b(x,'done','Added')}${b(x,'no','Not planned')}<button class="btn sm" data-a="sgm" data-id="${x.id}" data-v="delete">Delete</button></div></li>`).join('')}</ul>`;
+}
 function modHTML(){
   if(!FPA.admin&&!FPA.ctl&&FPA.fake)return`${vhead('Mod menu')}
     <p class="lead">Only admins see this menu, and the server checks every action.</p>
@@ -5695,11 +5741,11 @@ function modHTML(){
     <p class="small">Loading…</p>`; // the fake mod menu: every button starts the joke game, and the account has no real mod powers
   if(!FPA.admin&&!FPA.ctl)return`${vhead('Mod menu')}<p class="lead">Only admins can open the mod menu.</p>`;
   if(!FPA.admin){HOME.modTab='fun';return`${vhead('Mod menu')}<p class="lead">Only mods see this menu, and the server checks every action.</p>${modFunHTML()}`;} // bot mods: play as a bot only, no bans
-  const tab=HOME.modTab==='fun'?'fun':'bans',tb=(id,label)=>`<button class="btn${tab===id?' pri':''}" data-a="mod-tab" data-v="${id}">${label}</button>`;
+  const tab=HOME.modTab==='fun'?'fun':HOME.modTab==='sugg'?'sugg':'bans',tb=(id,label)=>`<button class="btn${tab===id?' pri':''}" data-a="mod-tab" data-v="${id}">${label}</button>`;
   return`${vhead('Mod menu')}
     <p class="lead">Only admins see this menu, and the server checks every action.</p>
-    <div class="btns" style="grid-template-columns:1fr 1fr;margin:0 0 14px">${tb('bans','Bans &amp; suspensions')}${tb('fun','Play as a bot')}</div>
-    ${tab==='bans'?fpAdminHTML():modFunHTML()}`;
+    <div class="btns" style="grid-template-columns:1fr 1fr 1fr;margin:0 0 14px">${tb('bans','Bans &amp; suspensions')}${tb('fun','Play as a bot')}${tb('sugg','Suggestions'+(SG.adm?` (${SG.adm.filter(x=>x.status==='new').length})`:''))}</div>
+    ${tab==='bans'?fpAdminHTML():tab==='sugg'?sgAdminHTML():modFunHTML()}`;
 }
 function modFunHTML(){
   const L=MOD.list;let body;
