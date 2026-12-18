@@ -363,7 +363,7 @@ export default {
       }
       if (path === '/countries' && req.method === 'GET') { // the country each signed-in player picked (shown as a flag next to their name)
         const { results } = await env.DB.prepare('SELECT uid,cc FROM countries').all();
-        const tr = await env.DB.prepare('SELECT t.uid,t.t FROM titles t LEFT JOIN fp_players p ON p.uid=t.uid WHERE p.susp IS NULL AND t.uid NOT IN (SELECT uid FROM bans WHERE lifted IS NULL AND (until IS NULL OR until>?))').bind(Date.now()).all().then(x => x.results).catch(() => []); // BM / SM titles players have earned
+        const tr = await env.DB.prepare('SELECT t.uid,t.t,t.m2k,t.updated FROM titles t LEFT JOIN fp_players p ON p.uid=t.uid WHERE p.susp IS NULL AND t.uid NOT IN (SELECT uid FROM bans WHERE lifted IS NULL AND (until IS NULL OR until>?))').bind(Date.now()).all().then(x => x.results).catch(() => []); // BM / SM titles players have earned
         // players hidden from the leaderboard while suspended or banned: uid -> when it ends (0 = until lifted, or until a fair play review clears them)
         const hide = {};
         const hb = await env.DB.prepare('SELECT uid, MIN(until IS NOT NULL) timed, MAX(until) until FROM bans WHERE lifted IS NULL AND (until IS NULL OR until>?) GROUP BY uid').bind(Date.now()).all().then(x => x.results).catch(() => []);
@@ -372,7 +372,9 @@ export default {
         hs.forEach(r => { hide[r.uid] = 0; });
         const on = await env.DB.prepare('SELECT uid FROM presence WHERE t>?').bind(Date.now() - 45e3).all().then(x => x.results.map(r => r.uid)).catch(() => []); // players whose game is open right now (green dot on the leaderboard)
         const intro = await introGet(env, Date.now()).catch(() => null); // who holds the intro right now
-        return new Response(JSON.stringify({ map: Object.fromEntries(results.map(r => [r.uid, r.cc])), titles: Object.fromEntries(tr.map(r => [r.uid, r.t])), hide, on, intro }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=20', ...cors(req) } });
+        const bmRank = {}; // the Bot Masters with the most checkmates against 2000+ bots get #1, #2 and #3 next to BM
+        tr.filter(r => String(r.t || '').split(',').includes('BM') && (r.m2k || 0) > 0).sort((a, b) => b.m2k - a.m2k || a.updated - b.updated).slice(0, 3).forEach((r, i) => { bmRank[r.uid] = i + 1; });
+        return new Response(JSON.stringify({ map: Object.fromEntries(results.map(r => [r.uid, r.cc])), titles: Object.fromEntries(tr.map(r => [r.uid, r.t])), hide, on, intro, bmRank }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=20', ...cors(req) } });
       }
       if (path === '/social' && req.method === 'POST') { // friends, friend requests and challenges between signed-in players
         const claims = await firebaseClaims(req);
@@ -567,7 +569,8 @@ export default {
         }
         if (op === 'titles') { // the titles only the player's own game can check (BM: beat every default bot, SM: beat every special bot rated 2000 or below)
           const t = String(b.t || '').split(',').filter((x, i, a) => (x === 'BM' || x === 'SM') && a.indexOf(x) === i).join(',');
-          if (t) await env.DB.prepare('INSERT INTO titles(uid,t,updated) VALUES(?,?,?) ON CONFLICT(uid) DO UPDATE SET t=excluded.t, updated=excluded.updated').bind(me, t, now).run();
+          const m2k = Number.isFinite(+b.m) ? Math.max(0, Math.min(100000, Math.round(+b.m))) : 0; // checkmates against bots rated 2000+ (ranks the BMs: #1, #2, #3)
+          if (t) await env.DB.prepare('INSERT INTO titles(uid,t,updated,m2k) VALUES(?,?,?,?) ON CONFLICT(uid) DO UPDATE SET t=excluded.t, updated=excluded.updated, m2k=excluded.m2k').bind(me, t, now, m2k).run();
           else await env.DB.prepare('DELETE FROM titles WHERE uid=?').bind(me).run();
           return json(req, { ok: true });
         }

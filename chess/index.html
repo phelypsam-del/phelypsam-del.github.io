@@ -443,6 +443,7 @@ body.trt-theme .sq .coord{color:rgba(255,245,225,.75);text-shadow:0 1px 2px #000
 /* Bot Master: green shimmering name, glowing green profile */
 .modal.bmmx{position:relative;overflow-x:hidden;background:#030803!important;border-color:#1f8f45!important}.modal.bmmx>.bmrain{position:absolute;left:0;top:0;width:100%;pointer-events:none;opacity:.45;border-radius:inherit;z-index:0}
 .modal.bmmx>*:not(.bmrain){position:relative;z-index:1}
+.bdg .bmrk{font-style:normal;margin-left:3px;opacity:.9}
 .bdg.intro{font:800 10px/1 system-ui;letter-spacing:.1em;color:#fff;background:#111;border:1px solid #e8e2d6;border-radius:6px;padding:3px 6px;margin-right:6px;vertical-align:middle}
 .bmname{background:linear-gradient(90deg,#2ee06f,#b8ffcf,#1fbf5a,#7dffaa,#2ee06f);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:bmShine 3s linear infinite;text-shadow:none;filter:drop-shadow(0 0 6px rgba(46,224,111,.45))}
 @keyframes bmShine{to{background-position:300% 0}}
@@ -1966,7 +1967,7 @@ function ccGate(){
   if(need&&myAcctId()&&ccChecked!==myAcctId()){ // they may have picked one on another device: look first
     const id=myAcctId();ccChecked=id;
     fetch('https://knightfall-accounts.phelypsam.workers.dev/countries',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
-      if(j&&Array.isArray(j.on))WORLD.on=new Set(j.on);if(j&&j.intro){WORLD.intro=j.intro;store.set('worldIntro',j.intro);}if(j&&j.map&&typeof j.map==='object'){WORLD.cc=j.map;WORLD.ccAt=Date.now();store.set('worldCC',j.map);syncMyCC();}}).catch(()=>{}).then(()=>{ccGate();if(homeOpen())renderHome();});
+      if(j&&Array.isArray(j.on))WORLD.on=new Set(j.on);if(j&&j.intro){WORLD.intro=j.intro;store.set('worldIntro',j.intro);}if(j&&j.bmRank)WORLD.bmRank=j.bmRank;if(j&&j.map&&typeof j.map==='object'){WORLD.cc=j.map;WORLD.ccAt=Date.now();store.set('worldCC',j.map);syncMyCC();}}).catch(()=>{}).then(()=>{ccGate();if(homeOpen())renderHome();});
     return;}
   if(!need){if(ov.classList.contains('on'))ov.classList.remove('on');return;}
   if(ov.classList.contains('on'))return;
@@ -1982,7 +1983,7 @@ function countryHTML(){
 const pickLine=(B,k)=>{const a=B.lines[k];return a[Math.floor(Math.random()*a.length)];};
 /* Settings save for everyone. Progress (rating, crowns, history, academy…) only saves for signed-in accounts, per account;
    a player who isn't signed in starts fresh every visit. */
-const PROGRESS_KEYS=['rating','history','crowns','peak','ratedGames','beatChuck','intro','acad','tutDone','netPending','friends','openings','streak'];
+const PROGRESS_KEYS=['rating','history','crowns','peak','ratedGames','beatChuck','intro','mates2k','acad','tutDone','netPending','friends','openings','streak'];
 const store={ns:null,mem:{},
   key(k){return PROGRESS_KEYS.includes(k)?(this.ns?'cc_u_'+this.ns+'_'+k:null):'cc_'+k;},
   get(k,d){const K=this.key(k);if(K==null)return k in this.mem?this.mem[k]:d;try{const v=localStorage.getItem(K);return v==null?d:JSON.parse(v);}catch(e){return d;}},
@@ -4164,6 +4165,7 @@ function recordGame(res,score){
       mode:S.mode.id,rated:!!S.ratingChange,r0:S.ratingChange?S.ratingChange[0]:null,r1:S.ratingChange?S.ratingChange[1]:null,
       acc:S.local?null:accPct(S.hist.filter(h=>h.q)),opening:S.opening?S.opening.name:null,moves:Math.ceil(S.hist.length/2),
       side:S.local?null:S.human,crowns:S.crownsEarned||0,hints:S.hints||0,takebacks:S.takebacks||0};
+    if(!rec.local&&rec.type==='mate'&&rec.winner&&rec.winner===rec.side&&BOT2K(rec.bot)&&!S.m2kCounted){S.m2kCounted=true;store.set('mates2k',mates2k()+1);setTimeout(()=>{try{tiPush();}catch(e){}},500);}
     const i=S.recordedAt?H.findIndex(g=>g.t===S.recordedAt):-1;
     if(i>=0)H[i]=rec;else H.unshift(rec);
     S.recordedAt=rec.t;
@@ -4295,25 +4297,28 @@ function smBots(){return SPECIALS.filter(B=>typeof B.elo==='number'&&B.elo<=SM_M
 function beatBot(id){return bestCrowns(id)>=3;} // the bot titles need all 3 crowns: a win with no hints and no takebacks
 function tiEarned(){return[BOTS.every(B=>beatBot(B.id))&&'BM',smBots().every(B=>beatBot(B.id))&&'SM'].filter(Boolean);}
 function tiClean(s){return String(s||'').split(',').filter((t,i,a)=>['BM','SM','GM','GL'].includes(t)&&a.indexOf(t)===i);}
-function tiBadge(t){const T=TITLES.find(x=>x.id===t);return T?`<span class="bdg ${T.cls}" title="${T.name}${t==='GL'?': #1 in the world':''}">${t}</span>`:'';}
-function tiBadges(L){const s=new Set(L||[]);return TI_ORDER.filter(t=>s.has(t)).map(tiBadge).join('');}
+function tiBadge(t,rk){const T=TITLES.find(x=>x.id===t);return T?`<span class="bdg ${T.cls}" title="${T.name}${t==='GL'?': #1 in the world':''}${rk?` #${rk}: most checkmates against 2000+ bots`:''}">${t}${rk?`<i class="bmrk">#${rk}</i>`:''}</span>`:'';}
+function tiBadges(L){const s=new Set(L||[]),rk=L&&L.uid?(WORLD.bmRank||{})[L.uid]||0:0;return TI_ORDER.filter(t=>s.has(t)).map(t=>tiBadge(t,t==='BM'?rk:0)).join('');}
 let WTOP={t:0,v:null};
 function worldTop(){if(Date.now()-WTOP.t>4000){try{WTOP.v=worldRows(WORLD.real)[0]||null;}catch(e){WTOP.v=null;}WTOP.t=Date.now();}return WTOP.v;}
 function amTop(){const id=myAcctId(),t=worldTop();return!!(id&&t&&t.real&&t.uid===id);}
-function myTitles(){const L=tiEarned();if(store.get('rating',800)>=GM_AT)L.push('GM');if(amTop())L.push('GL');return L;}
+function myTitles(){const L=tiEarned();if(store.get('rating',800)>=GM_AT)L.push('GM');if(amTop())L.push('GL');L.uid=myAcctId();return L;}
 function rowTitles(x,isTop){ // a leaderboard row: a real player, an online regular or chuckisurmom
   const L=[];if(isTop)L.push('GL');if((x.rating||0)>=GM_AT)L.push('GM');
   if(x.real&&x.uid)(x.uid===myAcctId()?tiEarned():tiClean((WORLD.ti||{})[x.uid])).forEach(t=>{if(t==='BM'||t==='SM')L.push(t);});
-  return L;}
+  L.uid=x.real?x.uid:null;return L;}
 function oppTitles(B){ // the opponent in a game
   if(!B)return[];
   if(B.id==='remote')return tiClean(NET.peerTi);
   if(B.ghost){const t=worldTop(),L=[];if(t&&(B.chuck?t.id==='chuck'&&!t.real:B.rid&&t.id===B.rid))L.push('GL');if((B.elo||0)>=GM_AT)L.push('GM');return L;}
   return[];}
+// checkmates against computer bots rated 2000 or more: counted for life (the first time, from the saved game history)
+const BOT2K=id=>{const B=(typeof BOTS!=='undefined'?BOTS:[]).concat(typeof SPECIALS!=='undefined'?SPECIALS:[]).find(b=>b.id===id);return!!B&&typeof B.elo==='number'&&B.elo>=2000;};
+function mates2k(){let n=store.get('mates2k',null);if(n==null){n=(store.get('history',[])||[]).filter(g=>g&&!g.local&&g.bot&&g.type==='mate'&&g.winner&&g.winner===g.side&&BOT2K(g.bot)).length;store.set('mates2k',n);}return n;}
 function tiPush(){ // tell the server which of BM / SM this account has, so other players see them
   const id=myAcctId(),C=window.ChessCoach;if(!id||!C||!C.social)return;
-  const t=tiEarned().join(','),k=id+':'+t;if(store.get('tiPushed','')===k||TI_BUSY===k)return;
-  TI_BUSY=k;C.social('titles',{t}).then(()=>{store.set('tiPushed',k);WORLD.ti=Object.assign({},WORLD.ti||{});if(t)WORLD.ti[id]=t;else delete WORLD.ti[id];}).catch(()=>{}).finally(()=>{TI_BUSY='';});}
+  const t=tiEarned().join(','),m=mates2k(),k=id+':'+t+':'+m;if(store.get('tiPushed','')===k||TI_BUSY===k)return;
+  TI_BUSY=k;C.social('titles',{t,m}).then(()=>{store.set('tiPushed',k);WORLD.ti=Object.assign({},WORLD.ti||{});if(t)WORLD.ti[id]=t;else delete WORLD.ti[id];}).catch(()=>{}).finally(()=>{TI_BUSY='';});}
 let TI_BUSY='';
 function tiIntro(L,name,preview){ // the opponent of a titled player sees this when the game starts
   L=TI_ORDER.filter(t=>(L||[]).includes(t));if(!L.length)return;
@@ -4577,7 +4582,7 @@ async function loadWorld(force){
       try{rows=await CCx.fetchLeaderboard(100);}catch(e){last=e;await sleep(1200*(t+1));}
     }
     try{if(CCx.liveList){const L=await CCx.liveList();LIVE_REAL={};L.forEach(g=>{if(g&&g.uid)LIVE_REAL[g.uid]=g;});}}catch(e){}
-    if(Date.now()-WORLD.ccAt>30000)try{const cr=await fetch('https://knightfall-accounts.phelypsam.workers.dev/countries',{cache:'no-store'});if(cr.ok){const J=await cr.json(),m=J.map;if(J.titles&&typeof J.titles==='object'){WORLD.ti=J.titles;store.set('worldTi',J.titles);}if(Array.isArray(J.on))WORLD.on=new Set(J.on);if(J.intro){WORLD.intro=J.intro;store.set('worldIntro',J.intro);}if(J.hide&&typeof J.hide==='object'){WORLD.hide=J.hide;store.set('worldHide',J.hide);}if(m&&typeof m==='object'){WORLD.cc=m;WORLD.ccAt=Date.now();store.set('worldCC',m);syncMyCC();}}}catch(e){}
+    if(Date.now()-WORLD.ccAt>30000)try{const cr=await fetch('https://knightfall-accounts.phelypsam.workers.dev/countries',{cache:'no-store'});if(cr.ok){const J=await cr.json(),m=J.map;if(J.titles&&typeof J.titles==='object'){WORLD.ti=J.titles;store.set('worldTi',J.titles);}if(Array.isArray(J.on))WORLD.on=new Set(J.on);if(J.intro){WORLD.intro=J.intro;store.set('worldIntro',J.intro);}if(J.bmRank)WORLD.bmRank=J.bmRank;if(J.hide&&typeof J.hide==='object'){WORLD.hide=J.hide;store.set('worldHide',J.hide);}if(m&&typeof m==='object'){WORLD.cc=m;WORLD.ccAt=Date.now();store.set('worldCC',m);syncMyCC();}}}catch(e){}
     if(rows){WORLD.real=rows;WORLD.loaded=true;WORLD.at=Date.now();WORLD.err=null;store.set('worldReal',{rows,t:Date.now()});}
     else WORLD.err=last==='offline'?'You\'re offline. Connect to the internet to see the worldwide leaderboard.':'Couldn\'t load the worldwide leaderboard. Check your connection and try again.';
   }finally{WORLD.busy=false;if(homeOpen()&&HOME.tab==='world')drawWorld();}
@@ -6889,7 +6894,7 @@ function mergeOldProgress(o){ // keep the best of both: more crowns, every game,
   const nowR=g('ratedGames',0)||0,oldR=o.ratedGames||0;
   if(typeof o.rating==='number'&&(oldR>nowR||(nowR===0&&(g('rating',800)===800))))store.set('rating',o.rating);
   store.set('ratedGames',Math.max(nowR,oldR));store.set('peak',Math.max(g('peak',0)||0,o.peak||0,store.get('rating',800)));
-  if(o.beatChuck)store.set('beatChuck',true);if(o.intro)store.set('intro',true);if(o.tutDone)store.set('tutDone',true);
+  if(o.beatChuck)store.set('beatChuck',true);if(o.intro)store.set('intro',true);if(typeof o.mates2k==='number')store.set('mates2k',Math.max(o.mates2k,store.get('mates2k',0)||0));if(o.tutDone)store.set('tutDone',true);
   if(o.acad&&typeof o.acad==='object')store.set('acad',Object.assign({},o.acad,g('acad',{})||{}));
   if(o.openings&&typeof o.openings==='object'&&window.OTmerge)store.set('openings',window.OTmerge(o.openings,g('openings',null)));
   if(o.streak&&typeof o.streak==='object'&&window.SKmerge)store.set('streak',window.SKmerge(o.streak,g('streak',null)));
@@ -6904,7 +6909,7 @@ function mergeProgress(uid,R){ // this device's saved progress + the account's s
   if(lr>rr&&typeof L.rating==='number'){out.rating=L.rating;} // this device played rated games the saved copy doesn't have yet
   if(lr||rr)out.ratedGames=Math.max(lr,rr);
   if(L.peak!=null||R.peak!=null)out.peak=Math.max(num(L.peak,0),num(R.peak,0));
-  if(L.beatChuck)out.beatChuck=true;if(L.intro||R.intro)out.intro=true;if(L.tutDone)out.tutDone=true;
+  if(L.beatChuck)out.beatChuck=true;if(L.intro||R.intro)out.intro=true;if(L.mates2k!=null||R.mates2k!=null)out.mates2k=Math.max(+L.mates2k||0,+R.mates2k||0);if(L.tutDone)out.tutDone=true;
   if(L.acad&&typeof L.acad==='object')out.acad=Object.assign({},L.acad,R.acad||{});
   if(L.openings&&typeof L.openings==='object'&&window.OTmerge)out.openings=window.OTmerge(L.openings,R.openings);
   if(L.streak&&typeof L.streak==='object'&&window.SKmerge)out.streak=window.SKmerge(L.streak,R.streak);
