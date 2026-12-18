@@ -6401,8 +6401,8 @@ const SLAYER={name:'unknown slayer',col:'#6b5a3e'};
 function introHolder(){if(!WORLD.intro)WORLD.intro=store.get('worldIntro',null);return WORLD.intro||null;}
 function introBotId(){const h=introHolder();if(!h||h.kind!=='bot'||!h.id)return null;
   if(String(h.id).startsWith('seed:')){const L=ROSTER.filter(b=>!b.sloppy);return(L.length?L:ROSTER)[strHash(h.id)%(L.length||ROSTER.length)].id;}
-  return h.id==='chuck'||rosterById(h.id)?h.id:null;}
-function introHolderName(){const h=introHolder();if(!h)return'';if(h.kind==='player')return h.name||'a player';const id=introBotId();return id==='chuck'?CHUCK.name:id?(rosterById(id)||{}).name||'':'';}
+  return h.id==='chuck'||h.id==='slayer'||rosterById(h.id)?h.id:null;}
+function introHolderName(){const h=introHolder();if(!h)return'';if(h.kind==='player')return h.name||'a player';const id=introBotId();return id==='chuck'?CHUCK.name:id==='slayer'?SLAYER.name:id?(rosterById(id)||{}).name||'':'';}
 const hasIntro=()=>{const h=introHolder();return!!(h&&h.kind==='player'&&h.id&&h.id===myAcctId());};
 const isIntroRow=x=>{const h=introHolder();if(!h)return false;return h.kind==='player'?!!(x.uid&&x.uid===h.id):!!(x.id&&x.id===introBotId());};
 function introSync(op,extra){const C=window.ChessCoach;if(!C||!C.social)return Promise.resolve(null);
