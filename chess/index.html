@@ -3984,7 +3984,7 @@ function showEnd(gid){
   const e=endText();$('endTitle').textContent=e.title;if(e.icon)$('endTitle').insertAdjacentHTML('beforeend',' '+ic(e.icon));$('endSub').textContent=e.sub;
   const B=S.bot;
   $('endBot').hidden=!!S.local;
-  $('endUndoBtn').hidden=!!(S.net||S.ghost);$('rematchBtn').textContent=(S.net&&NET.theirRematch)||(S.ghost&&S.ghostAsk&&!S.ghostLeft)?'Accept rematch':'Rematch';
+  $('endUndoBtn').hidden=!!(S.net||S.ghost);$('rematchBtn').disabled=false;$('rematchBtn').textContent=(S.net&&NET.theirRematch)||(S.ghost&&S.ghostAsk&&!S.ghostLeft)?'Accept rematch':'Rematch';
   const ec=$('endCrowns');
   if(S.local||S.net||S.ghost||S.over.winner!==S.human){ec.innerHTML=S.local||S.net||S.ghost?'':`<small>Win with no hints or takebacks to earn all 3 ${CROWN(true)}</small>`;}
   else{const n=S.crownsEarned||0,a=assists();
@@ -6455,9 +6455,14 @@ function ghostRematch(){
   if(S.ghostLeft){openOnline();return;}
   const ur=S.ghostUnrated;
   if(S.ghostAsk){$('endOv').classList.remove('on');ghostStart(side,mode);if(ur){S.friendly=true;S.ghostUnrated=true;}return;}
-  b.textContent='Waiting…';const g=S.gid;
-  if(Math.random()<.2){setTimeout(()=>{if(S.gid===g)ghostLeave();},3000+Math.random()*5000);return;}
-  setTimeout(()=>{if(S.gid!==g||S.ghostLeft)return;$('endOv').classList.remove('on');ghostStart(side,mode);if(ur){S.friendly=true;S.ghostUnrated=true;}},900+Math.random()*2200);
+  b.textContent='Waiting…';const g=S.gid,streak=GHOST.rms||0;
+  // they don't always say yes: about half the time, more often if they just lost (they want revenge),
+  // less if they just beat you, and less with every rematch you've already played in a row
+  const w=S.over&&S.over.winner,botWon=w&&w!==S.human,botLost=w&&w===S.human;
+  const pAccept=Math.max(.12,(botLost?.62:botWon?.4:.5)*Math.pow(.7,streak));
+  if(Math.random()>=pAccept){setTimeout(()=>{if(S.gid!==g||S.ghostLeft)return;S.chat={text:`${esc(GHOST.name)} declined the rematch.`};b.textContent='Declined';b.disabled=true;render();
+      setTimeout(()=>{if(S.gid===g){b.disabled=false;ghostLeave();}},1500+Math.random()*2500);},1500+Math.random()*3500);return;}
+  setTimeout(()=>{if(S.gid!==g||S.ghostLeft)return;GHOST.rms=streak+1;$('endOv').classList.remove('on');ghostStart(side,mode);if(ur){S.friendly=true;S.ghostUnrated=true;}},900+Math.random()*2200);
 }
 const ratedAcct=()=>{const A=window.ChessCoach.authInfo?window.ChessCoach.authInfo():null;return!!(A&&A.user&&!A.user.anon)&&!fpSusp();}; // Google or username account: games count for rating (not while suspended for review)
 const onlineGuest=()=>{const A=window.ChessCoach.authInfo?window.ChessCoach.authInfo():null;return!(A&&A.user&&!A.user.anon&&!A.user.cf);};
