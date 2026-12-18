@@ -440,6 +440,14 @@ body.trt-theme .sq .coord{color:rgba(255,245,225,.75);text-shadow:0 1px 2px #000
 .evnext{display:flex;align-items:center;gap:14px;border:1px dashed #4a4036;border-radius:16px;padding:14px 16px;background:repeating-linear-gradient(135deg,#1a1714 0 10px,#1d1a16 10px 20px)}
 .evnext .evq{flex:none;width:48px;height:48px;border-radius:12px;display:grid;place-items:center;font:800 26px/1 system-ui;color:#8b7f6c;background:#241f1a;border:1px solid #3a322a}
 .evnext small{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#8b7f6c}.evnext b{display:block;font-size:16px;margin:2px 0}.evnext span{font-size:13px;color:var(--muted)}
+/* Bot Master: green shimmering name, glowing green profile */
+.bmname{background:linear-gradient(90deg,#2ee06f,#b8ffcf,#1fbf5a,#7dffaa,#2ee06f);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:bmShine 3s linear infinite;text-shadow:none;filter:drop-shadow(0 0 6px rgba(46,224,111,.45))}
+@keyframes bmShine{to{background-position:300% 0}}
+#profOv .modal.bmprof{border-color:#2ee06f;background:radial-gradient(120% 60% at 50% 0%,rgba(46,224,111,.22),transparent 60%),linear-gradient(180deg,#14241a,#151c17 40%,#1a1a17);animation:bmGlow 2.4s ease-in-out infinite;position:relative;overflow-x:hidden}
+#profOv .modal.bmprof::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 30%,rgba(140,255,180,.12) 45%,transparent 60%);background-size:250% 100%;animation:bmSweep 3.5s ease-in-out infinite}
+#profOv .modal.bmprof .ptiles>div,#profOv .modal.bmprof .chart{border-color:rgba(46,224,111,.35)}
+@keyframes bmGlow{0%,100%{box-shadow:0 0 0 1px rgba(46,224,111,.35),0 0 18px rgba(46,224,111,.25)}50%{box-shadow:0 0 0 1px rgba(46,224,111,.7),0 0 34px rgba(46,224,111,.5)}}
+@keyframes bmSweep{0%{background-position:150% 0}100%{background-position:-100% 0}}
 #mhOv{z-index:441}#mhOv .modal{text-align:center}#mhOv .nbtag{display:inline-block;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;padding:4px 12px;border-radius:999px;margin-bottom:8px}#mhOv h2{margin:0 0 12px}#mhOv .tiacts{display:flex;flex-direction:column;gap:8px}#mhOv .tiacts .btn{width:100%}
 #nbOv h2{margin:0 0 12px}.nblist{display:flex;flex-direction:column;gap:10px;max-height:60vh;overflow:auto;margin-bottom:12px}
 .nbcard{display:flex;gap:12px;align-items:center;text-align:left;padding:10px;border-radius:12px;border:1px solid var(--line);background:#302b26}
@@ -4537,7 +4545,7 @@ function drawWorld(){
     `<ol class="lb">${shown.map(x=>{const i=rows.indexOf(x),d=x.delta||0;
       const av=x.photo?`<span class="av"><img src="${esc(x.photo)}" alt="" referrerpolicy="no-referrer"></span>`:avatar({id:'w'+(x.id||x.uid||i),name:x.name||'?',col:x.col||'#6b5a3e'});
       return`<li class="lbrow click${x.uid&&x.uid===myId?' me':''}${i===0?' gl1':''}" data-wi="${i}"><span class="pos">${i+1}</span>${av}
-        <span class="nm"><b>${onDot(rowOnline(x,myId))}${esc(x.name||'Player')}${flagHTML(rowCC(x))}${badge(x,i)}</b>${rankBadge(x.rating)}</span>
+        <span class="nm"><b>${onDot(rowOnline(x,myId))}${x.uid&&isBMuid(x.uid)?`<span class="bmname">${esc(x.name||'Player')}</span>`:esc(x.name||'Player')}${flagHTML(rowCC(x))}${badge(x,i)}</b>${rankBadge(x.rating)}</span>
         <span class="rec"><small>${x.games||0} games</small>${x.crowns?`<small>${CROWN(true)} ${x.crowns}</small>`:''}</span>
         <span class="rt">${x.rating}${d?`<small class="${d>0?'up':'dn'}">${d>0?'▲':'▼'}${Math.abs(d)}</small>`:''}</span>
         <span class="act"></span></li>`;}).join('')}</ol>`+
@@ -5338,6 +5346,8 @@ let PROF_OWNER='';
 const VAPORIZED=new Set(); // coaches GothamChess lasered (until you refresh)
 const SIM_CACHE=(()=>{try{return JSON.parse(localStorage.getItem('cc_simGames')||'{}')||{};}catch(e){return{};}})();
 function simSave(key,g){SIM_CACHE[key]=g;try{const ks=Object.keys(SIM_CACHE);if(ks.length>80)ks.slice(0,ks.length-80).forEach(k=>delete SIM_CACHE[k]);localStorage.setItem('cc_simGames',JSON.stringify(SIM_CACHE));}catch(e){}}
+// Bot Master holders get a green, animated name and profile (right now that's only lilkidknee)
+function isBMuid(uid){if(!uid)return false;try{if(uid===myAcctId())return myTitles().includes('BM');}catch(e){}return tiClean((WORLD.ti||{})[uid]).includes('BM');}
 function openProfile(key){
   PMATCH=[];
   // key: roster id, 'chuck', 'me', or {real row}
@@ -5349,13 +5359,13 @@ function openProfile(key){
     const ms=H.filter(g=>g.net||!g.local).slice(0,12).map(g=>({res:g.score===1||(g.net&&g.winner&&g.winner===g.side)?'W':g.score===0||(g.net&&g.winner&&g.winner!==g.side)?'L':'D',how:{mate:'checkmate',resign:'resignation',time:'time',abandon:'abandoned',wipeout:'taking every pawn',stuck:'more pawns left'}[g.type]||g.type||'',
       opp:g.net?{name:g.net,id:(findPlayerRef(g.net)||{}).id}:{name:botById(g.bot).name+' (computer)'},oppR:g.net?null:(botById(g.bot).show||botById(g.bot).elo),mode:g.mode,op:g.opening,moves:g.moves||0,t:g.t,chg:null,mv:g.mv||'',st:g.st||null,side:g.side||'w',winner:g.winner||null,type:g.type||''}));
     PROF_OWNER=meName();
-    h=`<div class="phead">${meAvatar()}<div class="pid"><h2>${esc(meName())}${flagHTML(myCC())}${profBadges({beatChuck:store.get('beatChuck',false)},myTitles())}</h2>${rankBadge(r)}<small>This is you</small></div><div class="prt"><b>${r}</b><small>rating</small></div></div>
+    h=`<div class="phead">${meAvatar()}<div class="pid"><h2>${myTitles().includes('BM')?`<span class="bmname">${esc(meName())}</span>`:esc(meName())}${flagHTML(myCC())}${profBadges({beatChuck:store.get('beatChuck',false)},myTitles())}</h2>${rankBadge(r)}<small>This is you</small></div><div class="prt"><b>${r}</b><small>rating</small></div></div>
       <div class="ptiles"><div><b>${st.online}</b><small>Online games</small></div><div><b>${st.ow}·${st.ol}·${st.od}</b><small>W · L · D</small></div><div><b>${st.peak}</b><small>Best</small></div><div><b>${totalCrowns()}</b><small>Crowns</small></div></div>
       <h3>Recent matches</h3>${ms.length?`<ol class="pms">${ms.map(matchRow).join('')}</ol>`:'<div class="empty">No games yet.</div>'}`;
   }else if(key&&key.uid){ // a real signed-in player
     const isTop=top===rows.find(x=>x.uid===key.uid);
     h=`<div class="phead">${key.photo?`<span class="av big"><img src="${esc(key.photo)}" alt="" referrerpolicy="no-referrer"></span>`:avatar({id:'u'+key.uid,name:key.name||'?',col:'#6b5a3e'})}
-      <div class="pid"><h2>${esc(key.name||'Player')}${flagHTML(rowCC({...key,real:true}))}${profBadges({beatChuck:key.chuck},rowTitles({...key,real:true},isTop))}</h2>${rankBadge(key.rating||800)}<small id="pPres">${presInner(key.uid)}</small>${LIVE_REAL[key.uid]?`<button class="btn sm lvbtn" data-watch="1"><span class="bdg live"><i></i>LIVE</span> Watch</button>`:''}${friendBtns(pkey({uid:key.uid}),key.name||'Player')}</div><div class="prt"><b>${key.rating||800}</b><small>rating</small></div></div>
+      <div class="pid"><h2>${isBMuid(key.uid)?`<span class="bmname">${esc(key.name||'Player')}</span>`:esc(key.name||'Player')}${flagHTML(rowCC({...key,real:true}))}${profBadges({beatChuck:key.chuck},rowTitles({...key,real:true},isTop))}</h2>${rankBadge(key.rating||800)}<small id="pPres">${presInner(key.uid)}</small>${LIVE_REAL[key.uid]?`<button class="btn sm lvbtn" data-watch="1"><span class="bdg live"><i></i>LIVE</span> Watch</button>`:''}${friendBtns(pkey({uid:key.uid}),key.name||'Player')}</div><div class="prt"><b>${key.rating||800}</b><small>rating</small></div></div>
       <div class="ptiles"><div><b>${key.games||0}</b><small>Games</small></div><div><b>${key.crowns||0}</b><small>Crowns</small></div><div><b>#${rows.indexOf(rows.find(x=>x.uid===key.uid))+1}</b><small>World rank</small></div></div>
       <h3>Recent matches</h3><div id="pubHist"><div class="empty searching"><div class="spin"></div><span>Loading match history…</span></div></div>
       ${myAcct()&&myAcct().uid!==key.uid?`<p class="small" style="margin-top:14px"><button class="lnk" data-report="${esc(key.uid)}" data-rname="${esc(key.name||'Player')}">Report ${esc(key.name||'this player')} for cheating</button></p>`:''}
@@ -5386,7 +5396,7 @@ function openProfile(key){
       <div class="pinfo"><span><small>Member since</small><b>${M.joined.toLocaleDateString(undefined,{month:'short',year:'numeric'})}</b></span><span><small>Favourite opening</small><b>${esc(M.fav)}</b></span><span><small>Plays mostly</small><b>${esc(md.name)}${md.t?' '+md.sub:''}</b></span></div>
       <h3>Recent matches</h3><ol class="pms">${ms.map(matchRow).join('')}</ol>`;
   }
-  PROF_KEY=key;$('profBody').innerHTML=h;$('profOv').classList.add('on');$('profOv').querySelector('.modal').scrollTop=0;
+  PROF_KEY=key;$('profBody').innerHTML=h;$('profOv').querySelector('.modal').classList.toggle('bmprof',key==='me'?myTitles().includes('BM'):!!(key&&key.uid&&isBMuid(key.uid)));$('profOv').classList.add('on');$('profOv').querySelector('.modal').scrollTop=0;
 }
 $('profOv').addEventListener('click',e=>{
   if(e.target===$('profOv')||e.target.closest('[data-p="close"]')){$('profOv').classList.remove('on');return;}
@@ -5943,7 +5953,7 @@ function playerOf(k){ // what we know about a player right now
 function frAvatar(P){return P.photo?`<span class="av"><img src="${esc(P.photo)}" alt="" referrerpolicy="no-referrer"></span>`:avatar({id:'f'+P.k,name:P.name||'?',col:P.col||'#6b5a3e'});}
 function frRow(P,acts){
   const d=`data-k="${esc(P.k)}" data-n="${esc(P.name)}"`;
-  return`<li class="frrow">${frAvatar(P)}<span class="nm" data-a="fr-profile" ${d}><b>${onDot(P.online||P.live)}${esc(P.name)}${P.live?`<span class="bdg live" data-a="fr-watch" ${d}><i></i>LIVE</span>`:''}</b><small>${`<i class="fdot ${P.online?'on':''}"></i>${P.live?'Playing a game':P.online?'Online':'Offline'}`}${P.rating?` · ${P.rating}`:''}</small></span><span class="acts">${acts(d)}</span></li>`;
+  return`<li class="frrow">${frAvatar(P)}<span class="nm" data-a="fr-profile" ${d}><b>${onDot(P.online||P.live)}${P.uid&&isBMuid(P.uid)?`<span class="bmname">${esc(P.name)}</span>`:esc(P.name)}${P.live?`<span class="bdg live" data-a="fr-watch" ${d}><i></i>LIVE</span>`:''}</b><small>${`<i class="fdot ${P.online?'on':''}"></i>${P.live?'Playing a game':P.online?'Online':'Offline'}`}${P.rating?` · ${P.rating}`:''}</small></span><span class="acts">${acts(d)}</span></li>`;
 }
 function friendsHTML(){
   const d=FRD(),me=myAcct(),m=modeById(ONLINE.mode);
