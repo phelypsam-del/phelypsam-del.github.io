@@ -2128,6 +2128,7 @@ function forfeitOnline(){ // you left a rated game that was still going
   if(!ratedOnlineLive())return;S.rated=true;rateOnline(0,1);
 }
 function endGame(res){
+  if(S.ghost&&S.bot&&S.bot.slayer&&res&&res.winner&&res.winner===S.human)res={type:'slayer',winner:null}; // the unknown slayer can't lose
   S.over=res;
   if(res.type==='poison')sfx('poison');
   setTimeout(()=>sfx(res.type==='abandon'&&!res.winner?'nope':S.local&&!(S.net||S.ghost)?(res.winner?'win':'draw'):res.winner?(res.winner===S.human?'win':'lose'):'draw'),res.type==='poison'?700:250);S.busy=false;S.ponder=null;S.dragFrom=null;S.premove=null;
@@ -2383,7 +2384,7 @@ function beginHumanTurn(){
 }
 // computer bots in bullet and blitz never lose on time: their clock stops just above zero
 const FASTM=()=>!!(S&&S.mode&&['bullet','blitz3','blitz5'].includes(S.mode.id));
-const cpuNoFlag=side=>!!(FASTM()&&S.bot&&!S.net&&!S.ghost&&!S.local&&side!==S.human);
+const cpuNoFlag=side=>!!((FASTM()&&S.bot&&!S.net&&!S.ghost&&!S.local&&side!==S.human)||(S&&S.ghost&&S.bot&&S.bot.slayer&&side!==S.human)); // the slayer never flags, in any mode
 // the computer's clock (a bot, or a computer-run online opponent) doesn't run while you're on another tab:
 // the browser slows the bot's thinking down in background tabs, so its clock would drain and you'd win on time
 const cpuClock=side=>!!(S&&S.bot&&!S.net&&!S.local&&side!==S.human);
@@ -2505,6 +2506,7 @@ function ghostSpark(B){
   return Math.random()<p;}
 const ghostSharp=B=>({...B,depth:Math.min(4,Math.max(3,(B.depth||1)+1)),noise:0,rand:0,book:0,aggr:null});
 function ghostResigns(B,score){
+  if(B.slayer)return false; // he never resigns
   S.gScore=score;
   if(score>-700){S.gLost=0;return false;}
   S.gLost=(S.gLost||0)+1; // moves in a row they've seen themselves losing badly
@@ -3972,6 +3974,7 @@ function endText(){
   if(o.type==='idle')return o.winner===S.human?{title:`${n} was idle too long — you win!`,icon:'star',sub:'They didn\'t move for over 2 minutes, so it counts as a loss for them.'}:{title:'You were idle too long',sub:`You didn't move for over 2 minutes, so ${n} wins.`};
   if(o.type==='abandon'&&o.winner)return o.winner===S.human?{title:`${n} ${o.left?'left the game':'lost connection'} — you win!`,icon:'star',sub:'They lose rating for it, and you gain it.'}:{title:'You lost connection',sub:`${n} wins this one. Dropping out of a rated game counts as a loss.`};
   if(o.type==='abandon')return{title:'Game ended',sub:'The connection was lost.'};
+  if(o.type==='slayer')return{title:'The unknown slayer vanished',icon:'skull',sub:'He can\'t be beaten. The game doesn\'t count.'};
   if(o.type==='poison')return{title:`${n} took your poisoned piece`,icon:'skull',sub:'The traitor in your army has been claimed — you lose.'};
   if(o.type==='resign')return o.them?{title:`${n} resigned — you win!`,icon:'star',sub:'Well played.'}:{title:'You resigned',sub:`${n} wins this one.`};
   if(o.type==='time')return o.winner===S.human?{title:`${n} ran out of time — you win!`,icon:'timer',sub:'Won on the clock.'}:{title:'You ran out of time',sub:`${n} wins on the clock.`};
@@ -5253,7 +5256,7 @@ function fakeMeta(ref){
   const curJ=Math.floor((t-RT0)/gi),playing=slotActive(S0,curJ); // in a game right now (or about to be)
   const rating=chuck?CHUCK.rating:slayer?slayerRating():b?rosterAt(b,t):(ref.base||1000);
   const wr=slayer?.91:chuck?.72:Math.min(.6,Math.max(.4,.44+(rating-900)/9000+(r()-.5)*.08)),dr=.04+r()*.07;
-  const w=Math.round(games*wr),d=Math.round(games*dr),l=Math.max(0,games-w-d);
+  let w=Math.round(games*wr),d=Math.round(games*dr),l=Math.max(0,games-w-d);if(slayer){w=games;d=0;l=0;} // the slayer has never lost
   const joined=chuck?new Date(2023,2,14):new Date(2024,0,1+Math.floor(r()*1000));
   const favMode=chuck?'blitz5':['bullet','blitz3','blitz5','blitz5','rapid','casual'][Math.floor(r()*6)];
   const P=POPULAR();const fav=chuck?'Sicilian Defense':P[Math.floor(r()*P.length)].name;
@@ -5285,7 +5288,7 @@ function fakeMatchAt(M,k,tEnd0){
       opp={name:B.name,cpu:B.id};oppR=B.elo;}
     else{const on2=others.filter(b=>avail(b.id)),base=on2.length?on2:others,near=base.filter(b=>Math.abs(rosterAt(b,tEnd)-myR)<=220);const pool=near.length?near:base;const o=pool[Math.floor(r()*pool.length)];opp={name:o.name,id:o.id};oppR=rosterAt(o,tEnd);}
     const exp=1/(1+Math.pow(10,(oppR-myR)/400))+(M.chuck?.25:0)-(opp.id==='chuck'?.3:0),x=r();
-    const res=x<.06?'D':x<.06+exp*.94?'W':'L';
+    const res=M.ref&&M.ref.id==='slayer'?'W':x<.06?'D':x<.06+exp*.94?'W':'L';
     const how=res==='D'?['draw by agreement','stalemate','repetition','insufficient material'][Math.floor(r()*4)]:['checkmate','resignation','resignation','time','checkmate'][Math.floor(r()*5)];
     const mode=r()<.6?M.favMode:MODES[Math.floor(r()*MODES.length)].id;
     const P=POPULAR();const op=r()<.25&&M.fav?M.fav:P[Math.floor(r()*P.length)].name;
@@ -6435,7 +6438,7 @@ function ghostMatch(){
   onlineStop(true);ONLINE.stage='idle';
   GHOST=ghostMake();
   $('onlineOv').classList.remove('on');
-  const go=()=>{ghostStart(Math.random()<.5?'w':'b',mode);if(unrated){S.friendly=true;S.ghostUnrated=true;}};
+  const go=()=>{ghostStart(Math.random()<.5?'w':'b',mode);if(unrated||GHOST.slayer){S.friendly=true;S.ghostUnrated=true;}}; // games with the slayer don't change anyone's rating
   if(GHOST.slayer)slayerArrive(go);else go();
 }
 function ghostLeave(){
@@ -7119,7 +7122,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-17za';
+const GAME_VERSION='2026-12-17zb';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
