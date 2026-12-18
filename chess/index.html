@@ -2088,7 +2088,7 @@ function insufficient(){
 function onlineOppR(){return S.ghost?S.bot.elo:(NET.peerRating||store.get('rating',800));}
 function rateOnline(score,mult,oppR){
   const r0=store.get('rating',800);oppR=oppR||onlineOppR();
-  const n=store.get('ratedGames',0),K=n<20?32:24,exp=1/(1+Math.pow(10,(oppR-r0)/400));
+  const n=store.get('ratedGames',0),K=(n<20?32:24)*(r0>1000?1.5:1),exp=1/(1+Math.pow(10,(oppR-r0)/400)); // past 1000: wins and losses both count 50% more
   const r1=Math.max(100,Math.min(3500,Math.round(r0+K*(mult||1)*(score-exp))));
   store.set('rating',r1);store.set('ratedGames',n+1);store.set('netPending',null);
   try{document.dispatchEvent(new CustomEvent('cc:rated',{detail:{rating:r1,before:r0,score,bot:S.ghost?'online':'online-real',botElo:oppR,mode:S.mode?S.mode.id:'blitz'}}));}catch(e){}
@@ -4523,7 +4523,7 @@ function renderHome(){
         <p class="qbs">${['brilliant','great','book','best','excellent','good','inacc','mistake','blunder'].map(qb).join(' ')}</p>
         <p><b>Book</b> means a known opening move. The opening's name shows at the top of the panel.</p></section>
       <section><h3>Crowns ${crownsHTML(3)}</h3><p>Beat a computer opponent to earn crowns. A clean win, with no hints and no takebacks, earns all <b>3 crowns</b>. Each hint or takeback costs one crown, but any win earns at least one. Each opponent keeps your best result, so there are ${BOTS.length*3} crowns to collect.</p></section>
-      <section><h3>Rating and ranks</h3><p>Everyone starts at 800. Only online games change your rating: beat stronger players to climb faster. Games against the computer are unrated, so you can experiment freely. Your progress shows in your crowns, your stats and your puzzle rating.</p>
+      <section><h3>Rating and ranks</h3><p>Everyone starts at 800. Only online games change your rating: beat stronger players to climb faster. Past 1000, every win gains more and every loss costs more. Games against the computer are unrated, so you can experiment freely. Your progress shows in your crowns, your stats and your puzzle rating.</p>
         <div class="ranks">${RANKS.map(x=>`<span class="rank${x[1]==='Grandmaster'?' gm':''}"><span class="rp">${pieceHTML(x[2])}</span>${x[1]}<small>${x[0]}+</small></span>`).join('')}</div></section>
       <section><h3>Modes</h3><p><b>Casual</b> has no clock. <b>Bullet</b> (1 min), <b>Blitz</b> (3+2 or 5 min) and <b>Rapid</b> (10 min) use a clock, so run out of time and you lose. "+2" means 2 seconds are added after each move.</p></section>
       <section><h3>Pass &amp; play</h3><p>Two players take turns on one screen, with no internet needed. The board turns around after each move, and the coach rates both players.</p></section>
