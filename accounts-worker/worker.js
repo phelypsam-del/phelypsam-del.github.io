@@ -104,7 +104,7 @@ function gameLevel(g, rating, kind, ex) {
   if (X.t3n >= 15 && X.t3 >= 0.92 && strong) sig.push({ k: 't3', w: 1, t: `${pct(X.t3)} of moves in Stockfish's top 3` });
   const pts = sig.reduce((a, s) => a + s.w, 0);
   let level = base.level, why = base.why;
-  if (level < 2 && pts >= 3 && strong) { level = 2; why = 'engine-like: ' + sig.map(s => s.t).join('; '); }
+  if (level < 2 && pts >= 3 && strong && g.n >= 15) { level = 2; why = 'engine-like: ' + sig.map(s => s.t).join('; '); }
   else if (level < 1 && (pts >= 2 || (pts >= 1 && acpl != null && acpl <= 0.8 * exp))) { level = 1; why = 'possible: ' + sig.map(s => s.t).join('; '); }
   else if (sig.length) why = (why ? why + '. ' : '') + 'Also: ' + sig.map(s => s.t).join('; ');
   return { level, why, signals: sig };
@@ -115,8 +115,9 @@ function gameLevelBase(g, rating, kind) {
   // Every rule needs at least 8 moves from close positions: once a game is lopsided (a strong player crushing a weak bot),
   // accuracy is high for everyone, so it can't tell a person from an engine. Tested 2026-12-15 with Stockfish against weak bots.
   if (acpl == null) return { level: 0, why: 'too few close positions to judge' };
-  if (acc != null && acc >= 97 && acpl <= 12) return { level: 2, why: `engine-like: ${r(acc)} accuracy, ${r(acpl)} average loss${t1 != null ? `, ${pct(t1)} Stockfish's first choice` : ''}` };
-  if (t1 != null && t1 >= 0.65 && acpl <= 15) return { level: 2, why: `engine-like: ${pct(t1)} Stockfish's first choice, ${r(acpl)} average loss` };
+  const longEnough = g.n >= 15; // a short game (a quick mate against a weak opponent) can't show engine play: at most "possible"
+  if (longEnough && acc != null && acc >= 97 && acpl <= 12) return { level: 2, why: `engine-like: ${r(acc)} accuracy, ${r(acpl)} average loss${t1 != null ? `, ${pct(t1)} Stockfish's first choice` : ''}` };
+  if (longEnough && t1 != null && t1 >= 0.65 && acpl <= 15) return { level: 2, why: `engine-like: ${pct(t1)} Stockfish's first choice, ${r(acpl)} average loss` };
   if (acpl <= Math.max(15, 0.3 * exp) || (kind !== 'bot' && acc != null && acc >= 95 && rating < 2000) || (t1 != null && t1 >= 0.6 && acpl <= 25))
     return { level: 1, why: `very strong for ${rating}: ${acc != null ? r(acc) + ' accuracy, ' : ''}${r(acpl)} average loss (usual ${r(exp)})${t1 != null ? ', ' + pct(t1) + ' first choice' : ''}` };
   return { level: 0, why: '' };
