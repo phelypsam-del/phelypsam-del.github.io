@@ -450,6 +450,8 @@ body.trt-theme .sq .coord{color:rgba(255,245,225,.75);text-shadow:0 1px 2px #000
 .sgk{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#cfc4b2;background:#2c261f;border-radius:999px;padding:3px 8px}
 .sgst{font-size:11px;font-weight:700;border-radius:999px;padding:3px 8px;background:#3a2f1a;color:#f2c75c}.sgst.seen{background:#1f2a36;color:#9cc4ef}.sgst.done{background:#173322;color:#7de0a6}.sgst.no{background:#2e1f1d;color:#e8a49a}
 .sgacts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.sgbtn{width:100%}
+#setup .setfoot{position:sticky;bottom:-22px;z-index:5;margin:8px -22px -22px;padding:12px 22px 16px;background:var(--panel);border-top:1px solid #3a322a;box-shadow:0 -10px 24px rgba(0,0,0,.45);backdrop-filter:blur(6px)}
+#setup .setfoot .opt{margin-bottom:10px}
 .cbpanel{margin-top:10px;padding:12px 14px;border-radius:14px;background:#1d1a16;border:1px solid #5b7fa6;display:flex;flex-direction:column;gap:10px}
 .cbrow{display:flex;flex-direction:column;gap:6px;font-size:14px}.cbrow>span{display:flex;justify-content:space-between;color:var(--muted)}.cbrow>span b{color:#f1e9dc}
 .cbrow input:not([type]),.cbrow select{font:inherit;padding:9px 11px;border-radius:10px;border:1px solid #4a4036;background:#16130f;color:#f1e9dc}.cbrow input[type=range]{width:100%;accent-color:#5b7fa6}
@@ -1248,10 +1250,12 @@ body.fourd #board::after{content:'4D CHESS · ' attr(data-fd) ' turns left';posi
     <div class="msign"><span>Sign in to keep your rating and record on every device.</span><div id="menuAccount"></div></div>
     <div class="opt"><div class="lab">Mode</div><div class="seg wrap" id="modeSeg"></div></div>
     <div class="opt"><div class="lab">Opponent <span id="myRating" class="myr"></span></div><div class="botgrid" id="botGrid"></div></div>
+    <div class="setfoot">
     <div class="opt" id="flipOpt" hidden><label class="tog"><input type="checkbox" id="autoFlip" checked> Turn the board around after each move</label></div>
     <div class="opt" id="sideOpt"><div class="lab">Play as</div>
       <div class="seg" id="sideSeg"><button data-v="w" class="on">White</button><button data-v="b">Black</button><button data-v="r">Random</button></div></div>
     <button class="btn pri full" id="startBtn">Start game</button>
+    </div>
   </div>
 </div>
 
@@ -7674,7 +7678,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-18e';
+const GAME_VERSION='2026-12-18f';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
