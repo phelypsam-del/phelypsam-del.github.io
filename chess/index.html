@@ -2235,7 +2235,8 @@ function onlineOppR(){return S.ghost?S.bot.elo:(NET.peerRating||store.get('ratin
 function rateOnline(score,mult,oppR){
   const r0=store.get('rating',800);oppR=oppR||onlineOppR();
   const n=store.get('ratedGames',0),K=(n<20?32:24)*(r0>1000?1.5:1),exp=1/(1+Math.pow(10,(oppR-r0)/400)); // past 1000: wins and losses both count 50% more
-  const r1=Math.max(100,Math.min(3500,Math.round(r0+K*(mult||1)*(score-exp))));
+  const d=score-exp,tilt=d>0?1.3:.6; // wins count a bit more, losses a lot less
+  const r1=Math.max(100,Math.min(3500,Math.round(r0+K*(mult||1)*d*tilt)));
   store.set('rating',r1);store.set('ratedGames',n+1);store.set('netPending',null);
   store.set('lastOnlineRated',Date.now());WTOP.t=0;
   if(S.net&&score===1&&(tiClean(NET.peerTi).includes('WC')||(champHolder()&&NET.peerUid&&champHolder().uid===NET.peerUid)))setTimeout(()=>champTry(true),4000); // you just beat the World Champion
