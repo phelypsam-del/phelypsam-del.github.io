@@ -205,6 +205,30 @@ function cleanCrowns(c) {
   }
   return out;
 }
+// ---- The intro: one holder at a time, a real player or a player bot (table intro, one row k=1) ----
+// A player holds it until they lose a ranked game to a player bot (that bot takes it) or go 4 days without a ranked game
+// (then it goes to someone at random). A bot holds it until a player beats it. Bots are named by the game itself:
+// id is a roster id, or "seed:<n>" which the game turns into one of its player bots.
+const INTRO_IDLE = 4 * 864e5;
+async function introSet(env, h, now) {
+  await env.DB.prepare('INSERT INTO intro(k,kind,id,name,since,active) VALUES(1,?,?,?,?,?) ON CONFLICT(k) DO UPDATE SET kind=excluded.kind,id=excluded.id,name=excluded.name,since=excluded.since,active=excluded.active')
+    .bind(h.kind, h.id, h.name || '', now, now).run();
+  return { kind: h.kind, id: h.id, name: h.name || '', since: now, active: now };
+}
+async function introRandom(env, now, cur) {
+  if (Math.random() < 0.5) { // a real player who has been on in the last week
+    const { results } = await env.DB.prepare('SELECT p.uid, u.name FROM presence p JOIN usernames u ON u.uid=p.uid WHERE p.t>? ORDER BY RANDOM() LIMIT 5').bind(now - 7 * 864e5).all().catch(() => ({ results: [] }));
+    const p = results.find(x => !cur || x.uid !== cur.id);
+    if (p) return introSet(env, { kind: 'player', id: p.uid, name: p.name }, now);
+  }
+  return introSet(env, { kind: 'bot', id: 'seed:' + Math.floor(Math.random() * 1e9), name: '' }, now);
+}
+async function introGet(env, now) {
+  const r = await env.DB.prepare('SELECT kind,id,name,since,active FROM intro WHERE k=1').first().catch(() => null);
+  if (!r) return introRandom(env, now, null);
+  if (r.kind === 'player' && now - (r.active || r.since) > INTRO_IDLE) return introRandom(env, now, r);
+  return r;
+}
 const banOut = r => (r ? { id: r.id, reason: r.reason || '', created: r.created, until: r.until == null ? null : r.until, permanent: r.until == null, crowns: !!r.crowns } : null);
 
 export default {
@@ -347,7 +371,8 @@ export default {
         const hs = await env.DB.prepare('SELECT uid FROM fp_players WHERE susp IS NOT NULL').all().then(x => x.results).catch(() => []);
         hs.forEach(r => { hide[r.uid] = 0; });
         const on = await env.DB.prepare('SELECT uid FROM presence WHERE t>?').bind(Date.now() - 45e3).all().then(x => x.results.map(r => r.uid)).catch(() => []); // players whose game is open right now (green dot on the leaderboard)
-        return new Response(JSON.stringify({ map: Object.fromEntries(results.map(r => [r.uid, r.cc])), titles: Object.fromEntries(tr.map(r => [r.uid, r.t])), hide, on }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=20', ...cors(req) } });
+        const intro = await introGet(env, Date.now()).catch(() => null); // who holds the intro right now
+        return new Response(JSON.stringify({ map: Object.fromEntries(results.map(r => [r.uid, r.cc])), titles: Object.fromEntries(tr.map(r => [r.uid, r.t])), hide, on, intro }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=20', ...cors(req) } });
       }
       if (path === '/social' && req.method === 'POST') { // friends, friend requests and challenges between signed-in players
         const claims = await firebaseClaims(req);
@@ -528,6 +553,17 @@ export default {
           if (cc) await env.DB.prepare('INSERT INTO countries(uid,cc,updated) VALUES(?,?,?) ON CONFLICT(uid) DO UPDATE SET cc=excluded.cc, updated=excluded.updated').bind(me, cc, now).run();
           else await env.DB.prepare('DELETE FROM countries WHERE uid=?').bind(me).run();
           return json(req, { ok: true });
+        }
+        if (op === 'introWin' || op === 'introLose' || op === 'introActive') { // the intro changes hands (see introGet)
+          const cur = await introGet(env, now);
+          if (op === 'introWin' && cur.kind === 'bot' && str(b.hid, 64) === cur.id) { // you beat the bot holding it
+            const u = await env.DB.prepare('SELECT name FROM usernames WHERE uid=?').bind(me).first();
+            return json(req, { intro: await introSet(env, { kind: 'player', id: me, name: u ? u.name : name }, now), won: true });
+          }
+          if (op === 'introLose' && cur.kind === 'player' && cur.id === me && /^[A-Za-z0-9_-]{1,40}$/.test(str(b.bot, 40))) // you lost a ranked game to a player bot
+            return json(req, { intro: await introSet(env, { kind: 'bot', id: str(b.bot, 40), name: str(b.botName, 24) }, now), lost: true });
+          if (op === 'introActive' && cur.kind === 'player' && cur.id === me) { await env.DB.prepare('UPDATE intro SET active=? WHERE k=1').bind(now).run(); cur.active = now; }
+          return json(req, { intro: cur });
         }
         if (op === 'titles') { // the titles only the player's own game can check (BM: beat every default bot, SM: beat every special bot rated 2000 or below)
           const t = String(b.t || '').split(',').filter((x, i, a) => (x === 'BM' || x === 'SM') && a.indexOf(x) === i).join(',');
