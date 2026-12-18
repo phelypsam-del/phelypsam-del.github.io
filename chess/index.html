@@ -2136,7 +2136,7 @@ function countryHTML(){
 const pickLine=(B,k)=>{const a=B.lines[k];return a[Math.floor(Math.random()*a.length)];};
 /* Settings save for everyone. Progress (rating, crowns, history, academy…) only saves for signed-in accounts, per account;
    a player who isn't signed in starts fresh every visit. */
-const PROGRESS_KEYS=['rating','history','crowns','peak','ratedGames','beatChuck','intro','mates2k','acad','tutDone','netPending','friends','openings','streak'];
+const PROGRESS_KEYS=['rating','history','crowns','peak','ratedGames','beatChuck','intro','mates2k','r800fix','acad','tutDone','netPending','friends','openings','streak'];
 const store={ns:null,mem:{},
   key(k){return PROGRESS_KEYS.includes(k)?(this.ns?'cc_u_'+this.ns+'_'+k:null):'cc_'+k;},
   get(k,d){const K=this.key(k);if(K==null)return k in this.mem?this.mem[k]:d;try{const v=localStorage.getItem(K);return v==null?d:JSON.parse(v);}catch(e){return d;}},
@@ -7352,6 +7352,9 @@ function mergeOldProgress(o){ // keep the best of both: more crowns, every game,
   if(o.streak&&typeof o.streak==='object'&&window.SKmerge)store.set('streak',window.SKmerge(o.streak,g('streak',null)));
   try{window.ChessCoach.refreshHome&&window.ChessCoach.refreshHome();render();}catch(e){}
 }
+// one time (Dec 18 2026): everyone below 800 goes back up to 800
+function r800Fix(){try{if(store.get('r800fix',false))return;const r=store.get('rating',800);store.set('r800fix',true);if(typeof r==='number'&&r<800){store.set('rating',800);WTOP.t=0;}}catch(e){}}
+setTimeout(()=>{if(!myAcctId())r800Fix();},4000); // signed-in players get it when their account loads
 function mergeProgress(uid,R){ // this device's saved progress + the account's saved copy: keep the best of both
   const L={};PROGRESS_KEYS.forEach(k=>{try{const v=localStorage.getItem('cc_u_'+uid+'_'+k);if(v!=null)L[k]=JSON.parse(v);}catch(e){}});
   const out={...R},num=(v,d)=>typeof v==='number'&&isFinite(v)?v:d;
@@ -7361,7 +7364,8 @@ function mergeProgress(uid,R){ // this device's saved progress + the account's s
   if(lr>rr&&typeof L.rating==='number'){out.rating=L.rating;} // this device played rated games the saved copy doesn't have yet
   if(lr||rr)out.ratedGames=Math.max(lr,rr);
   if(L.peak!=null||R.peak!=null)out.peak=Math.max(num(L.peak,0),num(R.peak,0));
-  if(L.beatChuck)out.beatChuck=true;if(L.intro||R.intro)out.intro=true;if(L.mates2k!=null||R.mates2k!=null)out.mates2k=Math.max(+L.mates2k||0,+R.mates2k||0);if(L.tutDone)out.tutDone=true;
+  if(R.r800fix)out.r800fix=true;else delete out.r800fix; // only the account's own saved copy says whether its fix is done
+if(L.beatChuck)out.beatChuck=true;if(L.intro||R.intro)out.intro=true;if(L.mates2k!=null||R.mates2k!=null)out.mates2k=Math.max(+L.mates2k||0,+R.mates2k||0);if(L.tutDone)out.tutDone=true;
   if(L.acad&&typeof L.acad==='object')out.acad=Object.assign({},L.acad,R.acad||{});
   if(L.openings&&typeof L.openings==='object'&&window.OTmerge)out.openings=window.OTmerge(L.openings,R.openings);
   if(L.streak&&typeof L.streak==='object'&&window.SKmerge)out.streak=window.SKmerge(L.streak,R.streak);
@@ -7483,6 +7487,7 @@ onAuth(async st=>{
       try{if(typeof S!=='undefined'&&S.mode)render();}catch(e){}}
     fbReady=true;
     CC.applyPendingCrowns(false); // crowns from the Medieval King's board that arrived while this was loading
+    if(!(PD&&PD.r800fix)){store.set('r800fix',false);r800Fix();needSave=true;} // one time: below 800 goes back to 800
     if(needSave)fbSave(); // first time, or this device had progress the saved copy was missing
     if(st.user.username&&!(d&&d.legacyDone)){ // a username account from the old system: bring its old progress in (once)
       try{const o=await fetchOldProgress();if(!state.user||state.user.uid!==uid0)return;
@@ -7632,7 +7637,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-17zi';
+const GAME_VERSION='2026-12-18b';
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
