@@ -5975,7 +5975,7 @@ async function ctlJoin(uid,name,bot,btn){
   if(gameInProgress()&&!confirm('Leave your current game to play as this bot?'))return;
   if(btn){btn.disabled=true;btn.textContent='Joining…';}
   try{await window.ChessCoach.social('ctlStart',{to:uid});}
-  catch(e){const m=String(e&&e.message||e);alert(m.includes('409')?'Another admin is already playing this bot.':m.includes('404')?'That game just ended.':m.includes('403')?'Only admins can do this.':'Couldn\'t join. Check your connection and try again.');MOD.list=null;renderHome();modLoad();return;}
+  catch(e){const m=String(e&&e.message||e);alert(m.includes('409')?'Another admin is already playing this bot.':m.includes('404')?'That game just ended.':m.includes('protected')?'This player\'s bot games can\'t be taken over.':m.includes('403')?'Only admins can do this.':'Couldn\'t join. Check your connection and try again.');MOD.list=null;renderHome();modLoad();return;}
   watchLive({uid,name,noAsk:true});
   const W=S.spectate;if(!W||W.uid!==uid)return;
   W.ctl={uid,bot,log:[],sent:null,sug:null,info:null,botTurn:false,key:'',at:Date.now()};
