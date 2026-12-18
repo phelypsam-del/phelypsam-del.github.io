@@ -1975,7 +1975,7 @@ function coachPointer_(){ // a nudge at the start of your turn: only in training
 const CB_PERS=[['','None (plays normal chess)'],['traitor','Traitor'],['nick','Nick Eh 30'],['socrates','Socrates'],['invisible','The Invisible Guy'],['alex','Alexander the Great'],['depression','Great Depression'],['trap','The Trap'],['witty','Witty Alien'],['hikaru','Hikaru'],['evilemmett','Evil Emmett']];
 const CB_VIS=['','Only sees the next move','Spots simple tricks','Normal','Sees deeper tactics','Sees long strategies'];
 const CB_BASE=new Set(['id','name','elo','special','celeb','col','tag','depth','noise','rand','book','think','sf','sfElo','show']);
-function cbCfg(){const c=store.get('customBot',null)||{};return{name:String(c.name||'Custom Bot').slice(0,20)||'Custom Bot',elo:Math.max(100,Math.min(3000,+c.elo||1200)),vis:Math.max(1,Math.min(5,+c.vis||3)),pers:CB_PERS.some(p=>p[0]===c.pers)?c.pers:''};}
+function cbCfg(){const c=store.get('customBot',null)||{};return{name:String(c.name||'Chess Bot').slice(0,20)||'Chess Bot',elo:Math.max(100,Math.min(3000,+c.elo||1200)),vis:Math.max(1,Math.min(5,+c.vis||3)),pers:CB_PERS.some(p=>p[0]===c.pers)?c.pers:''};}
 function customBot(){
   const c=cbCfg(),st=strengthFor(Math.min(2200,c.elo)),v=c.vis;
   let depth=v===1?1:v===2?Math.max(1,st.depth-1):v===3?st.depth:v===4?Math.min(4,st.depth+1):4;
@@ -4240,7 +4240,7 @@ function cbRender(){const c=cbCfg();
     <label class="cbrow"><span>How well it sees <b id="cbVisV">${CB_VIS[c.vis]}</b></span><input id="cbVis" type="range" min="1" max="5" step="1" value="${c.vis}"></label>
     <label class="cbrow"><span>Personality</span><select id="cbPers">${CB_PERS.map(p=>`<option value="${p[0]}"${p[0]===c.pers?' selected':''}>${p[1]}</option>`).join('')}</select></label>
     <p class="small" style="margin:4px 0 0">No crowns from this bot, and these games don't change your rating.</p>`;
-  const save=()=>{const n={name:$('cbName').value.trim().slice(0,20)||'Custom Bot',elo:+$('cbElo').value,vis:+$('cbVis').value,pers:$('cbPers').value};store.set('customBot',n);
+  const save=()=>{const n={name:$('cbName').value.trim().slice(0,20)||'Chess Bot',elo:+$('cbElo').value,vis:+$('cbVis').value,pers:$('cbPers').value};store.set('customBot',n);
     $('cbEloV').textContent=n.elo;$('cbVisV').textContent=CB_VIS[n.vis];const card=$('botGrid').querySelector('.botcard.custom');
     if(card){const C=customBot();card.querySelector('b').innerHTML=`${esc(C.name)} <span class="e">${C.elo}</span>`;card.querySelector('small').textContent=C.tag;}};
   ['cbName','cbElo','cbVis','cbPers'].forEach(id=>{$(id).oninput=save;$(id).onchange=save;});
