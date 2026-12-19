@@ -5031,8 +5031,8 @@ function sfxNow(name,opt){
     case'good':bell(t,76,.13,D,.8);bell(t+.08,83,.11,D,.9);break;
     case'wrong':tone(t,220,.14,'triangle',.18,D,{to:180});tone(t+.12,180,.2,'triangle',.16,D,{to:150});break;
     case'solved':[76,79,83,88].forEach((n,i)=>bell(t+i*.06,n,.13,D,1));break;
-    case'ui':piano(t,[76,79,81,84,88][Math.floor(Math.random()*5)],.11,D,.7,false);break;
-    case'select':piano(t,[79,84][Math.floor(Math.random()*2)],.07,D,.5,false);break;
+    case'ui':noise(t,.012,'bandpass',3400,1.6,.38,D);tone(t,420,.03,'sine',.09,D,{to:260});break; // a soft tactile click, not a note
+    case'select':noise(t,.009,'bandpass',2800,1.6,.26,D);tone(t,360,.022,'sine',.06,D,{to:240});break;
     case'poison':tone(t,180,1.4,'sawtooth',.08,D,{to:70,lp:700,verb:true});noise(t,1.2,'bandpass',500,4,.12,D,true);break;
     case'psychic':tone(t,300,1.3,'sine',.12,D,{to:1200,verb:true});tone(t+.05,450,1.3,'sine',.08,D,{to:1800,verb:true});break;
   }
