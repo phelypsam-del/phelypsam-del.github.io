@@ -264,14 +264,13 @@ async function introGet(env, now) {
   if (r.kind === 'player' && now - (r.active || r.since) > INTRO_IDLE) return introRandom(env, now, r);
   return r;
 }
-// ---- World Champion: one holder (table champ, one row k=1). Claimed when empty by a player with every title; taken by a
-// player with BM, SM and GM who beats the champion in a rated online game (the champion's own game reports the loss, with
-// the winner's uid). Lost after 7 days without a rated online game. Weekly activity per player is kept in act(uid,last).
-const CHAMP_IDLE = 7 * 864e5;
+// ---- World Champion: one holder (table champ, one row k=1). Since the weekday bracket (liam, 2026-12-19) the title is its prize:
+// the winner of a bracket becomes World Champion, and keeps it by signing up for every bracket. A champion who isn't signed up when a
+// bracket is drawn loses it (the title is empty until the next bracket's winner takes it). See brkDraw and brkAdvanceAll.
+// It can no longer be claimed with every title or taken by beating the champion, and it no longer runs out after a week without games.
 async function champGet(env, now) {
   const r = await env.DB.prepare('SELECT uid,name,since,active,lost_to,lost_at FROM champ WHERE k=1').first().catch(() => null);
   if (!r || !r.uid) return null;
-  if (now - (r.active || r.since) > CHAMP_IDLE) { await env.DB.prepare('DELETE FROM champ WHERE k=1').run().catch(() => {}); return null; }
   return r;
 }
 async function champSet(env, uid, name, now) {
@@ -281,6 +280,278 @@ async function champSet(env, uid, name, now) {
 }
 const champOut = c => (c ? { uid: c.uid, name: c.name, since: c.since, active: c.active } : null);
 const banOut = r => (r ? { id: r.id, reason: r.reason || '', created: r.created, until: r.until == null ? null : r.until, permanent: r.until == null, crowns: !!r.crowns } : null);
+
+// ---- Weekday bracket (Knightfall Bracket): replaces the weekly points tournament (liam, 2026-12-19) ----
+// Sign-ups are open every Tuesday (New York time), starting Tuesday January 5, 2027 (liam). Wednesday at midnight the players are drawn into a knockout
+// bracket (by rating, top seeds get the byes). Games are one move a day: each player has 24 hours of weekday time (Monday to Friday, New York)
+// for each move, starting when their turn starts. Miss it and the other player wins and goes through. A drawn game is replayed with colours
+// swapped. Moves are checked here with the KC rules checker. Banned or suspended players can't join or move, and forfeit games in progress.
+// The bracket's winner becomes World Champion (see champGet).
+// Small chess rules checker (legal moves, check, mate, draws) shared by the bracket's server code and the game page.
+// Board: 64 squares, 0 = a8 ... 63 = h1; pieces 'PNBRQK' white, 'pnbrqk' black, '' empty.
+const KC = (() => {
+  const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  const sqName = i => 'abcdefgh'[i & 7] + (8 - (i >> 3)), sqIdx = s => (8 - +s[1]) * 8 + 'abcdefgh'.indexOf(s[0]);
+  const isW = p => p && p === p.toUpperCase(), isB = p => p && p !== p.toUpperCase();
+  const own = (p, w) => (w ? isW(p) : isB(p));
+  function fromFEN(f) {
+    const [pl, side, cr, ep, hm, fm] = String(f || START).trim().split(/\s+/), b = [];
+    for (const ch of pl) { if (ch === '/') continue; if (/\d/.test(ch)) for (let k = 0; k < +ch; k++) b.push(''); else b.push(ch); }
+    if (b.length !== 64) throw new Error('bad fen');
+    return { b, w: side !== 'b', cr: cr && cr !== '-' ? cr : '', ep: ep && ep !== '-' ? sqIdx(ep) : -1, hm: +hm || 0, fm: +fm || 1 };
+  }
+  function toFEN(s, short) {
+    let out = '';
+    for (let r = 0; r < 8; r++) { let e = 0; for (let c = 0; c < 8; c++) { const p = s.b[r * 8 + c]; if (!p) e++; else { if (e) out += e; e = 0; out += p; } } if (e) out += e; if (r < 7) out += '/'; }
+    out += ' ' + (s.w ? 'w' : 'b') + ' ' + (s.cr || '-') + ' ' + (s.ep >= 0 ? sqName(s.ep) : '-');
+    return short ? out : out + ' ' + s.hm + ' ' + s.fm;
+  }
+  const N8 = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]], K8 = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
+  const DIAG = [[-1, -1], [-1, 1], [1, -1], [1, 1]], ORTH = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+  function attacked(b, sq, byW) { // is square sq attacked by the side byW?
+    const r = sq >> 3, c = sq & 7, at = (rr, cc) => (rr >= 0 && rr < 8 && cc >= 0 && cc < 8 ? b[rr * 8 + cc] : null);
+    const P = byW ? 'P' : 'p', Nn = byW ? 'N' : 'n', B = byW ? 'B' : 'b', R = byW ? 'R' : 'r', Q = byW ? 'Q' : 'q', K = byW ? 'K' : 'k';
+    const pr = byW ? r + 1 : r - 1; if (at(pr, c - 1) === P || at(pr, c + 1) === P) return true;
+    for (const [dr, dc] of N8) if (at(r + dr, c + dc) === Nn) return true;
+    for (const [dr, dc] of K8) if (at(r + dr, c + dc) === K) return true;
+    for (const [dirs, a, q] of [[DIAG, B, Q], [ORTH, R, Q]]) for (const [dr, dc] of dirs) {
+      let rr = r + dr, cc = c + dc;
+      while (rr >= 0 && rr < 8 && cc >= 0 && cc < 8) { const p = b[rr * 8 + cc]; if (p) { if (p === a || p === q) return true; break; } rr += dr; cc += dc; }
+    }
+    return false;
+  }
+  const kingSq = (b, w) => b.indexOf(w ? 'K' : 'k');
+  const inCheck = (s, w = s.w) => { const k = kingSq(s.b, w); return k >= 0 && attacked(s.b, k, !w); };
+  function pseudo(s) {
+    const b = s.b, w = s.w, out = [], add = (f, t, p) => out.push({ f, t, p: p || '' });
+    for (let i = 0; i < 64; i++) {
+      const pc = b[i]; if (!own(pc, w)) continue;
+      const r = i >> 3, c = i & 7, t = pc.toLowerCase();
+      if (t === 'p') {
+        const d = w ? -1 : 1, r1 = r + d, last = w ? 0 : 7, home = w ? 6 : 1;
+        const push = (f, to) => { if (r1 === last) for (const p of 'qrbn') add(f, to, p); else add(f, to); };
+        if (r1 >= 0 && r1 < 8 && !b[r1 * 8 + c]) { push(i, r1 * 8 + c); if (r === home && !b[(r + 2 * d) * 8 + c]) add(i, (r + 2 * d) * 8 + c); }
+        for (const dc of [-1, 1]) { const cc = c + dc; if (cc < 0 || cc > 7 || r1 < 0 || r1 > 7) continue; const to = r1 * 8 + cc;
+          if (b[to] && !own(b[to], w)) push(i, to); else if (to === s.ep) add(i, to); }
+      } else if (t === 'n' || t === 'k') {
+        for (const [dr, dc] of t === 'n' ? N8 : K8) { const rr = r + dr, cc = c + dc; if (rr < 0 || rr > 7 || cc < 0 || cc > 7) continue; const to = rr * 8 + cc; if (!own(b[to], w)) add(i, to); }
+        if (t === 'k' && i === (w ? 60 : 4) && !attacked(b, i, !w)) {
+          const [ks, qs] = w ? ['K', 'Q'] : ['k', 'q'];
+          if (s.cr.includes(ks) && !b[i + 1] && !b[i + 2] && b[i + 3] === (w ? 'R' : 'r') && !attacked(b, i + 1, !w) && !attacked(b, i + 2, !w)) add(i, i + 2);
+          if (s.cr.includes(qs) && !b[i - 1] && !b[i - 2] && !b[i - 3] && b[i - 4] === (w ? 'R' : 'r') && !attacked(b, i - 1, !w) && !attacked(b, i - 2, !w)) add(i, i - 2);
+        }
+      } else {
+        const dirs = t === 'b' ? DIAG : t === 'r' ? ORTH : DIAG.concat(ORTH);
+        for (const [dr, dc] of dirs) { let rr = r + dr, cc = c + dc; while (rr >= 0 && rr < 8 && cc >= 0 && cc < 8) { const to = rr * 8 + cc; if (b[to]) { if (!own(b[to], w)) add(i, to); break; } add(i, to); rr += dr; cc += dc; } }
+      }
+    }
+    return out;
+  }
+  function apply(s, m) { // returns the new position (s is not changed)
+    const b = s.b.slice(), pc = b[m.f], t = pc.toLowerCase(), w = s.w, cap = b[m.t];
+    let ep = -1, cr = s.cr;
+    b[m.t] = m.p ? (w ? m.p.toUpperCase() : m.p) : pc; b[m.f] = '';
+    if (t === 'p' && m.t === s.ep && !cap) b[m.t + (w ? 8 : -8)] = '';
+    if (t === 'p' && Math.abs(m.t - m.f) === 16) ep = (m.t + m.f) / 2;
+    if (t === 'k' && Math.abs(m.t - m.f) === 2) { if (m.t > m.f) { b[m.f + 1] = b[m.f + 3]; b[m.f + 3] = ''; } else { b[m.f - 1] = b[m.f - 4]; b[m.f - 4] = ''; } }
+    if (t === 'k') cr = cr.replace(w ? /[KQ]/g : /[kq]/g, '');
+    for (const [sq, ch] of [[63, 'K'], [56, 'Q'], [7, 'k'], [0, 'q']]) if (m.f === sq || m.t === sq) cr = cr.replace(ch, '');
+    return { b, w: !w, cr, ep, hm: t === 'p' || cap ? 0 : s.hm + 1, fm: s.fm + (w ? 0 : 1) };
+  }
+  const legal = s => pseudo(s).filter(m => { const n = apply(s, m); return !attacked(n.b, kingSq(n.b, s.w), !s.w); });
+  const uci = m => sqName(m.f) + sqName(m.t) + (m.p || '');
+  function play(s, u) { const m = legal(s).find(x => uci(x) === u); return m ? apply(s, m) : null; }
+  function insufficient(b) {
+    const rest = b.filter(p => p && p.toLowerCase() !== 'k');
+    if (!rest.length) return true;
+    if (rest.length === 1 && /[nbNB]/.test(rest[0])) return true;
+    if (rest.every(p => p.toLowerCase() === 'b')) { const col = new Set(); b.forEach((p, i) => { if (p && p.toLowerCase() === 'b') col.add(((i >> 3) + (i & 7)) % 2); }); return col.size === 1; }
+    return false;
+  }
+  // replay a game from the start: { s (final position), ok, end: null | {result 'w'|'b'|'d', why} }
+  function replay(moves, startFen) {
+    let s = fromFEN(startFen || START); const seen = new Map([[toFEN(s, true), 1]]);
+    const list = String(moves || '').split(' ').filter(Boolean);
+    for (const u of list) { const n = play(s, u); if (!n) return { s, ok: false, plies: list.length }; s = n; const k = toFEN(s, true); seen.set(k, (seen.get(k) || 0) + 1); }
+    let end = null;
+    if (!legal(s).length) end = inCheck(s) ? { result: s.w ? 'b' : 'w', why: 'mate' } : { result: 'd', why: 'stalemate' };
+    else if (insufficient(s.b)) end = { result: 'd', why: 'material' };
+    else if (seen.get(toFEN(s, true)) >= 3) end = { result: 'd', why: 'repetition' };
+    else if (s.hm >= 100) end = { result: 'd', why: 'fifty' };
+    return { s, ok: true, end, plies: list.length };
+  }
+  function san(s, m) { // standard notation for a legal move m in position s
+    const pc = s.b[m.f], t = pc.toLowerCase(), n = apply(s, m), cap = !!s.b[m.t] || (t === 'p' && m.t === s.ep);
+    let out;
+    if (t === 'k' && Math.abs(m.t - m.f) === 2) out = m.t > m.f ? 'O-O' : 'O-O-O';
+    else if (t === 'p') out = (cap ? sqName(m.f)[0] + 'x' : '') + sqName(m.t) + (m.p ? '=' + m.p.toUpperCase() : '');
+    else {
+      const same = legal(s).filter(x => x.t === m.t && x.f !== m.f && s.b[x.f] === pc);
+      let dis = '';
+      if (same.length) { const f = sqName(m.f); dis = !same.some(x => sqName(x.f)[0] === f[0]) ? f[0] : !same.some(x => sqName(x.f)[1] === f[1]) ? f[1] : f; }
+      out = t.toUpperCase() + dis + (cap ? 'x' : '') + sqName(m.t);
+    }
+    if (inCheck(n)) out += legal(n).length ? '+' : '#';
+    return out;
+  }
+  return { START, san, fromFEN, toFEN, legal, play, uci, inCheck, replay, sqName, sqIdx, attacked };
+})();
+
+const BRK_TZ = 'America/New_York', BRK_FIRST = '2027-01-05', BRK_SIGNUP_DAY = 1 /* days after Monday: 1 = Tuesday */, BRK_MOVE = 24 * 3600e3, BRK_MAXGAMES = 3;
+const NYF = new Intl.DateTimeFormat('en-US', { timeZone: BRK_TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', weekday: 'short', hourCycle: 'h23' });
+function nyParts(t) {
+  const o = {}; for (const p of NYF.formatToParts(new Date(t))) o[p.type] = p.value;
+  return { y: +o.year, m: +o.month, d: +o.day, h: +o.hour % 24, mi: +o.minute, dow: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(o.weekday) };
+}
+const nyOffset = t => { const p = nyParts(t); return Date.UTC(p.y, p.m - 1, p.d, p.h, p.mi) - Math.floor(t / 60e3) * 60e3; };
+const nyMidnight = (y, m, d) => { const g = Date.UTC(y, m - 1, d); return g - nyOffset(g + 6 * 3600e3); }; // 00:00 New York on that date
+const ymd = t => new Date(t).toISOString().slice(0, 10);
+function brkWeek(now) { // this New York week's bracket: sign-ups all day on the sign-up day (Tuesday), drawn at midnight after it
+  const p = nyParts(now), mon = Date.UTC(p.y, p.m - 1, p.d - ((p.dow + 6) % 7)), md = new Date(mon);
+  const y = md.getUTCFullYear(), m = md.getUTCMonth() + 1, d = md.getUTCDate() + BRK_SIGNUP_DAY;
+  return { wk: ymd(Date.UTC(y, m - 1, d)), joinFrom: nyMidnight(y, m, d), drawAt: nyMidnight(y, m, d + 1) };
+}
+function brkNextOpen(now) { // the next (or current) sign-up window
+  const first = brkWeek(Date.parse(BRK_FIRST + 'T12:00:00Z'));
+  if (now < first.drawAt) return first;
+  const W = brkWeek(now); return now < W.drawAt ? W : brkWeek(W.joinFrom + 8 * 864e5);
+}
+function weekdayAdd(start, ms) { // the moment `ms` of Monday-Friday (New York) time has passed after `start`
+  let t = start, rem = ms;
+  for (let i = 0; i < 400 && rem > 0; i++) {
+    const next = Math.floor(t / 3600e3) * 3600e3 + 3600e3, dow = nyParts(t).dow;
+    if (dow >= 1 && dow <= 5) { const use = Math.min(rem, next - t); rem -= use; if (rem <= 0) return t + use; }
+    t = next;
+  }
+  return t;
+}
+const brkRoundName = (r, rounds) => (r === rounds ? 'Final' : r === rounds - 1 ? 'Semi-final' : r === rounds - 2 ? 'Quarter-final' : 'Round ' + r);
+let BRK_OK = false;
+async function brkEnsure(env) {
+  if (BRK_OK) return;
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS brk(wk TEXT PRIMARY KEY, join_from INTEGER, draw_at INTEGER, status TEXT NOT NULL, size INTEGER, players INTEGER, winner TEXT, winner_name TEXT, runner TEXT, runner_name TEXT, done_at INTEGER)').run();
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS brk_entries(wk TEXT NOT NULL, uid TEXT NOT NULL, name TEXT, rating INTEGER, joined INTEGER NOT NULL, seed INTEGER, PRIMARY KEY(wk,uid))').run();
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS brk_games(id INTEGER PRIMARY KEY AUTOINCREMENT, wk TEXT NOT NULL, round INTEGER NOT NULL, slot INTEGER NOT NULL, game_no INTEGER NOT NULL DEFAULT 1, w_uid TEXT, b_uid TEXT, w_name TEXT, b_name TEXT, moves TEXT NOT NULL DEFAULT '', started INTEGER, deadline INTEGER, status TEXT NOT NULL, result TEXT, why TEXT, ended INTEGER, offer TEXT, updated INTEGER, UNIQUE(wk,round,slot,game_no))").run();
+  BRK_OK = true;
+}
+async function brkBlocked(env, now) { // banned, suspended, or suspended by a fair play review
+  const s = new Set();
+  (await env.DB.prepare('SELECT uid FROM bans WHERE lifted IS NULL AND (until IS NULL OR until>?)').bind(now).all().then(x => x.results).catch(() => [])).forEach(r => s.add(r.uid));
+  (await env.DB.prepare('SELECT uid FROM fp_players WHERE susp IS NOT NULL').all().then(x => x.results).catch(() => [])).forEach(r => s.add(r.uid));
+  return s;
+}
+const brkGameOut = g => (g ? { id: g.id, wk: g.wk, round: g.round, slot: g.slot, gameNo: g.game_no, w: g.w_uid, b: g.b_uid, wName: g.w_name, bName: g.b_name, moves: g.moves, started: g.started, deadline: g.deadline, status: g.status, result: g.result, why: g.why, ended: g.ended, offer: g.offer } : null);
+const brkWinner = g => (g.result === 'w' ? g.w_uid : g.result === 'b' ? g.b_uid : null);
+async function brkNewGame(env, wk, round, slot, gameNo, w, b, started) {
+  if (!w || !b) { // a bye: the player present goes straight through
+    const p = w || b;
+    await env.DB.prepare("INSERT INTO brk_games(wk,round,slot,game_no,w_uid,b_uid,w_name,b_name,started,status,result,why,ended,updated) VALUES(?,?,?,?,?,?,?,?,?,'done',?,'bye',?,?) ON CONFLICT DO NOTHING")
+      .bind(wk, round, slot, gameNo, w ? w.uid : null, b ? b.uid : null, w ? w.name : null, b ? b.name : null, started, w ? 'w' : 'b', started, started).run();
+    return;
+  }
+  await env.DB.prepare("INSERT INTO brk_games(wk,round,slot,game_no,w_uid,b_uid,w_name,b_name,started,deadline,status,updated) VALUES(?,?,?,?,?,?,?,?,?,?,'play',?) ON CONFLICT DO NOTHING")
+    .bind(wk, round, slot, gameNo, w.uid, b.uid, w.name, b.name, started, weekdayAdd(started, BRK_MOVE), started).run();
+}
+async function brkDraw(env, B, now) { // Tuesday 00:00: the players are drawn into the bracket
+  const { results: E } = await env.DB.prepare('SELECT uid,name,rating FROM brk_entries WHERE wk=? ORDER BY rating DESC, joined ASC').bind(B.wk).all();
+  const blocked = await brkBlocked(env, now), P = E.filter(e => !blocked.has(e.uid));
+  const ch = await champGet(env, now); // the World Champion keeps the title only by signing up for every bracket
+  if (ch && !P.some(e => e.uid === ch.uid)) await env.DB.prepare('DELETE FROM champ WHERE k=1 AND uid=?').bind(ch.uid).run();
+  if (P.length < 2) { await env.DB.prepare("UPDATE brk SET status='cancelled', players=?, done_at=? WHERE wk=? AND status='open'").bind(P.length, B.draw_at, B.wk).run(); return; }
+  let size = 2; while (size < P.length) size *= 2;
+  let order = [1, 2]; while (order.length < size) { const n = order.length * 2; order = order.flatMap(s => [s, n + 1 - s]); }
+  const upd = await env.DB.prepare("UPDATE brk SET status='running', size=?, players=? WHERE wk=? AND status='open'").bind(size, P.length, B.wk).run();
+  if (!upd.meta.changes) return; // another request drew it already
+  for (let i = 0; i < P.length; i++) await env.DB.prepare('UPDATE brk_entries SET seed=? WHERE wk=? AND uid=?').bind(i + 1, B.wk, P[i].uid).run();
+  for (let s = 0; s < size / 2; s++) {
+    const a = P[order[2 * s] - 1] || null, b = P[order[2 * s + 1] - 1] || null, flip = !!(a && b) && Math.random() < 0.5; // a bye: the player is shown first
+    await brkNewGame(env, B.wk, 1, s, 1, flip ? b : a, flip ? a : b, B.draw_at);
+  }
+  await brkAdvanceAll(env, B.wk, size);
+}
+async function brkLatest(env, wk) { // the latest game of every slot, as a map "round:slot"
+  const { results } = await env.DB.prepare('SELECT * FROM brk_games WHERE wk=? ORDER BY round, slot, game_no').bind(wk).all();
+  const m = new Map(); for (const g of results) m.set(g.round + ':' + g.slot, g); return { all: results, m };
+}
+async function brkAdvanceAll(env, wk, size) { // replay draws, fill the next round, finish the bracket
+  const rounds = Math.log2(size);
+  for (let guard = 0; guard < 64; guard++) {
+    const { m } = await brkLatest(env, wk); let changed = false;
+    for (const g of m.values()) {
+      if (g.status !== 'done') continue;
+      if (g.result === 'd') { // a draw: play again with colours swapped
+        if (!m.has(g.round + ':' + g.slot) || m.get(g.round + ':' + g.slot).id !== g.id) continue;
+        await brkNewGame(env, wk, g.round, g.slot, g.game_no + 1, { uid: g.b_uid, name: g.b_name }, { uid: g.w_uid, name: g.w_name }, g.ended); changed = true; continue;
+      }
+      if (g.round === rounds) { // the final is over
+        const win = brkWinner(g), lose = win === g.w_uid ? g.b_uid : g.w_uid, nm = u => (u === g.w_uid ? g.w_name : g.b_name);
+        const r = await env.DB.prepare("UPDATE brk SET status='done', winner=?, winner_name=?, runner=?, runner_name=?, done_at=? WHERE wk=? AND status='running'").bind(win, nm(win), lose, lose ? nm(lose) : null, g.ended, wk).run();
+        if (r.meta.changes) { changed = true; if (win) await champSet(env, win, nm(win), g.ended); } // the winner becomes World Champion
+        continue;
+      }
+      const mate = m.get(g.round + ':' + (g.slot ^ 1)), nextKey = (g.round + 1) + ':' + (g.slot >> 1);
+      if (!mate || mate.status !== 'done' || mate.result === 'd' || m.has(nextKey)) continue;
+      const top = g.slot % 2 ? mate : g, bot = g.slot % 2 ? g : mate, pl = x => { const u = brkWinner(x); return u ? { uid: u, name: u === x.w_uid ? x.w_name : x.b_name } : null; };
+      const A = pl(top), Bp = pl(bot), flip = Math.random() < 0.5;
+      await brkNewGame(env, wk, g.round + 1, g.slot >> 1, 1, flip ? Bp : A, flip ? A : Bp, Math.max(top.ended || 0, bot.ended || 0)); changed = true;
+    }
+    if (!changed) return;
+  }
+}
+async function brkFinish(env, g, result, why, at) {
+  const r = await env.DB.prepare("UPDATE brk_games SET status='done', result=?, why=?, ended=?, updated=?, offer=NULL WHERE id=? AND status='play'").bind(result, why, at, at, g.id).run();
+  if (!r.meta.changes) return false;
+  const plies = g.moves.split(' ').filter(Boolean).length;
+  if (plies >= 20) for (const side of ['w', 'b']) { // finished bracket games go to the fair play check like other online games
+    const uid = side === 'w' ? g.w_uid : g.b_uid, e = await env.DB.prepare('SELECT rating FROM brk_entries WHERE wk=? AND uid=?').bind(g.wk, uid).first().catch(() => null);
+    await env.DB.prepare('INSERT INTO fp_games(uid,name,t0,side,my_r,opp_r,opp,mode,mv,result,created,kind) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(uid,t0) DO NOTHING')
+      .bind(uid, side === 'w' ? g.w_name : g.b_name, g.started, side, (e && e.rating) || 800, null, side === 'w' ? g.b_name : g.w_name, 'bracket', g.moves, JSON.stringify({ winner: result === 'd' ? null : result, type: why }), at, 'online').run().catch(e => console.error('fp bracket', e));
+  }
+  return true;
+}
+async function brkTick(env, now) { // everything time-based happens when someone asks: new brackets, the draw, missed moves, forfeits
+  await brkEnsure(env);
+  const W = brkNextOpen(now);
+  if (now >= W.joinFrom && now < W.drawAt) await env.DB.prepare("INSERT INTO brk(wk,join_from,draw_at,status) VALUES(?,?,?,'open') ON CONFLICT(wk) DO NOTHING").bind(W.wk, W.joinFrom, W.drawAt).run();
+  const { results: due } = await env.DB.prepare("SELECT * FROM brk WHERE status='open' AND draw_at<=?").bind(now).all();
+  for (const B of due) await brkDraw(env, B, now);
+  const blocked = await brkBlocked(env, now), touched = new Set();
+  for (let guard = 0; guard < 50; guard++) {
+    const { results: late } = await env.DB.prepare("SELECT * FROM brk_games WHERE status='play' AND deadline<=? ORDER BY deadline LIMIT 20").bind(now).all();
+    if (!late.length) break;
+    for (const g of late) { // the player to move missed their day: the other one wins
+      const turn = g.moves.split(' ').filter(Boolean).length % 2 ? 'b' : 'w';
+      if (await brkFinish(env, g, turn === 'w' ? 'b' : 'w', 'timeout', g.deadline)) touched.add(g.wk);
+    }
+    for (const wk of touched) { const B = await env.DB.prepare('SELECT size FROM brk WHERE wk=?').bind(wk).first(); if (B && B.size) await brkAdvanceAll(env, wk, B.size); }
+  }
+  if (blocked.size) {
+    const { results: live } = await env.DB.prepare("SELECT * FROM brk_games WHERE status='play'").all();
+    for (const g of live) {
+      const wb = blocked.has(g.w_uid), bb = blocked.has(g.b_uid); if (!wb && !bb) continue;
+      if (await brkFinish(env, g, wb && bb ? 'd' : wb ? 'b' : 'w', 'forfeit', now)) touched.add(g.wk);
+    }
+    for (const wk of touched) { const B = await env.DB.prepare('SELECT size FROM brk WHERE wk=?').bind(wk).first(); if (B && B.size) await brkAdvanceAll(env, wk, B.size); }
+  }
+}
+async function brkPublic(env, now) {
+  const W = brkNextOpen(now), open = now >= W.joinFrom && now < W.drawAt;
+  const signup = await env.DB.prepare('SELECT count(*) n FROM brk_entries WHERE wk=?').bind(W.wk).first();
+  const { results: BR } = await env.DB.prepare("SELECT * FROM brk WHERE status IN ('running','done') ORDER BY wk DESC LIMIT 2").all();
+  const brackets = [];
+  for (const B of BR) {
+    const { all } = await brkLatest(env, B.wk);
+    const { results: E } = await env.DB.prepare('SELECT uid,name,rating,seed FROM brk_entries WHERE wk=? AND seed IS NOT NULL ORDER BY seed').bind(B.wk).all();
+    brackets.push({ wk: B.wk, status: B.status, size: B.size, players: B.players, drawAt: B.draw_at, rounds: Math.log2(B.size), winner: B.winner, winnerName: B.winner_name, runner: B.runner, runnerName: B.runner_name, doneAt: B.done_at,
+      seeds: E.map(e => ({ uid: e.uid, name: e.name, seed: e.seed, rating: e.rating })), games: all.map(g => ({ ...brkGameOut(g), plies: g.moves.split(' ').filter(Boolean).length, moves: undefined })) });
+  }
+  const last = await env.DB.prepare("SELECT wk,winner,winner_name,runner,runner_name,done_at FROM brk WHERE status='done' ORDER BY done_at DESC LIMIT 1").first();
+  const wc = await champGet(env, now); // the World Champion: the last winner, as long as they keep signing up
+  const wcIn = wc ? !!(await env.DB.prepare('SELECT 1 FROM brk_entries WHERE wk=? AND uid=?').bind(W.wk, wc.uid).first()) : false;
+  return { now, first: BRK_FIRST, tz: BRK_TZ, moveMs: BRK_MOVE, signup: { wk: W.wk, joinFrom: W.joinFrom, drawAt: W.drawAt, open, players: signup ? signup.n : 0 }, brackets,
+    champ: wc ? { uid: wc.uid, name: wc.name, since: wc.since, signedUp: wcIn } : null,
+    last: last ? { wk: last.wk, uid: last.winner, name: last.winner_name, runner: last.runner, runnerName: last.runner_name, at: last.done_at } : null };
+}
 
 export default {
   async fetch(req, env) {
@@ -437,6 +708,12 @@ export default {
         tr.filter(r => String(r.t || '').split(',').includes('BM') && (r.m2k || 0) > 0).sort((a, b) => b.m2k - a.m2k || a.updated - b.updated).slice(0, 3).forEach((r, i) => { bmRank[r.uid] = i + 1; });
         return new Response(JSON.stringify({ map: Object.fromEntries(results.map(r => [r.uid, r.cc])), titles: Object.fromEntries(tr.map(r => [r.uid, r.t])), hide, on, intro, bmRank, champ, act }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=20', ...cors(req) } });
       }
+      if (path === '/bracket' && req.method === 'GET') { // the weekday bracket: sign-ups, the brackets being played, the last champion; ?game=id for one game with its moves
+        const now = Date.now(); await brkTick(env, now);
+        const id = parseInt(new URL(req.url).searchParams.get('game'));
+        const body = id > 0 ? { game: brkGameOut(await env.DB.prepare('SELECT * FROM brk_games WHERE id=?').bind(id).first()), now } : await brkPublic(env, now);
+        return new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...cors(req) } });
+      }
       if (path === '/pass-check' && req.method === 'POST') { // is the opponent's online pass real, for this game, and are they allowed to play?
         const b = await req.json().catch(() => ({})) || {}, now = Date.now();
         const match = String(b.match == null ? '' : b.match).slice(0, 120);
@@ -454,9 +731,57 @@ export default {
         const op = b.op;
         // while suspended or banned, the server refuses everything that reaches other players or wins anything: online passes, live games,
         // friend requests, challenges, cheating reports, the intro and World Champion titles, and BM/SM title updates
-        if (['pass', 'request', 'challenge', 'fpReport', 'introWin', 'introActive', 'champClaim', 'titles'].includes(op) && await activeBan(env, me, now)) {
+        if (['pass', 'request', 'challenge', 'fpReport', 'introWin', 'introActive', 'champClaim', 'titles', 'brkJoin', 'brkMove', 'brkDrawOffer'].includes(op) && await activeBan(env, me, now)) {
           if (op === 'champClaim') return json(req, { champ: champOut(await champGet(env, now)), ok: false, why: 'banned' });
           return err(req, 'banned', 403);
+        }
+        if (op.startsWith && op.startsWith('brk')) { // the weekday bracket (see brkTick)
+          await brkTick(env, now);
+          const W = brkNextOpen(now), open = now >= W.joinFrom && now < W.drawAt;
+          const susp = await env.DB.prepare('SELECT susp FROM fp_players WHERE uid=?').bind(me).first().catch(() => null), why = (await activeBan(env, me, now)) ? 'banned' : susp && susp.susp ? 'suspended' : null;
+          const mine = async () => {
+            const { results } = await env.DB.prepare("SELECT * FROM brk_games WHERE (w_uid=? OR b_uid=?) AND (status='play' OR ended>?) ORDER BY status='play' DESC, id DESC LIMIT 12").bind(me, me, now - 7 * 864e5).all();
+            const e = await env.DB.prepare('SELECT wk,joined FROM brk_entries WHERE wk=? AND uid=?').bind(W.wk, me).first();
+            return { ok: true, why, signedUp: !!e, signupWk: W.wk, open, games: results.map(brkGameOut), now };
+          };
+          if (op === 'brkJoin' || op === 'brkLeave') {
+            if (!open) return json(req, { ok: false, why: 'closed' }, 409);
+            if (op === 'brkJoin') {
+              if (why) return json(req, { ok: false, why }, 403);
+              const u = await env.DB.prepare('SELECT name FROM usernames WHERE uid=?').bind(me).first().catch(() => null);
+              const r = Number.isFinite(+b.r) ? Math.max(100, Math.min(3500, Math.round(+b.r))) : 800;
+              await env.DB.prepare('INSERT INTO brk_entries(wk,uid,name,rating,joined) VALUES(?,?,?,?,?) ON CONFLICT(wk,uid) DO UPDATE SET name=excluded.name, rating=excluded.rating').bind(W.wk, me, u ? u.name : name, r, now).run();
+            } else await env.DB.prepare('DELETE FROM brk_entries WHERE wk=? AND uid=?').bind(W.wk, me).run();
+            return json(req, await mine());
+          }
+          if (op === 'brkMe') return json(req, await mine());
+          if (op === 'brkMove' || op === 'brkResign' || op === 'brkDrawOffer') {
+            const g = await env.DB.prepare('SELECT * FROM brk_games WHERE id=?').bind(parseInt(b.id) || 0).first();
+            if (!g || (g.w_uid !== me && g.b_uid !== me)) return err(req, 'not-yours', 404);
+            if (g.status !== 'play') return json(req, { ok: false, why: 'over', game: brkGameOut(g), now }, 409);
+            if (why) return json(req, { ok: false, why }, 403);
+            const side = g.w_uid === me ? 'w' : 'b', B = await env.DB.prepare('SELECT size FROM brk WHERE wk=?').bind(g.wk).first();
+            const list = g.moves.split(' ').filter(Boolean), turn = list.length % 2 ? 'b' : 'w';
+            if (op === 'brkResign') await brkFinish(env, g, side === 'w' ? 'b' : 'w', 'resign', now);
+            else if (op === 'brkDrawOffer') {
+              if (g.offer && g.offer !== me) await brkFinish(env, g, 'd', 'agreed', now); // they offered first: agreed
+              else await env.DB.prepare("UPDATE brk_games SET offer=?, updated=? WHERE id=? AND status='play'").bind(me, now, g.id).run();
+            } else {
+              const mv = str(b.mv, 5);
+              if (turn !== side) return json(req, { ok: false, why: 'not-your-turn', game: brkGameOut(g), now }, 409);
+              if (parseInt(b.ply) !== list.length) return json(req, { ok: false, why: 'stale', game: brkGameOut(g), now }, 409);
+              const R = KC.replay(list.concat(mv).join(' '));
+              if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(mv) || !R.ok) return json(req, { ok: false, why: 'illegal', game: brkGameOut(g), now }, 400);
+              const moves = list.concat(mv).join(' ');
+              const u = await env.DB.prepare("UPDATE brk_games SET moves=?, deadline=?, updated=?, offer=CASE WHEN offer=? THEN offer ELSE NULL END WHERE id=? AND status='play' AND moves=?")
+                .bind(moves, weekdayAdd(now, BRK_MOVE), now, me, g.id, g.moves).run();
+              if (!u.meta.changes) return json(req, { ok: false, why: 'stale', now }, 409);
+              if (R.end) await brkFinish(env, { ...g, moves }, R.end.result, R.end.why, now);
+            }
+            if (B && B.size) await brkAdvanceAll(env, g.wk, B.size);
+            return json(req, { ok: true, game: brkGameOut(await env.DB.prepare('SELECT * FROM brk_games WHERE id=?').bind(g.id).first()), now });
+          }
+          return err(req, 'bad-op');
         }
         if (op === 'pass') { // a pass for one online game (see passMake)
           const match = str(b.match, 120); if (!match) return err(req, 'bad-match');
@@ -675,8 +1000,9 @@ export default {
           if (op === 'introActive' && cur.kind === 'player' && cur.id === me) { await env.DB.prepare('UPDATE intro SET active=? WHERE k=1').bind(now).run(); cur.active = now; }
           return json(req, { intro: cur });
         }
-        if (op === 'champClaim') { // claim an empty World Champion title, or take it after beating the champion
+        if (op === 'champClaim') { // the World Champion title is won in the weekday bracket now: games that are still on old pages get told so
           const cur = await champGet(env, now);
+          if (!(cur && cur.uid === me)) return json(req, { champ: champOut(cur), ok: false, why: 'bracket' });
           if (cur && cur.uid === me) return json(req, { champ: champOut(cur), ok: true });
           if (await activeBan(env, me, now)) return json(req, { champ: champOut(cur), ok: false, why: 'banned' });
           const tr = await env.DB.prepare('SELECT t FROM titles WHERE uid=?').bind(me).first().catch(() => null);
