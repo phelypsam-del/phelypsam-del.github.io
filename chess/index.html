@@ -5414,9 +5414,41 @@ setInterval(()=>{
   // the other player went quiet for too long (they also see their own countdown)
   if(S.net&&!mine&&el>=IDLE_MS+IDLE_COUNT+5000)endGame({type:'idle',winner:S.human,them:true});
 },250);
+/* ---- online passes: the server vouches for who the opponent is and that they aren't banned (see the accounts server) ----
+   A signed-in player's game asks the server for a pass for this one game and sends it after its hello. The other side asks the server
+   to check it. No valid pass: the opponent counts as a guest (unrated, no account, titles or flag). Banned: the game is stopped. */
+const PASS_API='https://knightfall-accounts.phelypsam.workers.dev';
+function netKey(){try{return ONLINE.p2p?(ONLINE.role==='host'?(P2P.peer&&P2P.peer.id):P2P.remoteId)||'':ONLINE.code||'';}catch(e){return'';}}
+function sendPass(send){ // after our hello: our pass for this game, if we're signed in
+  if(!myAcctId())return;const key=netKey();if(!key)return;
+  window.ChessCoach.social('pass',{match:key}).then(r=>{if(r&&r.pass&&netKey()===key)send({t:'pass',pass:r.pass});}).catch(()=>{});
+}
+function netUnverified(){ // they said they were signed in, but no valid pass came: play on as a guest game
+  if(!NET.peerUid)return;NET.peerUid=null;NET.peerTi='';NET.peerCC='';NET.peerVer='no';clearTimeout(NET.verT);
+  ONLINE.friendly=true;if(S.net)S.friendly=true;renderNet();if(S.net)render();
+}
+function netOppBanned(){
+  clearTimeout(NET.verT);NET.peerVer='banned';const nm=esc(NET.peer||'Your opponent');
+  if(S.net&&!S.over){S.card={q:null,title:'Game stopped',text:`${nm} is suspended or banned from online play, so this game was stopped. It doesn't count.`};S.busy=false;S.over={type:'abandon'};NET.open=false;}
+  else ONLINE.err=`${nm} is suspended or banned from online play, so the game can't start.`;
+  onlineStop(false);renderNet();if(S.net)render();if($('onlineOv').classList.contains('on'))renderOnline();
+}
+async function netCheckPass(pass){
+  const want=NET.peerUid,key=netKey();if(!want||!key)return;let r;
+  try{const res=await fetch(PASS_API+'/pass-check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pass,match:key})});if(!res.ok)throw new Error(res.status);r=await res.json();}
+  catch(e){if(NET.peerUid===want){NET.peerVer='net';clearTimeout(NET.verT);}return;} // the server can't be reached from here: don't punish the opponent for that
+  if(NET.peerUid!==want||NET.peerVer==='ok')return;
+  if(r&&r.banned)return netOppBanned();
+  if(!r||!r.ok||r.uid!==want)return netUnverified();
+  NET.peerVer='ok';clearTimeout(NET.verT);
+  if(r.rated===false){ONLINE.friendly=true;if(S.net)S.friendly=true;render();} // suspended for a fair play review: not rated
+}
 function netRecv(msg){
   if(msg.t==='hi'&&msg.intro&&!S.introShown&&!S.over){S.introShown=true;const nm=String(msg.name||'opponent').slice(0,24);try{slayerArrive(()=>{},nm);}catch(e){}} // they won the intro
-  if(msg.t==='hi'){NET.peer=msg.name||NET.peer;NET.peerUid=/^[A-Za-z0-9_-]{6,128}$/.test(msg.uid||'')?msg.uid:null;NET.peerCC=validCC(msg.cc);NET.peerTi=tiClean(msg.ti).join(',');if(msg.g){ONLINE.friendly=true;if(S.net)S.friendly=true;} // a guest on either side: not rated
+  if(msg.t==='pass'){if(NET.peerUid&&NET.peerVer==='wait'&&typeof msg.pass==='string')netCheckPass(msg.pass);return;}
+  if(msg.t==='hi'){const was=NET.peerUid;NET.peer=msg.name||NET.peer;NET.peerUid=/^[A-Za-z0-9_-]{6,128}$/.test(msg.uid||'')?msg.uid:null;
+   if(NET.peerUid&&!(NET.peerUid===was&&NET.verKey===netKey()&&['ok','wait','net'].includes(NET.peerVer))){NET.peerVer='wait';NET.verKey=netKey();clearTimeout(NET.verT);NET.verT=setTimeout(()=>{if(NET.peerVer==='wait')netUnverified();},15000);} // their pass follows the hello
+   else if(!NET.peerUid){NET.peerVer=null;clearTimeout(NET.verT);}NET.peerCC=validCC(msg.cc);NET.peerTi=tiClean(msg.ti).join(',');if(msg.g){ONLINE.friendly=true;if(S.net)S.friendly=true;} // a guest on either side: not rated
    if(typeof msg.r==='number'){NET.peerRating=msg.r;REMOTE.elo=msg.r;}REMOTE.name=NET.peer;renderNet();if(S.net)render();}
   else if(msg.t==='start'){if(typeof ONLINE!=='undefined'){ONLINE.held=null;ONLINE.begun=true;}startNetGame(msg.color,msg.mode);}
   else if(msg.t==='hold'){if(typeof ONLINE!=='undefined'&&ONLINE.role==='guest'&&!ONLINE.begun){ONLINE.held={name:msg.name||NET.peer,why:msg.why||'busy'};renderOnline();}}
@@ -6373,7 +6405,7 @@ function friendAction(a,ds){
     else if(a==='fr-remove'){if(!confirm(`Remove ${name} from your friends?`))return;d.bots=d.bots.filter(f=>f.k!==k);saveFR(d);frRedraw();}
     return;}
   const me=myAcct();if(!me){frToast('Sign in to add real players as friends.');return;}
-  const uid=k.slice(2),done=p=>p.then(()=>socialRefresh(true)).catch(()=>frToast('Something went wrong. Check your connection and try again.'));
+  const uid=k.slice(2),done=p=>p.then(()=>socialRefresh(true)).catch(e=>frToast(/403/.test(e&&e.message)&&banNow()?'You can\'t send friend requests while you\'re suspended or banned.':'Something went wrong. Check your connection and try again.'));
   if(a==='fr-add'){done(CCx.social('request',{to:uid,toName:name}));FRS.outgoing.push({uid,name});frToast(`Friend request sent to <b>${esc(name)}</b>.`);frRedraw();}
   else if(a==='fr-accept'){done(CCx.social('respond',{from:uid,accept:true}));FRS.incoming=FRS.incoming.filter(f=>f.uid!==uid);FRS.friends.push({uid,name});frToast(`You and <b>${esc(name)}</b> are now friends!`);frRedraw();}
   else if(a==='fr-decline'){done(CCx.social('respond',{from:uid,accept:false}));FRS.incoming=FRS.incoming.filter(f=>f.uid!==uid);frRedraw();}
@@ -6406,7 +6438,7 @@ window.addEventListener('blur',()=>setTimeout(()=>{if(!document.hasFocus())fpAwa
 async function fpReport(btn,who){
   if(btn.disabled)return;btn.disabled=true;btn.textContent='Sending…';
   try{await window.ChessCoach.social('fpReport',{to:who.to||'',rname:who.name||'',t0:who.t0||0,reason:'cheating'});btn.textContent=`Reported. Thanks! A moderator will check ${who.name||'their'} games.`;}
-  catch(e){btn.disabled=false;btn.textContent=/404/.test(e.message)?'Couldn\'t find that player.':'Couldn\'t send the report. Try again.';}
+  catch(e){btn.disabled=false;btn.textContent=/404/.test(e.message)?'Couldn\'t find that player.':/403/.test(e.message)&&banNow()?'You can\'t send reports while you\'re suspended or banned.':'Couldn\'t send the report. Try again.';}
 }
 document.addEventListener('click',e=>{const b=e.target.closest('#endReportBtn');if(b)fpReport(b,{name:b.dataset.rname,t0:+b.dataset.t0||0});});
 function fpTimes(){ // tenths of a second for each of your moves (-1 for the other side's)
@@ -6613,6 +6645,7 @@ function onlineWatchGame(){
       ONLINE.started=true;clearInterval(ONLINE.ping);clearTimeout(ONLINE.ghostT);
       Object.assign(NET,{peerCC:'',peerTi:'',peer:d.guestName||'Opponent',role:'host',open:true,myRematch:false,theirRematch:false,lastHostColor:ONLINE.myColor});
       O.send(ONLINE.code,{t:'hi',uid:myAcctId()||'',name:myNetName(),cc:myCC(),ti:myTitles().join(','),intro:hasIntro()?1:0,r:store.get('rating',800),g:ONLINE.friendly?1:0,from:uid,id:Math.random().toString(36).slice(2)}).catch(()=>{});
+      {const code=ONLINE.code;sendPass(m=>O.send(code,{...m,from:uid,id:Math.random().toString(36).slice(2)}).catch(()=>{}));}
       netOpts.mode=d.mode;startNetGame(ONLINE.myColor,d.mode);S.online=true;S.friendly=!!ONLINE.friendly;$('onlineOv').classList.remove('on');sfx('start');render();
     }
     const ev=d.events||[];
@@ -6896,9 +6929,9 @@ async function p2pQuick(){
       const tries=[];for(let k=1;k<=QM_SLOTS;k++){tries.push(p2pTryConnect(me,tag+k,2500));if(near>=0)tries.push(p2pTryConnect(me,tagNear+k,2500));}
       const got=await new Promise(res=>{let left=tries.length,won=null;tries.forEach(t=>t.then(c=>{if(c&&!won){won=c;res(c);}else if(c)try{c.close();}catch(e){}if(--left===0&&!won)res(null);}));});
       {const conn=got;
-        if(conn&&live()){P2P.conn=conn;ONLINE.started=true;ONLINE.stage='playing';ONLINE.role='guest';
+        if(conn&&live()){P2P.conn=conn;P2P.remoteId=conn.peer;ONLINE.started=true;ONLINE.stage='playing';ONLINE.role='guest';
           Object.assign(NET,{peerCC:'',peerTi:'',peer:'Opponent',role:'guest',open:true,myRematch:false,theirRematch:false});
-          netSend({t:'hi',uid:myAcctId()||'',name:myNetName(),cc:myCC(),ti:myTitles().join(','),intro:hasIntro()?1:0,r:store.get('rating',800),g:1});return;}
+          netSend({t:'hi',uid:myAcctId()||'',name:myNetName(),cc:myCC(),ti:myTitles().join(','),intro:hasIntro()?1:0,r:store.get('rating',800),g:1});sendPass(netSend);return;}
       }
       try{me.destroy();}catch(e){}P2P.peer=null;if(!live())return;
       // 2) nobody: wait in the first free slot for a while, then look again
@@ -6925,7 +6958,7 @@ async function p2pJoin(code){
     const t=setTimeout(()=>{if(ONLINE.stage==='joining'&&!ONLINE.started){ONLINE.err='Couldn\'t reach that game. Make sure the other device is still showing the code, then try again.';onlineStop(false);renderOnline();}},15000);
     conn.on('open',()=>{clearTimeout(t);ONLINE.started=true;ONLINE.stage='playing';
       Object.assign(NET,{peerCC:'',peerTi:'',peer:'Friend',role:'guest',open:true,myRematch:false,theirRematch:false});
-      netSend({t:'hi',uid:myAcctId()||'',name:myNetName(),cc:myCC(),ti:myTitles().join(','),intro:hasIntro()?1:0,r:store.get('rating',800),g:ONLINE.friendly?1:0});renderOnline();});
+      netSend({t:'hi',uid:myAcctId()||'',name:myNetName(),cc:myCC(),ti:myTitles().join(','),intro:hasIntro()?1:0,r:store.get('rating',800),g:ONLINE.friendly?1:0});sendPass(netSend);renderOnline();});
   }catch(e){p2pClose();ONLINE.p2p=false;ONLINE.err='Couldn\'t connect. Check your internet connection and try again.';ONLINE.stage='idle';renderOnline();}
 }
 async function onlineHost(pub){
@@ -6965,6 +6998,7 @@ function onlineBeginGuest(code,g){
   netOpts.mode=g.mode;startNetGame(mine,g.mode);S.online=true;S.friendly=!!ONLINE.friendly;
   $('onlineOv').classList.remove('on');onlineWatchGame();
   OL().send(code,{t:'hi',uid:myAcctId()||'',name:myNetName(),cc:myCC(),ti:myTitles().join(','),intro:hasIntro()?1:0,r:store.get('rating',800),g:ONLINE.friendly?1:0,from:OL().uid(),id:Math.random().toString(36).slice(2)}).catch(()=>{});
+  sendPass(m=>OL().send(code,{...m,from:OL().uid(),id:Math.random().toString(36).slice(2)}).catch(()=>{}));
   render();
 }
 function openOnline(code){
@@ -7114,7 +7148,7 @@ function invBegin(){ // start the friend game now
   if(invHold.title){document.title=invHold.title;invHold.title=null;}
   document.querySelectorAll('.overlay.on').forEach(o=>o.classList.remove('on'));
   const color=ONLINE.myColor,mode=ONLINE.invMode||ONLINE.mode;ONLINE.mode=mode;
-  netSend({t:'hi',uid:myAcctId()||'',name:myNetName(),cc:myCC(),ti:myTitles().join(','),intro:hasIntro()?1:0,r:store.get('rating',800),g:ONLINE.friendly?1:0});
+  netSend({t:'hi',uid:myAcctId()||'',name:myNetName(),cc:myCC(),ti:myTitles().join(','),intro:hasIntro()?1:0,r:store.get('rating',800),g:ONLINE.friendly?1:0});sendPass(netSend);
   netOpts.mode=mode;netSend({t:'start',color:color==='w'?'b':'w',mode});
   startNetGame(color,mode);sfx('start');render();invUI();
 }

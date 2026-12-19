@@ -203,6 +203,32 @@ async function activeBan(env, uid, now) {
   if (!uid) return null;
   return env.DB.prepare('SELECT id,reason,created,until,crowns FROM bans WHERE uid=? AND lifted IS NULL AND (until IS NULL OR until>?) ORDER BY (until IS NULL) DESC, until DESC LIMIT 1').bind(uid, now).first().catch(() => null);
 }
+// ---- Online passes: proof, checked by the server, of who an online opponent is and that they aren't banned ----
+// Online games run directly between the two players' browsers, so the server can't stop the moves themselves. Instead a signed-in player's game
+// asks for a short-lived pass for this one game (refused while banned or suspended), sends it to the opponent, and the opponent's game asks
+// the server to check it. An opponent with no valid pass is treated as a guest (unrated, no name, titles or account); a banned one is refused.
+let PASS_KEY = null;
+async function passKey(env) {
+  if (PASS_KEY) return PASS_KEY;
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS srv_keys(k TEXT PRIMARY KEY, v TEXT NOT NULL)').run();
+  await env.DB.prepare("INSERT INTO srv_keys(k,v) VALUES('pass',?) ON CONFLICT(k) DO NOTHING").bind(rand(32)).run();
+  const r = await env.DB.prepare("SELECT v FROM srv_keys WHERE k='pass'").first();
+  PASS_KEY = await crypto.subtle.importKey('raw', enc.encode(r.v), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+  return PASS_KEY;
+}
+const b64uEnc = s => btoa(String.fromCharCode(...enc.encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const PASS_MS = 20 * 60e3;
+async function passMake(env, uid, match, now) {
+  const body = b64uEnc(JSON.stringify({ u: uid, m: match, e: now + PASS_MS }));
+  return body + '.' + hex(await crypto.subtle.sign('HMAC', await passKey(env), enc.encode(body)));
+}
+async function passRead(env, pass, match, now) { // the uid it vouches for, or null
+  const m = /^([\w-]{10,600})\.([0-9a-f]{64})$/.exec(String(pass || ''));
+  if (!m) return null;
+  const sig = Uint8Array.from(m[2].match(/../g), h => parseInt(h, 16));
+  if (!(await crypto.subtle.verify('HMAC', await passKey(env), sig, enc.encode(m[1])))) return null;
+  try { const p = JSON.parse(new TextDecoder().decode(b64u(m[1]))); return p && p.u && p.m === match && p.e > now ? String(p.u) : null; } catch (e) { return null; }
+}
 // A player's crowns per bot, as their own game reports them ({botId: [crowns 1-3, bot name]}), so the admin can pick which to take away
 function cleanCrowns(c) {
   if (!c || typeof c !== 'object' || Array.isArray(c)) return null;
@@ -411,12 +437,31 @@ export default {
         tr.filter(r => String(r.t || '').split(',').includes('BM') && (r.m2k || 0) > 0).sort((a, b) => b.m2k - a.m2k || a.updated - b.updated).slice(0, 3).forEach((r, i) => { bmRank[r.uid] = i + 1; });
         return new Response(JSON.stringify({ map: Object.fromEntries(results.map(r => [r.uid, r.cc])), titles: Object.fromEntries(tr.map(r => [r.uid, r.t])), hide, on, intro, bmRank, champ, act }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=20', ...cors(req) } });
       }
+      if (path === '/pass-check' && req.method === 'POST') { // is the opponent's online pass real, for this game, and are they allowed to play?
+        const b = await req.json().catch(() => ({})) || {}, now = Date.now();
+        const match = String(b.match == null ? '' : b.match).slice(0, 120);
+        const uid = match ? await passRead(env, b.pass, match, now) : null;
+        if (!uid) return json(req, { ok: false });
+        if (await activeBan(env, uid, now)) return json(req, { ok: false, uid, banned: true });
+        const fp = await env.DB.prepare('SELECT susp FROM fp_players WHERE uid=?').bind(uid).first().catch(() => null);
+        return json(req, { ok: true, uid, rated: !(fp && fp.susp) }); // suspended for a fair play review: their games don't count for rating
+      }
       if (path === '/social' && req.method === 'POST') { // friends, friend requests and challenges between signed-in players
         const claims = await firebaseClaims(req);
         if (!claims || !['google.com', 'password'].includes((claims.firebase || {}).sign_in_provider)) return err(req, 'signed-out', 401);
         const me = claims.sub, b = await req.json().catch(() => ({})) || {}, now = Date.now();
         const str = (v, n) => String(v == null ? '' : v).slice(0, n), name = str(b.name, 24) || 'Player', to = str(b.to, 128);
         const op = b.op;
+        // while suspended or banned, the server refuses everything that reaches other players or wins anything: online passes, live games,
+        // friend requests, challenges, cheating reports, the intro and World Champion titles, and BM/SM title updates
+        if (['pass', 'request', 'challenge', 'fpReport', 'introWin', 'introActive', 'champClaim', 'titles'].includes(op) && await activeBan(env, me, now)) {
+          if (op === 'champClaim') return json(req, { champ: champOut(await champGet(env, now)), ok: false, why: 'banned' });
+          return err(req, 'banned', 403);
+        }
+        if (op === 'pass') { // a pass for one online game (see passMake)
+          const match = str(b.match, 120); if (!match) return err(req, 'bad-match');
+          return json(req, { pass: await passMake(env, me, match, now) });
+        }
         if (op === 'request') {
           if (!to || to === me) return err(req, 'bad-user');
           const back = await env.DB.prepare('SELECT status FROM friends WHERE a=? AND b=?').bind(to, me).first();
