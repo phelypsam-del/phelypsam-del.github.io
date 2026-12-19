@@ -4540,6 +4540,7 @@ function tiPush(){ // tell the server which of BM / SM this account has, so othe
   const t=tiEarned().join(','),m=mates2k(),k=id+':'+t+':'+m;if(store.get('tiPushed','')===k||TI_BUSY===k)return;
   TI_BUSY=k;C.social('titles',{t,m}).then(()=>{store.set('tiPushed',k);WORLD.ti=Object.assign({},WORLD.ti||{});if(t)WORLD.ti[id]=t;else delete WORLD.ti[id];}).catch(()=>{}).finally(()=>{TI_BUSY='';});}
 let TI_BUSY='';
+setInterval(()=>{try{tiPush();}catch(e){}},60000); // keep checking: crowns given back by an admin can bring a title back without a new game
 function tiIntro(L,name,preview){ // the opponent of a titled player sees this when the game starts
   L=TI_ORDER.filter(t=>(L||[]).includes(t));if(!L.length)return;
   const old=$('tiIntro');if(old)old.remove();
@@ -4774,7 +4775,7 @@ function drawWorld(){
     return;
   }
   const A=window.ChessCoach.authInfo?window.ChessCoach.authInfo():null,myId=A&&A.user&&!A.user.anon?A.user.uid:null;
-  const rows=WROWS=worldRows(WORLD.real),LBN=WORLD.n||25,shown=rows.slice(0,LBN); // up to the top 100, real and regulars together
+  const rows=WROWS=worldRows(WORLD.real),LBN=WORLD.n||50,shown=rows.slice(0,LBN); // up to the top 100, real and regulars together
   const myPos=myId?rows.findIndex(x=>x.uid===myId):-1;
   const badge=(x,i)=>(liveOf(x)?`<span class="bdg live" data-live="${i}" title="Playing right now. Tap to watch"><i></i>LIVE</span>`:'')+(x.chuck?`<span class="bdg bc" title="The legendary chuckisurmom">${CROWN(true)}</span>`:'')+tiBadges(rowTitles(x,i===0));
   el.innerHTML=(myId?'':'<p class="lead txt"><b>Sign in</b> (username and password) and play rated online games to get your name on the board.</p>')+
@@ -4872,8 +4873,8 @@ $('home').addEventListener('click',e=>{
   else if(a==='coachgame'){closeHome&&closeHome();startGame('w','coachbot','casual');}
   else if(a==='basics-next'){const d=tutDone();const i=LESSONS.findIndex((L,k)=>!d.includes(k));startLesson(i<0?0:i,0);}
   else if(a==='online')openOnline();
-  else if(a==='lbMore'){WORLD.n=Math.min(100,(WORLD.n||25)+25);drawWorld();}
-  else if(a==='lbLess'){WORLD.n=25;drawWorld();const l=$('worldList');if(l)l.scrollIntoView({block:'start'});}
+  else if(a==='lbMore'){WORLD.n=Math.min(100,(WORLD.n||50)+25);drawWorld();}
+  else if(a==='lbLess'){WORLD.n=50;drawWorld();const l=$('worldList');if(l)l.scrollIntoView({block:'start'});}
   else if(a==='clear'){if(t.dataset.sure){store.set('history',[]);renderHome();}else{t.dataset.sure='1';t.textContent='Tap again to clear all history';}}
 });
 window.ChessCoach.refreshHome=()=>{if(homeOpen())renderHome();};
