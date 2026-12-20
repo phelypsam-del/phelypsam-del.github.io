@@ -4995,11 +4995,11 @@ function titlesHTML(){
   return`${vhead('Titles')}<p class="lead">Titles show next to your name on the leaderboard, on your profile and in your games, and your online opponents see a special intro when a game against you starts. For the bot titles, a clean win (no hints, no takebacks) earns all 3 crowns. <span class="crtot">${me.size} / ${TITLES.length}</span></p>
     ${signedIn()?'':'<div class="empty" style="margin-bottom:10px">You\'re playing as a guest, so your progress isn\'t saved. Sign in to keep your wins and show your titles to other players.</div>'}
     <div class="ttls">
-      ${card('WC',wc)}
-      ${card('BM',bar(bmN,BOTS.length,`<b>${bmN}</b> of ${BOTS.length} opponents with all 3 crowns`)+chips(BOTS))}
-      ${card('GL',gl)}
       ${card('GM',bar(r,GM_AT,r>=GM_AT?`Rating <b>${r}</b>`:`Rating ${r}. <b>${GM_AT-r}</b> points to go.`))}
+      ${card('WC',wc)}
+      ${card('GL',gl)}
       ${card('SM',bar(smN,smL.length,`<b>${smN}</b> of ${smL.length} special opponents with all 3 crowns`)+chips(smL))}
+      ${card('BM',bar(bmN,BOTS.length,`<b>${bmN}</b> of ${BOTS.length} opponents with all 3 crowns`)+chips(BOTS))}
     </div>`;
 }
 function renderHome(){
@@ -5055,7 +5055,7 @@ function renderHome(){
           <button class="hbtn sm" data-a="board">${icon('R')}<span><b>Leaderboard</b><small>Ladder &amp; crowns</small></span></button>
           <button class="hbtn sm" data-a="look"><span class="hic lt">${pieceHTML('q')}</span><span><b>Settings</b><small>Themes, board &amp; pieces</small></span></button>
           <button class="hbtn sm" data-a="stats">${icon('B')}<span><b>Stats</b><small>${st.all?`${st.all} game${st.all>1?'s':''} played`:'Your history'}</small></span></button>
-          <button class="hbtn sm" data-a="titles">${icon('K')}<span><b>Titles</b><small>${(()=>{const n=myTitles().length;return n?`${n} of ${TITLES.length} earned`:'WC, BM, GL, GM and SM';})()}</small></span></button>
+          <button class="hbtn sm" data-a="titles">${icon('K')}<span><b>Titles</b><small>${(()=>{const n=myTitles().length;return n?`${n} of ${TITLES.length} earned`:'GM, WC, GL, SM and BM';})()}</small></span></button>
         </div>
         <button class="hbtn sm sgbtn" data-a="suggest"><span class="hic lt">${SG_ICO}</span><span><b>Suggestions</b><small>Tell us what to add or fix</small></span></button>
         ${FPA.admin||FPA.ctl||FPA.fake?`<h4 class="mhead">${FPA.admin||FPA.fake?'Admin':'Mod'}</h4>
