@@ -1296,9 +1296,31 @@ body.fourd #board::after{content:'4D CHESS · ' attr(data-fd) ' turns left';posi
 .dvpc h2{margin:2px 0 8px;font-size:32px;position:relative}.dvpc p{color:#d8cdbb;line-height:1.45;position:relative}.dvpc .hbtn{margin:12px auto 0;justify-content:center;position:relative}
 @keyframes dvfade{from{opacity:0}}@keyframes dvpop{from{transform:scale(.6);opacity:0}}@keyframes dvspin{to{transform:rotate(360deg)}}@keyframes dvbob{50%{transform:translateY(-6px)}}
 @media (max-width:560px){.dvhero{flex-direction:column;text-align:center;padding:18px}.dvhero .dvsvg.hero{width:110px;height:110px}.dvfacts{justify-content:center}.dvladder{grid-template-columns:repeat(4,1fr)}}
+#kfLoad{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at top,#2a2621,var(--bg) 60%);transition:opacity .4s ease,visibility .4s}
+#kfLoad.out{opacity:0;visibility:hidden;pointer-events:none}
+.kfl-in{display:flex;flex-direction:column;align-items:center;gap:14px;padding:20px}
+.kfl-crest{width:92px;height:92px;border-radius:24px;box-shadow:0 10px 30px rgba(0,0,0,.45);animation:float 5s ease-in-out infinite}
+.kfl-title{font-family:Cinzel,Georgia,"Times New Roman",serif;font-weight:900;font-size:clamp(36px,8vw,60px);letter-spacing:.06em;line-height:1;
+  background:linear-gradient(180deg,#fff6dc 0%,#f0c85e 55%,#a8741f 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.kfl-bar{width:180px;height:4px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden}
+.kfl-bar i{display:block;width:40%;height:100%;border-radius:4px;background:linear-gradient(90deg,#a8741f,#f0c85e);animation:kflSlide 1.1s ease-in-out infinite}
+@keyframes kflSlide{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
+.kfl-txt{color:var(--muted);font-size:14px}
+@media(prefers-reduced-motion:reduce){.kfl-crest,.kfl-bar i{animation:none}#kfLoad{transition:none}}
 </style>
 </head>
 <body>
+<div id="kfLoad" role="status" aria-live="polite"><div class="kfl-in"><img class="kfl-crest" src="icon-192.png" alt="" width="92" height="92"><div class="kfl-title">Knightfall</div><div class="kfl-bar"><i></i></div><div class="kfl-txt" id="kfLoadTxt">Loading…</div></div></div>
+<script>
+/* ---- loading screen: covers the menu while your account, saved progress and the bracket arrive, so the menu is drawn once
+   instead of redrawing (and replaying its animation) every time a piece of data comes in. Never stays longer than 7 s. ---- */
+window.KFL={on:true,hold:false,wait:new Set(['auth','brk'])};
+window.kfLoadFinish=function(){var L=window.KFL;if(!L.on||L.hold)return;L.on=false;clearTimeout(L.cap);
+  try{window.kfLoadReady&&window.kfLoadReady();}catch(e){}
+  var el=document.getElementById('kfLoad');if(el){el.classList.add('out');setTimeout(function(){el.remove();},500);}};
+window.kfLoadDone=function(k){var L=window.KFL;if(!L.on)return;L.wait.delete(k);if(!L.wait.size)window.kfLoadFinish();};
+window.KFL.cap=setTimeout(function(){window.kfLoadFinish();},7000);
+</script>
 <div id="depWorld" aria-hidden="true"></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <linearGradient id="gw" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#f3eee4"/><stop offset="1" stop-color="#d6cdbb"/></linearGradient>
@@ -1386,7 +1408,7 @@ body.fourd #board::after{content:'4D CHESS · ' attr(data-fd) ' turns left';posi
 
 <div class="overlay" id="ccOv" role="dialog" aria-modal="true" aria-labelledby="ccOvT">
   <div class="modal"><div class="ccbig">🏳</div><h2 id="ccOvT">Where are you from?</h2>
-    <p>Pick your country to keep playing. Your flag shows next to your name in games, on the leaderboard and to players you meet online. You can change it later in Settings.</p>
+    <p>Pick your country to keep playing. Your flag shows next to your name in games, on the leaderboard and to players you meet online. You can change it later in Decorate.</p>
     <input id="ccOvFind" class="ccfind" type="search" placeholder="Type your country…" autocomplete="off" aria-label="Search countries">
     <select id="ccOvSel" class="ccsel" aria-label="Your country"></select>
     <button class="btn pri" id="ccOvGo" disabled>Save and play</button></div>
@@ -5003,6 +5025,8 @@ function titlesHTML(){
     </div>`;
 }
 function renderHome(){
+  if(window.KFL&&KFL.on){KFL.dirty=true;return;} // the loading screen is up: draw once when it lifts
+  if(HOME.view==='main')$('home').classList.remove('enter'); // a redraw swaps the content quietly (openHome adds the slide-in after)
   frTopBadge();skTopBtn();
   if(HOME.view==='main')setTimeout(()=>{try{lgPromoShow();}catch(e){}},600); // moved up a division last week
   const v=$('homeView');
@@ -5053,7 +5077,7 @@ function renderHome(){
         <h4 class="mhead">Progress</h4>
         <div class="hpair">
           <button class="hbtn sm" data-a="board">${icon('R')}<span><b>Leaderboard</b><small>Ladder &amp; crowns</small></span></button>
-          <button class="hbtn sm" data-a="look"><span class="hic lt">${pieceHTML('q')}</span><span><b>Settings</b><small>Themes, board &amp; pieces</small></span></button>
+          <button class="hbtn sm" data-a="look"><span class="hic lt">${pieceHTML('q')}</span><span><b>Decorate</b><small>Themes, board &amp; pieces</small></span></button>
           <button class="hbtn sm" data-a="stats">${icon('B')}<span><b>Stats</b><small>${st.all?`${st.all} game${st.all>1?'s':''} played`:'Your history'}</small></span></button>
           <button class="hbtn sm" data-a="titles">${icon('K')}<span><b>Titles</b><small>${(()=>{const n=myTitles().length;return n?`${n} of ${TITLES.length} earned`:'GM, WC, GL, SM and BM';})()}</small></span></button>
         </div>
@@ -6702,7 +6726,7 @@ function lookHTML(){
   const mt=store.get('menuTheme','mono');
   const mtb=x=>`<button class="lk-b${x.id===mt?' on':''}" data-a="look-menu" data-v="${x.id}"><span class="lk-mini lk-mt" style="background:${x.v[0]}"><i style="background:${x.v[1]}"></i><i style="background:${x.v[6]}"></i><i style="background:${x.v[2]}"></i><i style="background:${x.v[4]}"></i></span><small>${x.name}</small></button>`;
   const shb=x=>`<button class="lk-p${x.id===PIECE_SHAPE?' on':''}" data-a="look-shape" data-v="${x.id}"><span class="lk-ps" style="background:linear-gradient(90deg,${T.l} 50%,${T.d} 50%)">${PIECE_STYLE==='classic'?tintedSVG('wN',x.id)+tintedSVG('bK',x.id):styledSVG('wN',PIECE_STYLES.find(p=>p.id===PIECE_STYLE),true,x.id)+styledSVG('bK',PIECE_STYLES.find(p=>p.id===PIECE_STYLE),true,x.id)}</span><small>${x.name}</small></button>`;
-  return`${vhead('Settings')}
+  return`${vhead('Decorate')}
     <p class="lead">Pick how Knightfall looks. It's saved on this device.</p>
     <h4 class="fr-sec">Menu theme</h4><div class="lk-grid">${MENU_THEMES.filter(skHas).map(mtb).join('')}</div>
     <h4 class="fr-sec">Preview</h4>
@@ -7874,6 +7898,9 @@ setInterval(()=>{
 resetPos();S={gid:0,human:null,bot:botById(pref.bot),mode:modeById('casual'),hist:[],keys:[posKey()],over:null,busy:false,flip:false,sel:null,targets:[],evalW:0,legal:[],clock:{w:0,b:0},
   card:{q:null,title:'Welcome',text:'Pick a mode and an opponent to begin.'},chat:null};
 render();openHome();
+window.kfLoadReady=()=>{if(!homeOpen())return;renderHome();
+  if(HOME.view==='main'){const hm=$('home');void hm.offsetWidth;hm.classList.add('enter');clearTimeout(openHome.t);openHome.t=setTimeout(()=>hm.classList.remove('enter'),1500);}};
+brkLoad().catch(()=>{}).finally(()=>window.kfLoadDone&&kfLoadDone('brk'));
 (()=>{try{const id=new URLSearchParams(location.search).get('pick');if(id&&SPECIALS.concat(BOTS).some(b=>b.id===id)){history.replaceState(null,'',location.pathname);pref.bot=id;store.set('bot',id);setTimeout(()=>openSetup(),50);}}catch(e){}})(); // came back from the Medieval King's board: show the opponent list
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('../sw.js',{scope:'../'}).catch(()=>{}));
 /* ================= Evil Emmett Russel Davis: the cutscene before his game ================= */
@@ -8265,7 +8292,8 @@ onAuth(async st=>{
     try{if(uid)localStorage.setItem('cc_lastUid',uid);else if(st.error){uid=localStorage.getItem('cc_lastUid');if(uid&&uid.startsWith('cf_'))uid=null;}else localStorage.removeItem('cc_lastUid');}catch(e){} // offline: keep using the last account
     CC.setAccount&&CC.setAccount(uid,restored||!!st.error);if(!st.user||!st.user.cf){CC.applyPendingCrowns(!uid&&!st.error);CC.applyNetPending();}}
   try{if(typeof renderOnline==='function'&&document.getElementById('onlineOv').classList.contains('on'))renderOnline();}catch(e){}
-  if(!st.user||st.user.anon){fbReady=false;fbApplied=null;CC.setProfile(null);chess=null;CC.refreshHome&&CC.refreshHome();return;}
+  const loaded=()=>{if(st.ready&&window.kfLoadDone)window.kfLoadDone('auth');}; // the loading screen can lift once the account is known
+  if(!st.user||st.user.anon){fbReady=false;fbApplied=null;CC.setProfile(null);chess=null;CC.refreshHome&&CC.refreshHome();loaded();return;}
   if(st.user.cf){ // username account on our own server: progress syncs there
     CC.setProfile({name:st.user.name,photo:''});chess=null;
     const P=st.cfProgress;
@@ -8273,7 +8301,7 @@ onAuth(async st=>{
       try{if(typeof S!=='undefined'&&S.mode)render();}catch(e){}}
     else if(st.cfOnline&&!P&&!cfPushed){cfPushed=true;cfSave();} // brand-new account: save its starting point
     if(st.cfOnline||!navigator.onLine){CC.applyPendingCrowns();CC.applyNetPending();}
-    acct.redraw();CC.refreshHome&&CC.refreshHome();return;}
+    acct.redraw();CC.refreshHome&&CC.refreshHome();loaded();return;}
   CC.setProfile({name:st.user.name,photo:st.user.photo});
   try{
     const uid0=st.user.uid,d=await loadPlayer();if(!state.user||state.user.uid!==uid0)return;chess=d&&d.chess||null;
@@ -8298,9 +8326,10 @@ onAuth(async st=>{
     else if(chess&&typeof chess.rating==='number')CC.setRating(chess.rating);
     else{chess={rating:CC.getRating(),games:0,wins:0,losses:0,draws:0};await savePlayer({chess});}
     await applyResets(uid0);if(!state.user||state.user.uid!==uid0)return;
-    fpCheck(uid0);
+    const fpP=fpCheck(uid0); // admins get the Mod menu button: wait for it (up to 2.5 s) so the menu is drawn once
     acct.redraw();publish();pubHist();CC.refreshHome&&CC.refreshHome();
-  }catch(e){console.warn('Could not load saved chess data',e);}
+    Promise.race([fpP,new Promise(r=>setTimeout(r,2500))]).then(loaded,loaded);
+  }catch(e){console.warn('Could not load saved chess data',e);loaded();}
 });
 document.addEventListener('cc:rated',async e=>{
   if(!state.user||state.user.anon)return;
@@ -8530,6 +8559,7 @@ function forceReload(v){
   try{if(sessionStorage.getItem('cc_forced')===v){show((window.ic?ic('star')+' ':'')+'There\'s an update! Refresh to get the newest version.',true);return;}}catch(e){}
   let tm=0,overAt=0;
   const go=()=>{clearInterval(tm);try{sessionStorage.setItem('cc_forced',v);}catch(e){}
+    if(window.KFL&&KFL.on){KFL.hold=true;const lt=document.getElementById('kfLoadTxt');if(lt)lt.textContent='Updating to the newest version…';} // still loading: keep the loading screen up through the reload
     show((window.ic?ic('star')+' ':'')+'Updating Knightfall to the newest version…',false);setTimeout(()=>location.reload(),1500);};
   const tick=()=>{const b=onlineBusy();
     if(b==='game'||b==='screen'){overAt=0;return;}
