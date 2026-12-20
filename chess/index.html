@@ -1237,7 +1237,8 @@ body.fourd #board::after{content:'4D CHESS · ' attr(data-fd) ' turns left';posi
 .dvbtn .dvt b{font-size:15px}.dvbtn .dvt small{color:var(--muted);font-size:12.5px;line-height:1.3}
 .dvbar{height:7px;border-radius:7px;background:#14110d;box-shadow:inset 0 1px 3px rgba(0,0,0,.6);overflow:hidden;margin-top:2px}
 .dvbar i{display:block;height:100%;border-radius:7px;background:linear-gradient(90deg,#9a6c26,#f2c75c)}
-.dvbar.in i{background:linear-gradient(90deg,#2f8f55,#7be0a0)}
+.dvbar.in i{background:linear-gradient(90deg,#2f8f55,#7be0a0)}.dvbar.dn i{background:linear-gradient(90deg,#8f2f2f,#e07b7b)}
+.lgrow.dn{background:rgba(190,70,70,.08)}.lgcut.dn{background:#2a1c1c;color:#f0a0a0;border-color:#7a3f3f}.lglast.dn{border-color:#7a3f3f;background:#261d1d}
 .dvbar.big{height:11px;margin:12px 0 10px}
 .dvleft{display:flex;flex-direction:column;align-items:flex-end;flex:none}.dvleft b{font-size:14px}.dvleft small{color:var(--muted);font-size:11px}
 .dvhero{position:relative;overflow:hidden;display:flex;gap:20px;align-items:center;border-radius:20px;padding:22px;margin:6px 0 14px;background:linear-gradient(140deg,#2c251d,#1c1814);border:1px solid #43382a}
@@ -7175,7 +7176,7 @@ function worldRows(real){
 }
 /* ================= RANKED DIVISIONS: a weekly league, chess.com style (liam, 2026-12-20) =================
    Eight divisions, Wood to Grandmaster. Each week (Monday 00:00 to Sunday 24:00, New York time) you're in a league of 30 players in your division.
-   Ranked online games earn league points (win 3, draw 1, loss 0). When the week ends, the top 10 move up a division (nobody moves down).
+   Ranked online games earn league points (win 3, draw 1, loss 0). When the week ends, the top 10 move up a division and the bottom 5 move down one (not below Wood). Only weeks with a ranked game count.
    A higher division means stronger quick-match opponents and bigger rating swings, for wins and losses alike.
    Your record is kept with your progress; signed-in players also send it to the accounts server, so others see your division badge. */
 const DIVS=[
@@ -7188,7 +7189,7 @@ const DIVS=[
   {name:'Champion',c1:'#ff9090',c2:'#a1122a',rim:'#4f0410',rb:'#e3b23c',st:'#ffe9a8'},
   {name:'Grandmaster',c1:'#5f7299',c2:'#121828',rim:'#eab93c',rb:'#eab93c',st:'#ffd85c'}];
 const DIV_K=[1,1.07,1.14,1.21,1.28,1.35,1.42,1.5]; // rating swings (wins and losses) in each division
-const LG_SIZE=30,LG_UP=10,LG_WIN=3,LG_DRAW=1,LG_REGS=14;
+const LG_SIZE=30,LG_UP=10,LG_DOWN=5,LG_WIN=3,LG_DRAW=1,LG_REGS=14; // top 10 move up, bottom 5 move down (liam: "add relegation")
 const LG_T=[8,10,13,16,20,24,28,33]; // how active the other players in each division are (the 10th place ends a week near 1.2x this)
 const DIV_AT=[0,900,1000,1100,1200,1300,1400,1500]; // where a rating places you (liam: "800 is wood"): Wood up to 899, then 100 points a division, Grandmaster 1500+
 const divOfR=r=>{let d=0;for(let i=0;i<DIV_AT.length;i++)if((+r||0)>=DIV_AT[i])d=i;return d;};
@@ -7247,11 +7248,11 @@ function lgMe(){
   if(L.pl&&L.wk===W.wk){ // placed by rating: until the first league game, follow the rating up (an account's saved rating can arrive after the first look)
     if((L.w||0)+(L.d||0)+(L.l||0)){delete L.pl;store.set('league',L);}
     else{const d=divOfR(store.get('rating',800));if(d>(L.dv|0)){L.dv=d;store.set('league',L);}}}
-  if(L.wk<W.wk){ // the week is over: the top 10 move up
-    const played=(L.w||0)+(L.d||0)+(L.l||0);let rank=0,up=false;
-    if(played){const T=lgTable(lgWeekOf(L.wk).end,L,lgRealMap(L.wk));rank=T.findIndex(x=>x.me)+1;up=rank>0&&rank<=LG_UP&&L.pts>0&&L.dv<7;}
-    if(played)store.set('leagueLast',{wk:L.wk,dv:L.dv,rank,pts:L.pts,w:L.w,d:L.d,l:L.l,up,seen:false});
-    L={wk:W.wk,dv:Math.min(7,(+L.dv||0)+(up?1:0)),pts:0,w:0,d:0,l:0};store.set('league',L);setTimeout(()=>{try{lgPush();}catch(e){}},0);
+  if(L.wk<W.wk){ // the week is over: the top 10 move up, the bottom 5 move down (only a week you played in counts)
+    const played=(L.w||0)+(L.d||0)+(L.l||0);let rank=0,up=false,down=false;
+    if(played){const T=lgTable(lgWeekOf(L.wk).end,L,lgRealMap(L.wk));rank=T.findIndex(x=>x.me)+1;up=rank>0&&rank<=LG_UP&&L.pts>0&&L.dv<7;down=!up&&rank>T.length-LG_DOWN&&(L.dv|0)>0;}
+    if(played)store.set('leagueLast',{wk:L.wk,dv:L.dv,rank,pts:L.pts,w:L.w,d:L.d,l:L.l,up,down,seen:false});
+    L={wk:W.wk,dv:Math.max(0,Math.min(7,(+L.dv||0)+(up?1:0)-(down?1:0))),pts:0,w:0,d:0,l:0};store.set('league',L);setTimeout(()=>{try{lgPush();}catch(e){}},0);
   }
   return L;}
 const myDiv=()=>lgMe().dv|0;
@@ -7259,7 +7260,8 @@ const lgRank=()=>{try{return lgStand().rank;}catch(e){return 0;}};
 function lgStand(){ // where you stand: rank, the points of #10, what it takes to move up
   const L=lgMe(),T=lgTable(),rank=T.findIndex(x=>x.me)+1,tenth=T[LG_UP-1],W=lgWeekOf(L.wk);
   const cut=tenth.pts,need=rank<=LG_UP?0:Math.max(1,cut-L.pts); // ties go to you, so matching #10 is enough
-  return{L,T,rank,of:T.length,cut,need,in:rank<=LG_UP,top:L.dv>=7,end:W.end,pct:rank<=LG_UP?100:Math.max(4,Math.min(96,Math.round(100*L.pts/Math.max(1,L.pts+need))))};}
+  const played=(L.w||0)+(L.d||0)+(L.l||0),dz=T.length-LG_DOWN,danger=!!played&&(L.dv|0)>0&&rank>dz,safe=danger?Math.max(1,T[dz-1].pts-L.pts):0; // bottom 5: moving down unless you climb past #25
+  return{L,T,rank,of:T.length,cut,need,in:rank<=LG_UP,top:L.dv>=7,danger,safe,end:W.end,pct:rank<=LG_UP?100:Math.max(4,Math.min(96,Math.round(100*L.pts/Math.max(1,L.pts+need))))};}
 function lgGame(score){ // a ranked online game just finished
   const L=lgMe();
   if(score===1){L.pts+=LG_WIN;L.w=(L.w||0)+1;}else if(score===0)L.l=(L.l||0)+1;else{L.pts+=LG_DRAW;L.d=(L.d||0)+1;}
@@ -7281,7 +7283,9 @@ function divOf(x){
   const rid=x.rid||x.id;
   if(rid==='chuck'||rid==='slayer'||x.chuck||x.slayer){const k=x.slayer||rid==='slayer'?'slayer':'chuck',i=lgRegs(wk,7).findIndex(b=>b.id===k);return find(7,'r:'+k,Math.max(0,Math.floor(i/LG_REGS)));}
   const b=rid&&typeof rosterById==='function'?rosterById(rid):null;
-  if(b){const dv=divOf.r(b.base),i=lgRegs(wk,dv).findIndex(y=>y.id===b.id);return find(dv,'r:'+b.id,Math.max(0,Math.floor(i/LG_REGS)));}
+  if(b){ // the badge follows their rating right now (it drifts through the day); their league place is set by their usual rating for the week
+    const dv=divOf.r(b.base),now=divOfR(rosterAt(b,Date.now()/60000));if(now!==dv)return{dv:now,rank:0};
+    const i=lgRegs(wk,dv).findIndex(y=>y.id===b.id);return find(dv,'r:'+b.id,Math.max(0,Math.floor(i/LG_REGS)));}
   if(typeof x.elo==='number'||typeof x.rating==='number')return{dv:divOfR(x.elo!=null?x.elo:x.rating),rank:0};
   return null;}
 divOf.r=divOfR;
@@ -7334,18 +7338,20 @@ function divBtnHTML(){ // the home screen button: your division and how close yo
   const s=lgStand(),n=divName(s.L.dv),next=s.top?null:divName(s.L.dv+1);
   const sub=s.top?(s.rank<=LG_UP?`#${s.rank} of ${s.of} · top division`:`#${s.rank} of ${s.of} · the top division`)
     :s.in?`#${s.rank} of ${s.of} · in the top 10: moving up to ${next}`:`#${s.rank} of ${s.of} · ${s.need} point${s.need>1?'s':''} to reach the top 10`;
-  return`<button class="dvbtn" data-a="division">${divSvg(s.L.dv,'big')}<span class="dvt"><b>${n} division</b><small>${sub}</small><span class="dvbar${s.in?' in':''}"><i style="width:${s.pct}%"></i></span></span><span class="dvleft"><b class="lgt" data-end="${s.end}">${lgLeft(s.end)}</b><small>left</small></span></button>`;}
+  const sub2=s.danger?`#${s.rank} of ${s.of} · in the bottom 5: ${s.safe} point${s.safe>1?'s':''} to stay in ${n}`:sub;
+  return`<button class="dvbtn" data-a="division">${divSvg(s.L.dv,'big')}<span class="dvt"><b>${n} division</b><small>${sub2}</small><span class="dvbar${s.in?' in':s.danger?' dn':''}"><i style="width:${s.pct}%"></i></span></span><span class="dvleft"><b class="lgt" data-end="${s.end}">${lgLeft(s.end)}</b><small>left</small></span></button>`;}
 setInterval(()=>{document.querySelectorAll('.lgt[data-end]').forEach(el=>{el.textContent=lgLeft(+el.dataset.end);});},30000);
 function divisionHTML(){ // the Ranked divisions screen
   const s=lgStand(),L=s.L,n=divName(L.dv),last=store.get('leagueLast',null),me=myAcctId();
   const ladder=DIVS.map((D,i)=>`<div class="dvstep${i===L.dv?' on':i<L.dv?' done':' lock'}" data-tip="${esc(D.name+' division'+(i===L.dv?' · you are here':''))}" tabindex="0">${divSvg(i)}<small>${D.name}</small></div>`).join('');
   const rows=s.T.map((x,i)=>{const fl=x.me?flagHTML(myCC()):x.uid?flagHTML(rowCC({uid:x.uid,real:true})):x.rid?flagHTML(ghostCC(x.rid,x.name)):flagHTML(ghostCC('',x.name));
-    return`${i===LG_UP&&!s.top?'<li class="lgcut"><span>Top 10 move up to '+divName(L.dv+1)+'</span></li>':''}<li class="lgrow${x.me?' me':''}${i<LG_UP&&!s.top?' up':''}"><span class="pos">${i+1}</span><span class="nm">${esc(x.me?meName():x.name)}${fl}${x.me?' <i class="you">you</i>':''}</span><span class="pts">${x.pts}</span></li>`;}).join('');
-  const lastTxt=last&&last.wk?`<div class="lglast${last.up?' up':''}">${divSvg(last.up?last.dv+1:last.dv)}<div><b>Last week: #${last.rank||'?'} in ${divName(last.dv)}</b><small>${last.pts} points · ${last.w||0} won, ${last.l||0} lost, ${last.d||0} drawn · ${last.up?'you moved up to '+divName(last.dv+1):last.dv>=7?'you stayed in Grandmaster':'you stayed in '+divName(last.dv)}</small></div></div>`:'';
+    const dz=s.T.length-LG_DOWN;
+    return`${i===LG_UP&&!s.top?'<li class="lgcut"><span>Top 10 move up to '+divName(L.dv+1)+'</span></li>':''}${i===dz&&L.dv>0?'<li class="lgcut dn"><span>Bottom 5 move down to '+divName(L.dv-1)+'</span></li>':''}<li class="lgrow${x.me?' me':''}${i<LG_UP&&!s.top?' up':''}${i>=dz&&L.dv>0?' dn':''}"><span class="pos">${i+1}</span><span class="nm">${esc(x.me?meName():x.name)}${fl}${x.me?' <i class="you">you</i>':''}</span><span class="pts">${x.pts}</span></li>`;}).join('');
+  const lastTxt=last&&last.wk?`<div class="lglast${last.up?' up':last.down?' dn':''}">${divSvg(last.up?last.dv+1:last.down?last.dv-1:last.dv)}<div><b>Last week: #${last.rank||'?'} in ${divName(last.dv)}</b><small>${last.pts} points · ${last.w||0} won, ${last.l||0} lost, ${last.d||0} drawn · ${last.up?'you moved up to '+divName(last.dv+1):last.down?'you moved down to '+divName(last.dv-1):last.dv>=7?'you stayed in Grandmaster':'you stayed in '+divName(last.dv)}</small></div></div>`:'';
   const stronger=L.dv?`Quick-match opponents are stronger than in ${divName(0)}, and wins and losses move your rating <b>${Math.round((DIV_K[L.dv]-1)*100)}% more</b>.`:'Each division up brings stronger quick-match opponents and bigger rating swings.';
   return`${vhead('Ranked divisions')}
   <section class="dvhero dvh${L.dv}"><div class="dvglow"></div>${divSvg(L.dv,'hero')}<div class="dvhi"><small>Your division</small><h2>${n}</h2>
-    <p>${s.top?`You're in the top division. #${s.rank} of ${s.of} this week.`:s.in?`You're <b>#${s.rank}</b> of ${s.of}. Stay in the top 10 to move up to <b>${divName(L.dv+1)}</b>.`:`You're <b>#${s.rank}</b> of ${s.of}. <b>${s.need}</b> more point${s.need>1?'s':''} puts you in the top 10.`}</p>
+    <p>${s.top?`You're in the top division. #${s.rank} of ${s.of} this week.`:s.in?`You're <b>#${s.rank}</b> of ${s.of}. Stay in the top 10 to move up to <b>${divName(L.dv+1)}</b>.`:s.danger?`You're <b>#${s.rank}</b> of ${s.of}, in the bottom 5. <b>${s.safe}</b> more point${s.safe>1?'s':''} keeps you in ${n}.`:`You're <b>#${s.rank}</b> of ${s.of}. <b>${s.need}</b> more point${s.need>1?'s':''} puts you in the top 10.`}</p>
     <div class="dvbar big${s.in?' in':''}"><i style="width:${s.pct}%"></i></div>
     <div class="dvfacts"><span><b>${L.pts}</b> points</span><span><b>${L.w||0}·${L.l||0}·${L.d||0}</b> W·L·D</span><span>Week ends in <b class="lgt" data-end="${s.end}">${lgLeft(s.end)}</b></span></div>
     ${me?'':'<p class="dvnote">Sign in so other players can see your division next to your name.</p>'}</div></section>
@@ -7356,7 +7362,7 @@ function divisionHTML(){ // the Ranked divisions screen
   <section class="dvhow"><h3>How it works</h3><ul>
     <li>Everyone starts in the division their rating puts them in: Wood up to 899, Bronze 900, Silver 1000, Gold 1100, Platinum 1200, Legion 1300, Champion 1400 and Grandmaster from 1500.</li>
     <li>Every ranked online game earns league points: <b>3 for a win</b>, <b>1 for a draw</b>.</li>
-    <li>Each week you're in a league of ${LG_SIZE} players in your division. When the week ends (Sunday at midnight, New York time), the <b>top 10 move up</b> a division. Nobody moves down.</li>
+    <li>Each week you're in a league of ${LG_SIZE} players in your division. When the week ends (Sunday at midnight, New York time), the <b>top 10 move up</b> a division and the <b>bottom 5 move down</b> one (nobody drops below Wood). A week counts only if you played at least one ranked game in it.</li>
     <li>The higher your division, the stronger the players you meet in quick match, and the more your rating moves when you win or lose. ${stronger}</li>
     <li>Your division badge shows next to your name. Hover over or tap any badge to see the division and rank.</li></ul></section>`;}
 function lgPromoShow(){ // you moved up: a big moment
