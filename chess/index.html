@@ -8074,6 +8074,9 @@ rebuild();
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
 const GAME_VERSION='2026-12-20a';
+// true: when this version goes live, pages already open on an older version that has this code reload by themselves,
+// except during an online game (they reload 20 s after it ends). false: they only get the update bar with a Refresh button.
+const FORCE_UPDATE=true;
 // bots that came out before the pop-up existed: returning players get to see these once
 const BOT_DEBUTS=['magnus','depression'];
 const bar=document.getElementById('updBar'),txt=document.getElementById('updTxt'),btn=document.getElementById('updBtn');
@@ -8155,6 +8158,21 @@ if(ls.get('cc_manhuntSeen')!=='1'){
 }
 
 /* ---- while the page is open: is a newer version live? ---- */
+// a forced update: reload now, unless the player is in an online game (or on the online screen); then wait until
+// 20 s after that game ends. Only once per version per tab, so a stale copy of the page can't cause a reload loop.
+function onlineBusy(){try{if(S&&(S.net||S.ghost)&&S.mode&&!(S.over&&S.over.type!=='review'))return'game';if(S&&(S.net||S.ghost)&&S.over)return'over';}catch(e){}
+  try{if(document.getElementById('onlineOv').classList.contains('on'))return'screen';}catch(e){}return'';}
+function forceReload(v){
+  try{if(sessionStorage.getItem('cc_forced')===v){show((window.ic?ic('star')+' ':'')+'There\'s an update! Refresh to get the newest version.',true);return;}}catch(e){}
+  let tm=0,overAt=0;
+  const go=()=>{clearInterval(tm);try{sessionStorage.setItem('cc_forced',v);}catch(e){}
+    show((window.ic?ic('star')+' ':'')+'Updating Knightfall to the newest version…',false);setTimeout(()=>location.reload(),1500);};
+  const tick=()=>{const b=onlineBusy();
+    if(b==='game'||b==='screen'){overAt=0;return;}
+    if(b==='over'){overAt=overAt||Date.now();if(Date.now()-overAt<20000)return;}
+    go();};
+  tm=setInterval(tick,3000);tick();
+}
 let found=false,busyCheck=false;
 const pageUrl=()=>location.href.split('#')[0].split('?')[0];
 async function check(){
@@ -8166,6 +8184,7 @@ async function check(){
     if(!m&&r.status===206){r=await fetch(pageUrl()+'?vcheck='+Date.now(),{cache:'no-store'});if(!r.ok)return;t=await r.text();m=t.match(/GAME_VERSION='([^']+)'/);}
     if(!m||m[1]===GAME_VERSION)return;
     found=true;
+    {const fu=t.match(/const FORCE_UPDATE=(true|false);\n/);if(fu&&fu[1]==='true'){forceReload(m[1]);return;}} // the new version asks open pages to reload
     // a new version: fetch it once to see whether it brings new bots
     let names=[];
     try{if(r.status===206){const f=await fetch(pageUrl()+'?vcheck='+Date.now(),{cache:'no-store'});if(f.ok)t=await f.text();}
