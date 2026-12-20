@@ -1221,6 +1221,62 @@ body.fourd #board::after{content:'4D CHESS · ' attr(data-fd) ' turns left';posi
 @keyframes eeShk{25%{transform:translate(-6px,3px)}50%{transform:translate(5px,-4px)}75%{transform:translate(-3px,2px)}}
 .eeFx.tp.out{opacity:0;transform:translate(-50%,-50%) scale(.8);transition:.45s}
 
+
+/* ranked divisions */
+.dvb{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;margin-left:5px;vertical-align:middle;flex:none;cursor:help;outline:none;border-radius:6px}
+.dvb:focus-visible{box-shadow:0 0 0 2px var(--accent)}
+.dvb .dvsvg{width:24px;height:24px;display:block;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.55))}
+.dvb.dv7 .dvsvg{filter:drop-shadow(0 0 3px rgba(255,205,80,.55)) drop-shadow(0 1px 1.5px rgba(0,0,0,.6))}
+.dvsvg{display:block;overflow:visible}
+#dvTip{position:fixed;z-index:3000;pointer-events:none;background:#121110;color:#f3ead9;border:1px solid #4a3f31;border-radius:9px;padding:7px 10px;font:600 13px/1.3 system-ui,-apple-system,Segoe UI,sans-serif;box-shadow:0 8px 22px rgba(0,0,0,.5);opacity:0;transform:translateY(3px);transition:opacity .12s,transform .12s;max-width:min(320px,90vw);left:-999px;top:-999px}
+#dvTip.on{opacity:1;transform:none}
+.dvbtn{display:flex;align-items:center;gap:12px;width:100%;margin:12px 0 2px;text-align:left;background:linear-gradient(180deg,#2f2820,#241f19);border:1px solid #4a3e2f;border-radius:14px;padding:9px 12px;color:var(--text);cursor:pointer;transition:transform .12s,border-color .15s}
+.dvbtn:hover{border-color:#7a6446;transform:translateY(-1px)}
+.dvbtn .dvsvg.big{width:46px;height:46px;flex:none;filter:drop-shadow(0 3px 5px rgba(0,0,0,.5))}
+.dvbtn .dvt{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+.dvbtn .dvt b{font-size:15px}.dvbtn .dvt small{color:var(--muted);font-size:12.5px;line-height:1.3}
+.dvbar{height:7px;border-radius:7px;background:#14110d;box-shadow:inset 0 1px 3px rgba(0,0,0,.6);overflow:hidden;margin-top:2px}
+.dvbar i{display:block;height:100%;border-radius:7px;background:linear-gradient(90deg,#9a6c26,#f2c75c)}
+.dvbar.in i{background:linear-gradient(90deg,#2f8f55,#7be0a0)}
+.dvbar.big{height:11px;margin:12px 0 10px}
+.dvleft{display:flex;flex-direction:column;align-items:flex-end;flex:none}.dvleft b{font-size:14px}.dvleft small{color:var(--muted);font-size:11px}
+.dvhero{position:relative;overflow:hidden;display:flex;gap:20px;align-items:center;border-radius:20px;padding:22px;margin:6px 0 14px;background:linear-gradient(140deg,#2c251d,#1c1814);border:1px solid #43382a}
+.dvhero .dvglow{position:absolute;inset:-40%;background:radial-gradient(circle at 22% 45%,var(--dvc,#c98a12) 0,transparent 42%);opacity:.28;pointer-events:none}
+.dvhero .dvsvg.hero,.dvpc .dvsvg.hero{width:150px;height:156px;flex:none;filter:drop-shadow(0 8px 14px rgba(0,0,0,.55));position:relative}
+.dvhi{position:relative;flex:1;min-width:0}.dvhi>small{text-transform:uppercase;letter-spacing:.12em;color:var(--muted);font-size:11px;font-weight:700}
+.dvhi h2{margin:2px 0 6px;font-size:30px}.dvhi p{margin:0;color:#d8cdbb;line-height:1.45}
+.dvfacts{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--muted);font-size:13px}.dvfacts b{color:var(--text)}
+.dvnote{margin-top:8px!important;font-size:13px;color:var(--muted)!important}
+.dvh0{--dvc:#c48e58}.dvh1{--dvc:#e39a5e}.dvh2{--dvc:#cfd6e0}.dvh3{--dvc:#f2c341}.dvh4{--dvc:#5fd0c4}.dvh5{--dvc:#a86cf0}.dvh6{--dvc:#e0344e}.dvh7{--dvc:#f2c341}
+.dvladder{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin:0 0 16px}
+.dvstep{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 2px;border-radius:12px;background:#201c17;border:1px solid #352d23;outline:none}
+.dvstep .dvsvg{width:100%;max-width:52px;height:auto;aspect-ratio:100/104}
+.dvstep small{font-size:10.5px;color:var(--muted);text-align:center;line-height:1.1}
+.dvstep.lock .dvsvg{filter:grayscale(.85) brightness(.55)}
+.dvstep.on{border-color:#c9a04a;background:#2c2418;box-shadow:0 0 0 1px #c9a04a inset}.dvstep.on small{color:#f2d58a;font-weight:700}
+.dvh3{margin:6px 0 8px;font-size:16px}
+.lgtable{list-style:none;margin:0 0 16px;padding:0;border:1px solid #352d23;border-radius:14px;overflow:hidden;background:#1c1915}
+.lgrow{display:flex;align-items:center;gap:10px;padding:7px 12px;border-top:1px solid #2b251e;font-size:14px}
+.lgrow:first-child{border-top:none}.lgrow.up{background:rgba(70,160,100,.08)}
+.lgrow .pos{width:26px;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums;flex:none}
+.lgrow .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lgrow .pts{font-weight:800;font-variant-numeric:tabular-nums}
+.lgrow.me{background:rgba(242,199,92,.14);box-shadow:inset 3px 0 0 #f2c75c}
+.lgrow .you{font-style:normal;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;background:#f2c75c;color:#2a1f08;border-radius:5px;padding:1px 5px;margin-left:6px}
+.lgcut{display:flex;align-items:center;gap:8px;padding:4px 12px;background:#1d2a20;color:#8fe0aa;font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border-top:1px dashed #3f7a52;border-bottom:1px dashed #3f7a52}
+.lglast{display:flex;gap:12px;align-items:center;padding:10px 14px;margin:0 0 14px;border-radius:14px;background:#221d17;border:1px solid #3a3127}
+.lglast.up{border-color:#3f7a52;background:#1d261e}.lglast .dvsvg{width:40px;height:40px;flex:none}.lglast b{display:block}.lglast small{color:var(--muted)}
+.dvhow{background:#201c17;border:1px solid #352d23;border-radius:14px;padding:12px 16px;margin-bottom:20px}.dvhow h3{margin:0 0 6px;font-size:15px}
+.dvhow ul{margin:0;padding-left:18px;color:#d8cdbb;line-height:1.5;font-size:14px}.dvhow li{margin:4px 0}
+#dvPromo{position:fixed;inset:0;z-index:2500;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(6,5,4,.82);animation:dvfade .3s both}
+#dvPromo.out{opacity:0;transition:opacity .3s}
+.dvpc{position:relative;overflow:hidden;text-align:center;max-width:380px;width:100%;padding:28px 22px 22px;border-radius:22px;background:linear-gradient(180deg,#2c251d,#1a1612);border:1px solid #5a4a33;box-shadow:0 24px 60px rgba(0,0,0,.6);animation:dvpop .55s cubic-bezier(.2,1.4,.4,1) both}
+.dvpc .dvsvg.hero{margin:0 auto 6px;width:150px;height:150px;animation:dvbob 2.4s ease-in-out infinite}
+.dvpc .dvrays{position:absolute;left:50%;top:95px;width:520px;height:520px;margin:-260px 0 0 -260px;background:repeating-conic-gradient(from 0deg,var(--dvc) 0 6deg,transparent 6deg 18deg);opacity:.16;animation:dvspin 18s linear infinite;pointer-events:none;border-radius:50%}
+.dvpc small{text-transform:uppercase;letter-spacing:.16em;color:#bfae8c;font-weight:800;font-size:12px;position:relative}
+.dvpc h2{margin:2px 0 8px;font-size:32px;position:relative}.dvpc p{color:#d8cdbb;line-height:1.45;position:relative}.dvpc .hbtn{margin:12px auto 0;justify-content:center;position:relative}
+@keyframes dvfade{from{opacity:0}}@keyframes dvpop{from{transform:scale(.6);opacity:0}}@keyframes dvspin{to{transform:rotate(360deg)}}@keyframes dvbob{50%{transform:translateY(-6px)}}
+@media (max-width:560px){.dvhero{flex-direction:column;text-align:center;padding:18px}.dvhero .dvsvg.hero{width:110px;height:110px}.dvfacts{justify-content:center}.dvladder{grid-template-columns:repeat(4,1fr)}}
 </style>
 </head>
 <body>
@@ -2158,6 +2214,7 @@ function worldApply(J){
   if(Array.isArray(J.on))WORLD.on=new Set(J.on);
   if(J.intro){WORLD.intro=J.intro;store.set('worldIntro',J.intro);}
   if(J.hide&&typeof J.hide==='object'){WORLD.hide=J.hide;store.set('worldHide',J.hide);}
+  if(J.lg&&typeof J.lg==='object'){WORLD.lg=J.lg;store.set('worldLg',J.lg);try{LGV++;const wk=lgWeek(Date.now()).wk,S0=store.get('lgSnap',null)||{},S1={};S1[wk]=J.lg;Object.keys(S0).sort().reverse().filter(k=>k!==wk).slice(0,1).forEach(k=>{S1[k]=S0[k];});store.set('lgSnap',S1);}catch(e){}} // ranked divisions
   if(J.map&&typeof J.map==='object'){WORLD.cc=J.map;WORLD.ccAt=Date.now();store.set('worldCC',J.map);syncMyCC();}
 }
 function syncMyCC(){ // the account's country (set on any device) wins, unless it was just changed here
@@ -2222,7 +2279,7 @@ function countryHTML(){
 const pickLine=(B,k)=>{const a=B.lines[k];return a[Math.floor(Math.random()*a.length)];};
 /* Settings save for everyone. Progress (rating, crowns, history, academy…) only saves for signed-in accounts, per account;
    a player who isn't signed in starts fresh every visit. */
-const PROGRESS_KEYS=['rating','history','crowns','peak','ratedGames','beatChuck','intro','mates2k','r800fix','acad','tutDone','netPending','friends','openings','streak'];
+const PROGRESS_KEYS=['rating','history','crowns','peak','ratedGames','beatChuck','intro','mates2k','r800fix','acad','tutDone','netPending','friends','openings','streak','league','leagueLast'];
 const store={ns:null,mem:{},
   key(k){return PROGRESS_KEYS.includes(k)?(this.ns?'cc_u_'+this.ns+'_'+k:null):'cc_'+k;},
   get(k,d){const K=this.key(k);if(K==null)return k in this.mem?this.mem[k]:d;try{const v=localStorage.getItem(K);return v==null?d:JSON.parse(v);}catch(e){return d;}},
@@ -2320,11 +2377,12 @@ function insufficient(){
 function onlineOppR(){return S.ghost?S.bot.elo:(NET.peerRating||store.get('rating',800));}
 function rateOnline(score,mult,oppR){
   const r0=store.get('rating',800);oppR=oppR||onlineOppR();
-  const n=store.get('ratedGames',0),K=(n<20?32:24)*(r0>1000?1.5:1),exp=1/(1+Math.pow(10,(oppR-r0)/400)); // past 1000: wins and losses both count 50% more
+  const n=store.get('ratedGames',0),dv=myDiv(),K=(n<20?32:24)*(r0>1000?1.5:1)*DIV_K[dv],exp=1/(1+Math.pow(10,(oppR-r0)/400)); // past 1000: wins and losses both count 50% more; higher divisions count more again
   const d=score-exp,tilt=d>0?1.3:.6; // wins count a bit more, losses a lot less
   const r1=Math.max(100,Math.min(3500,Math.round(r0+K*(mult||1)*d*tilt)));
   store.set('rating',r1);store.set('ratedGames',n+1);store.set('netPending',null);
   store.set('lastOnlineRated',Date.now());WTOP.t=0;
+  try{lgGame(score);}catch(e){} // league points for the ranked divisions
   if(S.net&&score===1&&(tiClean(NET.peerTi).includes('WC')||(champHolder()&&NET.peerUid&&champHolder().uid===NET.peerUid)))setTimeout(()=>champTry(true),4000); // you just beat the World Champion
   try{document.dispatchEvent(new CustomEvent('cc:rated',{detail:{rating:r1,before:r0,score,bot:S.ghost?'online':'online-real',botElo:oppR,mode:S.mode?S.mode.id:'blitz'}}));}catch(e){}
   return[r0,r1];
@@ -4148,7 +4206,7 @@ function render(){
   updateMoods();
   const B=S.bot||BOTS.find(b=>b.id==='mira'),rating=store.get('rating',800);
   const who=side=>S.local?`${avatar(side==='w'?PW:PB,S.moods&&S.moods[side])}<span>${sideName(side)}${(G.w?'w':'b')===side&&!S.over?' <span class="elo">to move</span>':''}</span>`
-    :side===(S.human||'w')?(B.fakeMod?`${meAvatar()}<span>White</span>`:`${meAvatar()}<span>${meName()}${flagHTML(myCC())}${tiBadges(myTitles())} <span class="elo">${rating}</span></span>`):`${avatar(B,botMood())}<span>${B.name}${flagHTML(ccOf(B))}${tiBadges(oppTitles(B))} <span class="elo">${B.show||B.elo||''}</span></span>`;
+    :side===(S.human||'w')?(B.fakeMod?`${meAvatar()}<span>White</span>`:`${meAvatar()}<span>${meName()}${flagHTML(myCC())}${divBadgeOf({me:true})}${tiBadges(myTitles())} <span class="elo">${rating}</span></span>`):`${avatar(B,botMood())}<span>${B.name}${flagHTML(ccOf(B))}${oppDivBadge(B)}${tiBadges(oppTitles(B))} <span class="elo">${B.show||B.elo||''}</span></span>`;
   $('oppWho').innerHTML=who(topSide());$('oppWho').classList.toggle('plink',!!(S.ghost&&S.bot&&(S.bot.rid||S.bot.name)));$('meWho').innerHTML=who(bottomSide());
   // captured
   const capW=[],capB=[];for(const h of S.hist)if(h.m.cap)(isW(h.m.cap)?capW:capB).push(up(h.m.cap));
@@ -4903,6 +4961,7 @@ function titlesHTML(){
 }
 function renderHome(){
   frTopBadge();skTopBtn();
+  if(HOME.view==='main')setTimeout(()=>{try{lgPromoShow();}catch(e){}},600); // moved up a division last week
   const v=$('homeView');
   const r=store.get('rating',800),k=rankOf(r),st=stats();
   if(HOME.view==='main'){
@@ -4915,10 +4974,10 @@ function renderHome(){
     </header>
     <div class="hgrid">
       <section class="pcard">
-        <div class="pc-top">${meAvatar()}<div class="pc-id"><b>${esc(PROFILE&&PROFILE.name?PROFILE.name:'You')}${flagHTML(myCC())}${skBadge()}${tiBadges(myTitles())}</b>${rankBadge(r,true)}</div>
+        <div class="pc-top">${meAvatar()}<div class="pc-id"><b>${esc(PROFILE&&PROFILE.name?PROFILE.name:'You')}${flagHTML(myCC())}${divBadgeOf({me:true})}${skBadge()}${tiBadges(myTitles())}</b>${rankBadge(r,true)}</div>
           <div class="pc-rt"><span>${r}</span><small>rating</small></div></div>
         <div class="prog"><div class="bar"><i style="width:${k.pct}%"></i></div>
-          <small>${k.next?`${k.next.at-r} points to <b>${k.next.name}</b>`:'Top rank reached. Long live the Grandmaster!'}</small></div>${keepHTML()}
+          <small>${k.next?`${k.next.at-r} points to <b>${k.next.name}</b>`:'Top rank reached. Long live the Grandmaster!'}</small></div>${(()=>{try{return divBtnHTML();}catch(e){return'';}})()}${keepHTML()}
         <div class="pc-stats">
           <div><b>${st.online}</b><small>online games</small></div>
           <div><b>${st.ow}<i>·</i>${st.ol}<i>·</i>${st.od}</b><small>W · L · D</small></div>
@@ -4975,7 +5034,7 @@ function renderHome(){
       <p class="lead txt">You're <b>#${myPos}</b> of ${rows.length}. Beat each opponent in <b>Play the computer</b> to collect crowns. Win cleanly (no hints or takebacks) for all 3. Games against the computer don't change your rating, so play freely. Only online games are rated.
         <span class="crtot">${CROWN(true)} ${totalCrowns()} / ${BOTS.length*3}</span></p>
       <ol class="lb">${rows.map((x,i)=>{
-        if(x.me)return`<li class="lbrow me"><span class="pos">${i+1}</span>${meAvatar()}<span class="nm"><b>${esc(meName())}${flagHTML(myCC())}</b>${rankBadge(r)}</span><span class="rec"></span><span class="rt">${r}</span><span class="act"></span></li>`;
+        if(x.me)return`<li class="lbrow me"><span class="pos">${i+1}</span>${meAvatar()}<span class="nm"><b>${esc(meName())}${flagHTML(myCC())}${divBadgeOf({me:true})}</b>${rankBadge(r)}</span><span class="rec"></span><span class="rt">${r}</span><span class="act"></span></li>`;
         const B=x.bot,rc=vsRecord(B.id),c=bestCrowns(B.id);
         return`<li class="lbrow${c===3?' done':''}"><span class="pos">${i+1}</span>${avatar(B)}<span class="nm"><b>${esc(B.name)}${flagHTML(ccOf(B))}</b><small>${esc(B.tag)}</small></span>
           <span class="rec">${crownsHTML(c)}<small>${rc.w+rc.l+rc.d?`W ${rc.w} · L ${rc.l} · D ${rc.d}`:'Not played yet'}</small></span><span class="rt">${B.show||B.elo}</span>
@@ -5043,6 +5102,9 @@ function renderHome(){
     v.innerHTML=brkHTML();
   }else if(HOME.view==='brkgame'){
     v.innerHTML=brkGameHTML();
+  }else if(HOME.view==='division'){
+    v.innerHTML=divisionHTML();lgPush();
+    if(!WORLD.busy&&(!WORLD.ccAt||Date.now()-WORLD.ccAt>60000)&&!HOME.dvLoad){HOME.dvLoad=1;loadWorld().finally(()=>{HOME.dvLoad=0;if(homeOpen()&&HOME.view==='division')renderHome();});}
   }else if(HOME.view==='titles'){
     v.innerHTML=titlesHTML();tiPush();
     if(!WORLD.busy&&(!WORLD.at||Date.now()-WORLD.at>60000)&&!HOME.tiLoad){HOME.tiLoad=1;loadWorld().finally(()=>{HOME.tiLoad=0;WTOP.t=0;if(homeOpen()&&HOME.view==='titles')renderHome();});}
@@ -5118,7 +5180,7 @@ function drawWorld(){
     `<ol class="lb">${shown.map(x=>{const i=rows.indexOf(x),d=x.delta||0;
       const av=x.photo?`<span class="av"><img src="${esc(x.photo)}" alt="" referrerpolicy="no-referrer"></span>`:avatar({id:'w'+(x.id||x.uid||i),name:x.name||'?',col:x.col||'#6b5a3e'});
       return`<li class="lbrow click${x.uid&&x.uid===myId?' me':''}${i===0?' gl1':''}" data-wi="${i}"><span class="pos">${i+1}</span>${x.uid&&isBMuid(x.uid)?`<span class="bmav">${av}</span>`:av}
-        <span class="nm"><b>${onDot(rowOnline(x,myId))}${isIntroRow(x)?'<span class="bdg intro" title="Holds the intro">INTRO</span>':''}${x.uid&&isBMuid(x.uid)?`<span class="bmname">${esc(x.name||'Player')}</span>`:esc(x.name||'Player')}${flagHTML(rowCC(x))}${badge(x,i)}</b>${rankBadge(x.rating)}</span>
+        <span class="nm"><b>${onDot(rowOnline(x,myId))}${isIntroRow(x)?'<span class="bdg intro" title="Holds the intro">INTRO</span>':''}${x.uid&&isBMuid(x.uid)?`<span class="bmname">${esc(x.name||'Player')}</span>`:esc(x.name||'Player')}${flagHTML(rowCC(x))}${divBadgeOf(x.uid&&x.uid===myId?{me:true}:x)}${badge(x,i)}</b>${rankBadge(x.rating)}</span>
         <span class="rec"><small>${x.games||0} games</small>${x.crowns?`<small>${CROWN(true)} ${x.crowns}</small>`:''}</span>
         <span class="rt">${x.rating}${d?`<small class="${d>0?'up':'dn'}">${d>0?'▲':'▼'}${Math.abs(d)}</small>`:''}</span>
         <span class="act"></span></li>`;}).join('')}</ol>`+
@@ -5169,7 +5231,7 @@ $('home').addEventListener('click',e=>{
   else if(a==='challenge')openSetup(t.dataset.bot);
   else if(a==='tiprev')tiIntro([t.dataset.t],PROFILE&&PROFILE.name?PROFILE.name:'You',true);
   else if(a==='worldRetry'){WORLD.err=null;loadWorld(true);}
-  else if(a==='board'||a==='stats'||a==='how'||a==='learn'||a==='basics'||a==='puzzles'||a==='titles'||a==='events'||a==='suggest')openHome(a);
+  else if(a==='board'||a==='stats'||a==='how'||a==='learn'||a==='basics'||a==='puzzles'||a==='titles'||a==='events'||a==='suggest'||a==='division')openHome(a);
   else if(a==='sg-kind'){SG.kind=t.dataset.v;renderHome();}
   else if(a==='sg-send')sgSend();
   else if(a==='sgm')sgAdmin(t.dataset.id,t.dataset.v);
@@ -5793,7 +5855,7 @@ function netRecv(msg){
   if(msg.t==='pass'){if(NET.peerUid&&NET.peerVer==='wait'&&typeof msg.pass==='string')netCheckPass(msg.pass);return;}
   if(msg.t==='hi'){const was=NET.peerUid;NET.peer=msg.name||NET.peer;NET.peerUid=/^[A-Za-z0-9_-]{6,128}$/.test(msg.uid||'')?msg.uid:null;
    if(NET.peerUid&&!(NET.peerUid===was&&NET.verKey===netKey()&&['ok','wait','net'].includes(NET.peerVer))){NET.peerVer='wait';NET.verKey=netKey();clearTimeout(NET.verT);NET.verT=setTimeout(()=>{if(NET.peerVer==='wait')netUnverified();},15000);} // their pass follows the hello
-   else if(!NET.peerUid){NET.peerVer=null;clearTimeout(NET.verT);}NET.peerCC=validCC(msg.cc);NET.peerTi=tiClean(msg.ti).join(',');if(msg.g){ONLINE.friendly=true;if(S.net)S.friendly=true;} // a guest on either side: not rated
+   else if(!NET.peerUid){NET.peerVer=null;clearTimeout(NET.verT);}NET.peerCC=validCC(msg.cc);NET.peerTi=tiClean(msg.ti).join(',');NET.peerDv=Number.isInteger(msg.dv)&&msg.dv>=0&&msg.dv<=7?msg.dv:null;NET.peerDr=Number.isInteger(msg.dr)&&msg.dr>0&&msg.dr<1000?msg.dr:0;if(msg.g){ONLINE.friendly=true;if(S.net)S.friendly=true;} // a guest on either side: not rated
    if(typeof msg.r==='number'){NET.peerRating=msg.r;REMOTE.elo=msg.r;}REMOTE.name=NET.peer;renderNet();if(S.net)render();}
   else if(msg.t==='start'){if(typeof ONLINE!=='undefined'){ONLINE.held=null;ONLINE.begun=true;}startNetGame(msg.color,msg.mode);}
   else if(msg.t==='hold'){if(typeof ONLINE!=='undefined'&&ONLINE.role==='guest'&&!ONLINE.begun){ONLINE.held={name:msg.name||NET.peer,why:msg.why||'busy'};renderOnline();}}
@@ -6000,14 +6062,14 @@ function openProfile(key){
     const ms=H.filter(g=>g.net||!g.local).slice(0,12).map(g=>({res:g.score===1||(g.net&&g.winner&&g.winner===g.side)?'W':g.score===0||(g.net&&g.winner&&g.winner!==g.side)?'L':'D',how:{mate:'checkmate',resign:'resignation',time:'time',abandon:'abandoned',wipeout:'taking every pawn',stuck:'more pawns left'}[g.type]||g.type||'',
       opp:g.net?{name:g.net,id:(findPlayerRef(g.net)||{}).id}:{name:botById(g.bot).name+' (computer)'},oppR:g.net?null:(botById(g.bot).show||botById(g.bot).elo),mode:g.mode,op:g.opening,moves:g.moves||0,t:g.t,chg:null,mv:g.mv||'',st:g.st||null,side:g.side||'w',winner:g.winner||null,type:g.type||''}));
     PROF_OWNER=meName();
-    h=`<div class="phead">${myTitles().includes('BM')?`<span class="bmav">${meAvatar()}</span>`:meAvatar()}<div class="pid"><h2>${myTitles().includes('BM')?`<span class="bmname">${esc(meName())}</span>`:esc(meName())}${flagHTML(myCC())}${profBadges({beatChuck:store.get('beatChuck',false)},myTitles())}</h2>${rankBadge(r)}<small>This is you</small></div><div class="prt"><b>${r}</b><small>rating</small></div></div>
+    h=`<div class="phead">${myTitles().includes('BM')?`<span class="bmav">${meAvatar()}</span>`:meAvatar()}<div class="pid"><h2>${myTitles().includes('BM')?`<span class="bmname">${esc(meName())}</span>`:esc(meName())}${flagHTML(myCC())}${divBadgeOf({me:true})}${profBadges({beatChuck:store.get('beatChuck',false)},myTitles())}</h2>${rankBadge(r)}<small>This is you</small></div><div class="prt"><b>${r}</b><small>rating</small></div></div>
       <div class="ptiles"><div><b>${st.online}</b><small>Online games</small></div><div><b>${st.ow}·${st.ol}·${st.od}</b><small>W · L · D</small></div><div><b>${st.peak}</b><small>Best</small></div><div><b>${totalCrowns()}</b><small>Crowns</small></div></div>
       <h3>Recent matches</h3>${ms.length?`<ol class="pms">${ms.map(matchRow).join('')}</ol>`:'<div class="empty">No games yet.</div>'}`;
   }else if(key&&key.uid){ // a real signed-in player
     const isTop=top===rows.find(x=>x.uid===key.uid);
     const pav=key.photo?`<span class="av big"><img src="${esc(key.photo)}" alt="" referrerpolicy="no-referrer"></span>`:avatar({id:'u'+key.uid,name:key.name||'?',col:'#6b5a3e'});
     h=`<div class="phead">${isBMuid(key.uid)?`<span class="bmav">${pav}</span>`:pav}
-      <div class="pid"><h2>${isBMuid(key.uid)?`<span class="bmname">${esc(key.name||'Player')}</span>`:esc(key.name||'Player')}${flagHTML(rowCC({...key,real:true}))}${profBadges({beatChuck:key.chuck},rowTitles({...key,real:true},isTop))}</h2>${rankBadge(key.rating||800)}<small id="pPres">${presInner(key.uid)}</small>${LIVE_REAL[key.uid]?`<button class="btn sm lvbtn" data-watch="1"><span class="bdg live"><i></i>LIVE</span> Watch</button>`:''}${friendBtns(pkey({uid:key.uid}),key.name||'Player')}</div><div class="prt"><b>${key.rating||800}</b><small>rating</small></div></div>
+      <div class="pid"><h2>${isBMuid(key.uid)?`<span class="bmname">${esc(key.name||'Player')}</span>`:esc(key.name||'Player')}${flagHTML(rowCC({...key,real:true}))}${divBadgeOf(key.uid===myAcctId()?{me:true}:{...key,real:true})}${profBadges({beatChuck:key.chuck},rowTitles({...key,real:true},isTop))}</h2>${rankBadge(key.rating||800)}<small id="pPres">${presInner(key.uid)}</small>${LIVE_REAL[key.uid]?`<button class="btn sm lvbtn" data-watch="1"><span class="bdg live"><i></i>LIVE</span> Watch</button>`:''}${friendBtns(pkey({uid:key.uid}),key.name||'Player')}</div><div class="prt"><b>${key.rating||800}</b><small>rating</small></div></div>
       <div class="ptiles"><div><b>${key.games||0}</b><small>Games</small></div><div><b>${key.crowns||0}</b><small>Crowns</small></div><div><b>#${rows.indexOf(rows.find(x=>x.uid===key.uid))+1}</b><small>World rank</small></div></div>
       <h3>Recent matches</h3><div id="pubHist"><div class="empty searching"><div class="spin"></div><span>Loading match history…</span></div></div>
       ${myAcct()&&myAcct().uid!==key.uid?`<p class="small" style="margin-top:14px"><button class="lnk" data-report="${esc(key.uid)}" data-rname="${esc(key.name||'Player')}">Report ${esc(key.name||'this player')} for cheating</button></p>`:''}
@@ -6031,7 +6093,7 @@ function openProfile(key){
     const peak=Math.max(...pts),mine=gameHistory().filter(g=>g.online&&g.net===M.name).slice(0,5).map(g=>({res:g.winner?(g.winner===g.side?'L':'W'):'D',how:{mate:'checkmate',resign:'resignation',time:'time',wipeout:'taking every pawn',stuck:'more pawns left'}[g.type]||g.type||'',opp:{name:meName(),me:true},oppR:store.get('rating',800),mode:g.mode,op:g.opening,moves:g.moves||0,t:g.t,chg:null,mv:g.mv||'',st:g.st||null,side:g.side==='b'?'w':'b',winner:g.winner||null,type:g.type||''}));
     const ms=mine.concat(fakeMatches(M,12).map(m=>({...m,sim:true,owner:M.name,ownerR:M.rating}))).sort((a,b)=>b.t-a.t).slice(0,12);PROF_OWNER=M.name;
     const md=modeById(M.favMode),pct=Math.round(M.w/Math.max(1,M.games)*100);
-    h=`<div class="phead">${avatar({id:'p'+(M.ref.id||M.name),name:M.name,col:M.col})}<div class="pid"><h2>${esc(M.name)}${flagHTML(M.flag)}${profBadges(M,rowTitles({rating:M.rating},isTop))}</h2>${rankBadge(M.rating)}
+    h=`<div class="phead">${avatar({id:'p'+(M.ref.id||M.name),name:M.name,col:M.col})}<div class="pid"><h2>${esc(M.name)}${flagHTML(M.flag)}${divBadgeOf({id:M.ref&&M.ref.id,chuck:!!M.chuck,slayer:!!(M.ref&&M.ref.id==='slayer'),rating:M.rating})}${profBadges(M,rowTitles({rating:M.rating},isTop))}</h2>${rankBadge(M.rating)}
         <small><i class="odot ${M.online||fakeLiveMap()[M.name]?'on':''}"></i><span>${fakeLiveMap()[M.name]?'Playing a game now':M.online||fakeLiveMap()[M.name]?'Online now':'Last seen '+M.seen+'m ago'}</span></small>${fakeLiveMap()[M.name]?`<button class="btn sm lvbtn" data-watch="1"><span class="bdg live"><i></i>LIVE</span> Watch</button>`:''}${M.ref.id?friendBtns(pkey({id:M.ref.id}),M.name):''}</div><div class="prt"><b>${M.rating}</b><small>rating</small></div></div>
       ${sparkSVG(pts)}<div class="sparkl"><small>30 days ago</small><small>Peak ${peak}</small><small>Now</small></div>
       <div class="ptiles"><div><b>${M.games.toLocaleString()}</b><small>Games</small></div><div><b>${M.w.toLocaleString()}·${M.l.toLocaleString()}·${M.d.toLocaleString()}</b><small>W · L · D</small></div><div><b>${pct}%</b><small>Wins</small></div><div><b>${M.crowns}</b><small>Crowns</small></div></div>
@@ -7014,8 +7076,8 @@ function onlineWatchGame(){
     ONLINE.watchTries=0;
     if(ONLINE.role==='host'&&!ONLINE.started&&d.guest){ // someone joined my game
       ONLINE.started=true;clearInterval(ONLINE.ping);clearTimeout(ONLINE.ghostT);
-      Object.assign(NET,{peerCC:'',peerTi:'',peer:d.guestName||'Opponent',role:'host',open:true,myRematch:false,theirRematch:false,lastHostColor:ONLINE.myColor});
-      O.send(ONLINE.code,{t:'hi',uid:myAcctId()||'',name:myNetName(),cc:myCC(),ti:myTitles().join(','),intro:hasIntro()?1:0,r:store.get('rating',800),g:ONLINE.friendly?1:0,from:uid,id:Math.random().toString(36).slice(2)}).catch(()=>{});
+      Object.assign(NET,{peerCC:'',peerTi:'',peerDv:null,peerDr:0,peer:d.guestName||'Opponent',role:'host',open:true,myRematch:false,theirRematch:false,lastHostColor:ONLINE.myColor});
+      O.send(ONLINE.code,{t:'hi',dv:myDiv(),dr:lgRank(),uid:myAcctId()||'',name:myNetName(),cc:myCC(),ti:myTitles().join(','),intro:hasIntro()?1:0,r:store.get('rating',800),g:ONLINE.friendly?1:0,from:uid,id:Math.random().toString(36).slice(2)}).catch(()=>{});
       {const code=ONLINE.code;sendPass(m=>O.send(code,{...m,from:uid,id:Math.random().toString(36).slice(2)}).catch(()=>{}));}
       netOpts.mode=d.mode;startNetGame(ONLINE.myColor,d.mode);S.online=true;S.friendly=!!ONLINE.friendly;$('onlineOv').classList.remove('on');sfx('start');render();
     }
@@ -7111,18 +7173,213 @@ function worldRows(real){
   L.splice(1,0,{id:'slayer',name:SLAYER.name,col:SLAYER.col,bot:true,slayer:true,rating:sr,delta:0,games:fakeMeta({id:'slayer'}).games,crowns:0}); // always 2nd
   return L;
 }
+/* ================= RANKED DIVISIONS: a weekly league, chess.com style (liam, 2026-12-20) =================
+   Eight divisions, Wood to Grandmaster. Each week (Monday 00:00 to Sunday 24:00, New York time) you're in a league of 30 players in your division.
+   Ranked online games earn league points (win 3, draw 1, loss 0). When the week ends, the top 10 move up a division (nobody moves down).
+   A higher division means stronger quick-match opponents and bigger rating swings, for wins and losses alike.
+   Your record is kept with your progress; signed-in players also send it to the accounts server, so others see your division badge. */
+const DIVS=[
+  {name:'Wood',c1:'#c48e58',c2:'#6b4423',rim:'#3f240f',rb:'#7a5a3a',st:'#f6e2bf'},
+  {name:'Bronze',c1:'#f0a868',c2:'#8f4f24',rim:'#4e2a10',rb:'#a8552b',st:'#ffe4c4'},
+  {name:'Silver',c1:'#f4f6f9',c2:'#8c95a3',rim:'#4d545f',rb:'#4f7fc2',st:'#ffffff'},
+  {name:'Gold',c1:'#ffe680',c2:'#c98a12',rim:'#6e4a04',rb:'#c2362f',st:'#fff7d6'},
+  {name:'Platinum',c1:'#d4fff8',c2:'#3aa79e',rim:'#17504c',rb:'#2d6fa8',st:'#ffffff'},
+  {name:'Legion',c1:'#cfa6ff',c2:'#56249c',rim:'#25094f',rb:'#3a2a5c',st:'#fbeaff'},
+  {name:'Champion',c1:'#ff9090',c2:'#a1122a',rim:'#4f0410',rb:'#e3b23c',st:'#ffe9a8'},
+  {name:'Grandmaster',c1:'#5f7299',c2:'#121828',rim:'#eab93c',rb:'#eab93c',st:'#ffd85c'}];
+const DIV_K=[1,1.07,1.14,1.21,1.28,1.35,1.42,1.5]; // rating swings (wins and losses) in each division
+const LG_SIZE=30,LG_UP=10,LG_WIN=3,LG_DRAW=1,LG_REGS=14;
+const LG_T=[8,10,13,16,20,24,28,33]; // how active the other players in each division are (the 10th place ends a week near 1.2x this)
+const DIV_AT=[0,900,1000,1100,1200,1300,1400,1500]; // where a rating places you (liam: "800 is wood"): Wood up to 899, then 100 points a division, Grandmaster 1500+
+const divOfR=r=>{let d=0;for(let i=0;i<DIV_AT.length;i++)if((+r||0)>=DIV_AT[i])d=i;return d;};
+const divName=d=>DIVS[Math.max(0,Math.min(7,d|0))].name;
+// the league week, in New York time
+const LGF=(()=>{try{return new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',weekday:'short',hourCycle:'h23'});}catch(e){return null;}})();
+function lgNy(t){
+  if(!LGF){const d=new Date(t-5*3600e3);return{y:d.getUTCFullYear(),m:d.getUTCMonth()+1,d:d.getUTCDate(),h:d.getUTCHours(),mi:d.getUTCMinutes(),dow:d.getUTCDay()};}
+  const o={};for(const p of LGF.formatToParts(new Date(t)))o[p.type]=p.value;
+  return{y:+o.year,m:+o.month,d:+o.day,h:+o.hour%24,mi:+o.minute,dow:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(o.weekday)};}
+const lgOff=t=>{const p=lgNy(t);return Date.UTC(p.y,p.m-1,p.d,p.h,p.mi)-Math.floor(t/6e4)*6e4;};
+const lgMid=(y,m,d)=>{const g=Date.UTC(y,m-1,d);return g-lgOff(g+6*3600e3);}; // 00:00 New York on that date
+function lgWeek(t){const p=lgNy(t),md=new Date(Date.UTC(p.y,p.m-1,p.d-((p.dow+6)%7))),y=md.getUTCFullYear(),m=md.getUTCMonth()+1,d=md.getUTCDate();
+  return{wk:md.toISOString().slice(0,10),start:lgMid(y,m,d),end:lgMid(y,m,d+7)};}
+const lgWeekOf=wk=>{const [y,m,d]=wk.split('-').map(Number);return{wk,start:lgMid(y,m,d),end:lgMid(y,m,d+7)};};
+// the other players' points: each one plays a few sessions spread over the week, the same for everyone
+function lgPtsOf(wk,dv,key,f){
+  const r=mulberry(strHash('lp|'+wk+'|'+dv+'|'+key)),a=r();
+  const F=a<.2?Math.floor(r()*3):Math.round(LG_T[dv]*(.15+2.2*Math.pow((a-.2)/.8,1.3)));
+  if(!F||f<=0)return 0;
+  const k=1+Math.floor(r()*5),S=[];let tot=0;for(let i=0;i<k;i++){const w=.3+r();S.push([r(),w]);tot+=w;}
+  let c=0;for(const[s,w]of S)if(s<=f)c+=w;return Math.floor(F*c/tot+1e-9);
+}
+// real players' league records from the accounts server: uid -> [division, points, week, name]
+function lgRealMap(wk){
+  const cur=WORLD.lg||store.get('worldLg',null)||{},snap=(store.get('lgSnap',null)||{})[wk]||{},out={};
+  for(const M of [snap,cur])for(const uid in M){const x=M[uid];if(!Array.isArray(x)||lbHidden(uid))continue;
+    if(x[2]===wk||!out[uid])out[uid]={uid,dv:Math.max(0,Math.min(7,+x[0]||0)),pts:x[2]===wk?Math.max(0,+x[1]||0):0,wk:x[2],name:String(x[3]||'Player').slice(0,24)};}
+  return out;}
+function lgRegs(wk,dv){ // the online regulars of a division, in this week's order
+  const L=ROSTER.filter(b=>divOfR(b.base)===dv).map(b=>({id:b.id,name:b.name}));
+  if(dv===7)L.push({id:'chuck',name:CHUCK.name},{id:'slayer',name:SLAYER.name});
+  return L.sort((a,b)=>strHash(wk+a.id)-strHash(wk+b.id));}
+const LGC={};let LGV=0;
+// one league table, best first: the real players in the division (first group only; you're in your own division's), up to 14 regulars, then others to make 30.
+// Everyone's game builds the same table from the same data, so ranks agree.
+function lgGroup(wk,dv,g,t,real,mine){
+  const W=lgWeekOf(wk),f=Math.max(0,Math.min(1,(t-W.start)/(W.end-W.start))),id=myAcctId(),inMine=!g&&mine&&mine.wk===wk&&(mine.dv|0)===dv;
+  const ck=[wk,dv,g,Math.floor(f*1e4),LGV,id,inMine?mine.pts:'-'].join('|');
+  if(!real&&LGC[ck])return LGC[ck];
+  const L=[],seen=new Set();
+  if(!g){Object.values(real||lgRealMap(wk)).forEach(x=>{if(x.dv!==dv||(id&&x.uid===id))return;L.push({key:'u:'+x.uid,uid:x.uid,name:x.name,real:true,pts:x.pts});seen.add(x.name.toLowerCase());});
+    if(inMine){const nm=myNetName();L.push({key:id?'u:'+id:'me',me:true,real:!!id,uid:id,name:nm,pts:mine.pts|0});seen.add(String(nm).toLowerCase());}}
+  lgRegs(wk,dv).slice(g*LG_REGS,(g+1)*LG_REGS).forEach(b=>{L.push({key:'r:'+b.id,rid:b.id,name:b.name});seen.add(b.name.toLowerCase());});
+  const r=mulberry(strHash('lg|'+wk+'|'+dv+'|'+g));let guard=0;
+  while(L.length<LG_SIZE&&guard++<500){const n=ghostName(r);if(seen.has(n.toLowerCase()))continue;seen.add(n.toLowerCase());L.push({key:'n:'+n,name:n});}
+  for(const x of L)if(!x.real&&!x.me)x.pts=lgPtsOf(wk,dv,x.key,f);
+  const out=L.sort((a,b)=>b.pts-a.pts||(b.me?1:0)-(a.me?1:0)||(b.real?1:0)-(a.real?1:0)||strHash(a.key)-strHash(b.key));
+  if(!real){for(const k in LGC)if(!k.startsWith(wk)||Object.keys(LGC).length>60)delete LGC[k];LGC[ck]=out;}
+  return out;}
+function lgTable(t,L0,real){const L=L0||lgMe();return lgGroup(L.wk,L.dv|0,0,t||Date.now(),real,L);} // your league table (you included)
+// your league record this week (settling the week before first, if it has ended)
+function lgMe(){
+  const now=Date.now(),W=lgWeek(now);let L=store.get('league',null);
+  if(!L||typeof L!=='object'||typeof L.wk!=='string'){L={wk:W.wk,dv:divOfR(store.get('rating',800)),pts:0,w:0,d:0,l:0,pl:1};store.set('league',L);return L;} // everyone starts in the division their rating puts them in
+  if(L.pl&&L.wk===W.wk){ // placed by rating: until the first league game, follow the rating up (an account's saved rating can arrive after the first look)
+    if((L.w||0)+(L.d||0)+(L.l||0)){delete L.pl;store.set('league',L);}
+    else{const d=divOfR(store.get('rating',800));if(d>(L.dv|0)){L.dv=d;store.set('league',L);}}}
+  if(L.wk<W.wk){ // the week is over: the top 10 move up
+    const played=(L.w||0)+(L.d||0)+(L.l||0);let rank=0,up=false;
+    if(played){const T=lgTable(lgWeekOf(L.wk).end,L,lgRealMap(L.wk));rank=T.findIndex(x=>x.me)+1;up=rank>0&&rank<=LG_UP&&L.pts>0&&L.dv<7;}
+    if(played)store.set('leagueLast',{wk:L.wk,dv:L.dv,rank,pts:L.pts,w:L.w,d:L.d,l:L.l,up,seen:false});
+    L={wk:W.wk,dv:Math.min(7,(+L.dv||0)+(up?1:0)),pts:0,w:0,d:0,l:0};store.set('league',L);setTimeout(()=>{try{lgPush();}catch(e){}},0);
+  }
+  return L;}
+const myDiv=()=>lgMe().dv|0;
+const lgRank=()=>{try{return lgStand().rank;}catch(e){return 0;}};
+function lgStand(){ // where you stand: rank, the points of #10, what it takes to move up
+  const L=lgMe(),T=lgTable(),rank=T.findIndex(x=>x.me)+1,tenth=T[LG_UP-1],W=lgWeekOf(L.wk);
+  const cut=tenth.pts,need=rank<=LG_UP?0:Math.max(1,cut-L.pts); // ties go to you, so matching #10 is enough
+  return{L,T,rank,of:T.length,cut,need,in:rank<=LG_UP,top:L.dv>=7,end:W.end,pct:rank<=LG_UP?100:Math.max(4,Math.min(96,Math.round(100*L.pts/Math.max(1,L.pts+need))))};}
+function lgGame(score){ // a ranked online game just finished
+  const L=lgMe();
+  if(score===1){L.pts+=LG_WIN;L.w=(L.w||0)+1;}else if(score===0)L.l=(L.l||0)+1;else{L.pts+=LG_DRAW;L.d=(L.d||0)+1;}
+  L.at=Date.now();store.set('league',L);try{lgPush();}catch(e){}}
+let LG_PUSHED='',LG_BUSY=false;
+function lgPush(){ // let the server know your division and points (signed-in players), so others see your badge
+  const id=myAcctId(),C=window.ChessCoach;if(!id||!C||!C.social||LG_BUSY)return;
+  const L=lgMe(),nm=myNetName(),k=[id,L.wk,L.dv,L.pts,L.w,L.d,L.l,nm].join(':');if(LG_PUSHED===k)return;LG_BUSY=true;
+  C.social('league',{wk:L.wk,dv:L.dv,pts:L.pts,w:L.w||0,d:L.d||0,l:L.l||0,nm}).then(r=>{if(r&&r.ok){LG_PUSHED=k;WORLD.lg=Object.assign({},WORLD.lg||{});WORLD.lg[id]=[L.dv,L.pts,L.wk,nm];}}).catch(()=>{}).finally(()=>{LG_BUSY=false;});}
+setInterval(()=>{try{lgPush();}catch(e){}},60000);
+// someone's division and where they are in their league this week: {dv, rank} (rank 0 = not known)
+function divOf(x){
+  if(!x)return null;const wk=lgWeek(Date.now()).wk,me=myAcctId();
+  const find=(dv,key,g)=>{const T=lgGroup(wk,dv,g||0,Date.now(),null,lgMe()),i=T.findIndex(y=>y.key===key);return{dv,rank:i+1};};
+  if(x.me||(me&&x.uid===me)){const s=lgStand();return{dv:s.L.dv,rank:s.rank,of:s.of,me:true};}
+  if(x.uid&&(x.real||x.id==='remote')){const e=lgRealMap(wk)[x.uid];if(e)return find(e.dv,'u:'+x.uid,0);
+    return{dv:x.dv!=null?Math.max(0,Math.min(7,x.dv|0)):divOfR(x.rating!=null?x.rating:x.id==='remote'?NET.peerRating:800),rank:x.rank|0};} // not in a league yet: placed by rating
+  if(x.id==='remote')return x.dv!=null?{dv:Math.max(0,Math.min(7,x.dv|0)),rank:x.rank|0}:typeof NET.peerRating==='number'?{dv:divOfR(NET.peerRating),rank:0}:null;
+  const rid=x.rid||x.id;
+  if(rid==='chuck'||rid==='slayer'||x.chuck||x.slayer){const k=x.slayer||rid==='slayer'?'slayer':'chuck',i=lgRegs(wk,7).findIndex(b=>b.id===k);return find(7,'r:'+k,Math.max(0,Math.floor(i/LG_REGS)));}
+  const b=rid&&typeof rosterById==='function'?rosterById(rid):null;
+  if(b){const dv=divOf.r(b.base),i=lgRegs(wk,dv).findIndex(y=>y.id===b.id);return find(dv,'r:'+b.id,Math.max(0,Math.floor(i/LG_REGS)));}
+  if(typeof x.elo==='number'||typeof x.rating==='number')return{dv:divOfR(x.elo!=null?x.elo:x.rating),rank:0};
+  return null;}
+divOf.r=divOfR;
+// ---- the badges: original shield medals (star in the middle; ribbons, wings, swords and a crown as you climb) ----
+function divSymbol(i){
+  const D=DIVS[i],R=11+i*.45,st=[];for(let k=0;k<10;k++){const a=-Math.PI/2+k*Math.PI/5,r=k%2?R*.44:R;st.push((50+r*Math.cos(a)).toFixed(2)+' '+(49+r*Math.sin(a)).toFixed(2));}
+  const shield='M50 15L77 23V47C77 66 65 77 50 85C35 77 23 66 23 47V23Z',face='M50 21L71 27.5V47C71 62 61.5 71.5 50 78C38.5 71.5 29 62 29 47V27.5Z';
+  const wing='M25 30C17 22 8 19 1 21C5 24 8 26 11 27C6 28 3 31 1 34C7 35 11 34 14 33C9 36 6 40 5 43C11 43 16 41 20 38C17 42 16 46 16 49C21 47 24 43 25 40Z';
+  const ws=i>=6?1:i===5?.92:.78,wg=`<g transform="translate(25 34) scale(${ws}) translate(-25 -34)"><path d="${wing}" fill="url(#dvw${i})" stroke="${D.rim}" stroke-width="1.6" stroke-linejoin="round"/><path d="M22 31C15 27 10 25 6 24M20 34C14 33 9 34 6 36M19 38C15 40 11 41 9 42" stroke="${D.rim}" stroke-width=".9" fill="none" opacity=".55"/></g>`;
+  const sword=a=>`<g transform="rotate(${a} 50 50)"><path d="M47.4 4L50 -3L52.6 4V78H47.4Z" fill="#eef1f5" stroke="#3f444c" stroke-width="1.1"/><path d="M50 2V76" stroke="#9aa3ae" stroke-width=".9"/><rect x="36" y="77" width="28" height="5" rx="2.5" fill="#d9a62c" stroke="#5a3d06" stroke-width="1.1"/><rect x="47.8" y="82" width="4.4" height="11" rx="1" fill="#5b3a1e" stroke="#2e1c0c" stroke-width=".8"/><circle cx="50" cy="96" r="3.8" fill="#d9a62c" stroke="#5a3d06" stroke-width="1.1"/></g>`;
+  const crown=i===7?'<path d="M33 18L30 3L41 10L50 -1L59 10L70 3L67 18Z" fill="url(#dvc)" stroke="#6b4a06" stroke-width="1.5" stroke-linejoin="round"/><circle cx="50" cy="12" r="2.6" fill="#e0314a"/><circle cx="40.5" cy="14" r="1.9" fill="#3b7de0"/><circle cx="59.5" cy="14" r="1.9" fill="#3b7de0"/><circle cx="30" cy="3" r="1.8" fill="#ffe9a0"/><circle cx="70" cy="3" r="1.8" fill="#ffe9a0"/><circle cx="50" cy="-1" r="2" fill="#ffe9a0"/>'
+    :'<path d="M37 18L35 7L43 12L50 4L57 12L65 7L63 18Z" fill="url(#dvc)" stroke="#6b4a06" stroke-width="1.4" stroke-linejoin="round"/><circle cx="50" cy="13" r="2" fill="#e0314a"/>';
+  const rib=`<path d="M40 74L30 96L37 92L41 99L49 80Z" fill="${D.rb}" stroke="${D.rim}" stroke-width="1.4" stroke-linejoin="round"/><path d="M60 74L70 96L63 92L59 99L51 80Z" fill="${D.rb}" stroke="${D.rim}" stroke-width="1.4" stroke-linejoin="round"/>`;
+  const grain=i===0?'<path d="M34 32C40 36 44 30 50 34S60 38 66 33M32 44C39 48 45 42 51 46S61 50 68 45M34 56C40 60 46 54 52 58S61 61 65 57M39 67C44 70 50 65 55 69" stroke="#4a2a12" stroke-width="1.3" fill="none" opacity=".45"/>':'';
+  const studs=i>=3?[[27.5,26],[72.5,26],[27.5,46],[72.5,46]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.7" fill="${D.st}" stroke="${D.rim}" stroke-width=".8"/>`).join(''):'';
+  return`<symbol id="dvs${i}" viewBox="0 -4 100 104">${i===7?'<circle cx="50" cy="50" r="49" fill="url(#dvaura)"/>':''}${i>=5?sword(50)+sword(-50):''}${i>=4?wg+`<g transform="matrix(-1 0 0 1 100 0)">${wg}</g>`:''}${i>=1?rib:''}
+    <path d="${shield}" fill="${D.rim}"/><path d="${shield}" fill="url(#dvg${i})" stroke="${D.rim}" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="${face}" fill="url(#dvf${i})" opacity=".95"/>${grain}<path d="M50 21L71 27.5V40C62 36 42 44 29 40V27.5Z" fill="#fff" opacity="${i===7?.1:.22}"/>${studs}
+    <path d="M${st.join('L')}Z" fill="${D.st}" stroke="${D.rim}" stroke-width="1.6" stroke-linejoin="round"/>${i>=6?crown:''}</symbol>`;}
+function divDefs(){
+  if(document.getElementById('dvDefs'))return;
+  const g=DIVS.map((D,i)=>`<linearGradient id="dvg${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${D.c1}"/><stop offset="1" stop-color="${D.c2}"/></linearGradient><linearGradient id="dvf${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${D.c2}"/><stop offset="1" stop-color="${D.c1}"/></linearGradient><linearGradient id="dvw${i}" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${i===7?'#fff4c8':D.c1}"/><stop offset="1" stop-color="${i===7?'#d29b22':D.c2}"/></linearGradient>`).join('');
+  const s=document.createElement('div');s.id='dvDefs';s.style.cssText='position:absolute;width:0;height:0;overflow:hidden';s.setAttribute('aria-hidden','true');
+  s.innerHTML=`<svg width="0" height="0"><defs>${g}<linearGradient id="dvc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0a8"/><stop offset="1" stop-color="#d0901a"/></linearGradient><radialGradient id="dvaura"><stop offset=".45" stop-color="#ffd45c" stop-opacity=".55"/><stop offset="1" stop-color="#ffd45c" stop-opacity="0"/></radialGradient></defs>${DIVS.map((_,i)=>divSymbol(i)).join('')}</svg>`;
+  (document.body||document.documentElement).appendChild(s);}
+const divSvg=(d,cls)=>`<svg class="dvsvg${cls?' '+cls:''}" viewBox="0 -4 100 104" aria-hidden="true"><use href="#dvs${Math.max(0,Math.min(7,d|0))}"/></svg>`;
+function divTip(v){if(!v)return'';const n=divName(v.dv);return v.rank?`${n} division · Rank #${v.rank}${v.me?' of '+(v.of||LG_SIZE):''} this week`:`${n} division`;}
+function divBadge(v){ // the cup next to a player's name; hover (or tap) for the division and rank
+  if(!v)return'';try{divDefs();}catch(e){}const t=divTip(v);
+  return`<span class="dvb dv${v.dv}" data-tip="${esc(t)}" aria-label="${esc(t)}" role="img" tabindex="0">${divSvg(v.dv)}</span>`;}
+const divBadgeOf=x=>{try{return divBadge(divOf(x));}catch(e){return'';}};
+function oppDivBadge(B){ // the opponent in a game: a real player online, or someone from quick match (computer bots aren't in the league)
+  if(!B)return'';if(B.id==='remote')return S&&S.net?divBadgeOf({id:'remote',uid:NET.peerUid,dv:NET.peerDv,rank:NET.peerDr}):'';
+  return B.ghost?divBadgeOf(B.slayer?{slayer:true}:B.chuck?{chuck:true}:B.rid?{rid:B.rid}:{elo:B.elo}):'';}
+// the hover / tap text for the badges
+(()=>{let tip=null,tmr=0;
+  const show=el=>{if(!tip){tip=document.createElement('div');tip.id='dvTip';tip.setAttribute('role','tooltip');document.body.appendChild(tip);}
+    tip.textContent=el.dataset.tip;tip.classList.add('on');const r=el.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;
+    tip.style.left=Math.max(6,Math.min(innerWidth-w-6,r.left+r.width/2-w/2))+'px';let y=r.top-h-8;if(y<6)y=r.bottom+8;tip.style.top=y+'px';};
+  const hide=()=>{if(tip)tip.classList.remove('on');};
+  const at=e=>e.target&&e.target.closest?e.target.closest('[data-tip]'):null;
+  document.addEventListener('mouseover',e=>{const el=at(e);if(el)show(el);});
+  document.addEventListener('mouseout',e=>{const el=at(e);if(el&&!el.contains(e.relatedTarget))hide();});
+  document.addEventListener('focusin',e=>{const el=at(e);if(el)show(el);});document.addEventListener('focusout',hide);
+  document.addEventListener('touchstart',e=>{const el=at(e);clearTimeout(tmr);if(el){show(el);tmr=setTimeout(hide,2600);}else hide();},{passive:true});
+  document.addEventListener('scroll',hide,true);})();
+// how long until the week ends, short
+function lgLeft(end){const ms=Math.max(0,end-Date.now()),d=Math.floor(ms/864e5),h=Math.floor(ms%864e5/3600e3),m=Math.floor(ms%3600e3/6e4);return d?`${d}d ${h}h`:h?`${h}h ${m}m`:`${m}m`;}
+function divBtnHTML(){ // the home screen button: your division and how close you are to moving up
+  const s=lgStand(),n=divName(s.L.dv),next=s.top?null:divName(s.L.dv+1);
+  const sub=s.top?(s.rank<=LG_UP?`#${s.rank} of ${s.of} · top division`:`#${s.rank} of ${s.of} · the top division`)
+    :s.in?`#${s.rank} of ${s.of} · in the top 10: moving up to ${next}`:`#${s.rank} of ${s.of} · ${s.need} point${s.need>1?'s':''} to reach the top 10`;
+  return`<button class="dvbtn" data-a="division">${divSvg(s.L.dv,'big')}<span class="dvt"><b>${n} division</b><small>${sub}</small><span class="dvbar${s.in?' in':''}"><i style="width:${s.pct}%"></i></span></span><span class="dvleft"><b class="lgt" data-end="${s.end}">${lgLeft(s.end)}</b><small>left</small></span></button>`;}
+setInterval(()=>{document.querySelectorAll('.lgt[data-end]').forEach(el=>{el.textContent=lgLeft(+el.dataset.end);});},30000);
+function divisionHTML(){ // the Ranked divisions screen
+  const s=lgStand(),L=s.L,n=divName(L.dv),last=store.get('leagueLast',null),me=myAcctId();
+  const ladder=DIVS.map((D,i)=>`<div class="dvstep${i===L.dv?' on':i<L.dv?' done':' lock'}" data-tip="${esc(D.name+' division'+(i===L.dv?' · you are here':''))}" tabindex="0">${divSvg(i)}<small>${D.name}</small></div>`).join('');
+  const rows=s.T.map((x,i)=>{const fl=x.me?flagHTML(myCC()):x.uid?flagHTML(rowCC({uid:x.uid,real:true})):x.rid?flagHTML(ghostCC(x.rid,x.name)):flagHTML(ghostCC('',x.name));
+    return`${i===LG_UP&&!s.top?'<li class="lgcut"><span>Top 10 move up to '+divName(L.dv+1)+'</span></li>':''}<li class="lgrow${x.me?' me':''}${i<LG_UP&&!s.top?' up':''}"><span class="pos">${i+1}</span><span class="nm">${esc(x.me?meName():x.name)}${fl}${x.me?' <i class="you">you</i>':''}</span><span class="pts">${x.pts}</span></li>`;}).join('');
+  const lastTxt=last&&last.wk?`<div class="lglast${last.up?' up':''}">${divSvg(last.up?last.dv+1:last.dv)}<div><b>Last week: #${last.rank||'?'} in ${divName(last.dv)}</b><small>${last.pts} points · ${last.w||0} won, ${last.l||0} lost, ${last.d||0} drawn · ${last.up?'you moved up to '+divName(last.dv+1):last.dv>=7?'you stayed in Grandmaster':'you stayed in '+divName(last.dv)}</small></div></div>`:'';
+  const stronger=L.dv?`Quick-match opponents are stronger than in ${divName(0)}, and wins and losses move your rating <b>${Math.round((DIV_K[L.dv]-1)*100)}% more</b>.`:'Each division up brings stronger quick-match opponents and bigger rating swings.';
+  return`${vhead('Ranked divisions')}
+  <section class="dvhero dvh${L.dv}"><div class="dvglow"></div>${divSvg(L.dv,'hero')}<div class="dvhi"><small>Your division</small><h2>${n}</h2>
+    <p>${s.top?`You're in the top division. #${s.rank} of ${s.of} this week.`:s.in?`You're <b>#${s.rank}</b> of ${s.of}. Stay in the top 10 to move up to <b>${divName(L.dv+1)}</b>.`:`You're <b>#${s.rank}</b> of ${s.of}. <b>${s.need}</b> more point${s.need>1?'s':''} puts you in the top 10.`}</p>
+    <div class="dvbar big${s.in?' in':''}"><i style="width:${s.pct}%"></i></div>
+    <div class="dvfacts"><span><b>${L.pts}</b> points</span><span><b>${L.w||0}·${L.l||0}·${L.d||0}</b> W·L·D</span><span>Week ends in <b class="lgt" data-end="${s.end}">${lgLeft(s.end)}</b></span></div>
+    ${me?'':'<p class="dvnote">Sign in so other players can see your division next to your name.</p>'}</div></section>
+  ${lastTxt}
+  <div class="dvladder">${ladder}</div>
+  <h3 class="dvh3">This week's league</h3>
+  <ol class="lgtable">${rows}</ol>
+  <section class="dvhow"><h3>How it works</h3><ul>
+    <li>Everyone starts in the division their rating puts them in: Wood up to 899, Bronze 900, Silver 1000, Gold 1100, Platinum 1200, Legion 1300, Champion 1400 and Grandmaster from 1500.</li>
+    <li>Every ranked online game earns league points: <b>3 for a win</b>, <b>1 for a draw</b>.</li>
+    <li>Each week you're in a league of ${LG_SIZE} players in your division. When the week ends (Sunday at midnight, New York time), the <b>top 10 move up</b> a division. Nobody moves down.</li>
+    <li>The higher your division, the stronger the players you meet in quick match, and the more your rating moves when you win or lose. ${stronger}</li>
+    <li>Your division badge shows next to your name. Hover over or tap any badge to see the division and rank.</li></ul></section>`;}
+function lgPromoShow(){ // you moved up: a big moment
+  const last=store.get('leagueLast',null);if(!last||!last.up||last.seen)return;
+  last.seen=true;store.set('leagueLast',last);try{divDefs();}catch(e){}
+  const to=Math.min(7,last.dv+1),ov=document.createElement('div');ov.id='dvPromo';ov.setAttribute('role','dialog');ov.setAttribute('aria-label','You moved up to '+divName(to));
+  ov.innerHTML=`<div class="dvpc dvh${to}"><div class="dvrays"></div>${divSvg(to,'hero')}<small>Division up</small><h2>${divName(to)}</h2><p>You finished <b>#${last.rank}</b> in ${divName(last.dv)} last week with ${last.pts} points. Your opponents get stronger from here, and every win counts for more.</p><button class="hbtn primary" id="dvPromoOk">Let's go</button></div>`;
+  document.body.appendChild(ov);try{sfx('win');}catch(e){}
+  const close=()=>{ov.classList.add('out');setTimeout(()=>ov.remove(),350);};
+  ov.addEventListener('click',e=>{if(e.target===ov||e.target.id==='dvPromoOk')close();});}
+
 function ghostMake(){
-  const me=store.get('rating',800);
-  // you're matched with someone close to your own rating
-  let elo=Math.round(me-Math.random()*45),pick=null; // evenly matched: never someone better than you
+  const me=store.get('rating',800),dv=myDiv();
+  // you're matched with someone close to your own rating; each division up brings stronger opponents (ranked divisions)
+  let elo=Math.round(me-Math.random()*45+15*dv),pick=null; // Wood: evenly matched, never someone better than you
   elo=Math.max(250,Math.min(2450,elo));
   const hb=introBotId();
   if(hb&&Math.random()<slayerChance()){const g=ghostFor(hb);if(g){g.introHolder=true;g.hid=introHolder().id;return g;}} // the bot holding the intro: 2% + 0.5% per rated game
   if(Math.random()<.02)return slayerBot(); // the unknown slayer
   if(me>=CHUCK.rating-25&&Math.random()<.12)return chuckBot(); // he only turns up once you're right at his rating
   const all=rosterNow();
-  let pool=all.filter(b=>b.rating<=me+15&&b.rating>=me-60); // your level, or a touch below: never clearly better
-  if(pool.length<3)pool=all.filter(b=>b.rating<=me+25&&b.rating>=me-120);
+  let pool=all.filter(b=>b.rating<=me+15+20*dv&&b.rating>=me-60+10*dv&&!(b.sloppy&&dv>=3)); // Wood: your level or a touch below; higher divisions reach further up
+  if(pool.length<3)pool=all.filter(b=>b.rating<=me+25+30*dv&&b.rating>=me-120+10*dv);
   if(pool.length)pick=pool[Math.floor(Math.random()*pool.length)];
   if(pick)elo=pick.rating;
   return ghostFromPick(pick,elo);
@@ -7142,10 +7399,11 @@ function strengthFor(R){
   return{depth:2,noise:90,rand:0,book:.6};
 }
 function ghostFromPick(pick,elo){
-  if(pick&&pick.sloppy){const z=pick.slop; // a beginner: shallow, noisy, and often just plays something random
+  const dv=myDiv(); // ranked divisions: the same players play sharper against you in higher divisions
+  if(pick&&pick.sloppy){const z=pick.slop*(1-dv*.1); // a beginner: shallow, noisy, and often just plays something random
     return ghostTemper({id:'ghost',ghost:true,rid:pick.id,name:pick.name,elo,col:REMOTE.col,tag:'Online player',
       depth:1,noise:260+z*180,rand:.2+z*.18,book:0,aggr:.4+z*.4,think:[500+Math.random()*700,2200+Math.random()*3000],lines:QUIET_LINES},true);}
-  const st=strengthFor(elo-60); // online players play a little under the computer bot of the same number, so it's an even game
+  const st=strengthFor(elo-60+25*dv); // online players play a little under the computer bot of the same number (Wood), a little more each division up
   const cols=['#5b8fd0','#d0795b','#6fb37d','#a777c9','#c9a64a','#5bb6c9','#c95b7e','#8a9a5b'];
   return ghostTemper({id:'ghost',ghost:true,rid:pick?pick.id:null,name:pick?pick.name:ghostName(),elo,col:REMOTE.col,tag:'Online player',
     depth:st.depth,noise:st.noise*(.94+Math.random()*.12),rand:st.rand,book:st.book,aggr:null,
@@ -7262,7 +7520,7 @@ async function p2pHost(){
       if(ONLINE.started||!ONLINE.p2p){try{conn.close();}catch(e){}return;}
       conn.on('open',()=>{
         if(ONLINE.started)return;ONLINE.started=true;p2pWire(conn);
-        Object.assign(NET,{peerCC:'',peerTi:'',peer:'Friend',role:'host',open:true,myRematch:false,theirRematch:false,lastHostColor:color});
+        Object.assign(NET,{peerCC:'',peerTi:'',peerDv:null,peerDr:0,peer:'Friend',role:'host',open:true,myRematch:false,theirRematch:false,lastHostColor:color});
       });
     });
     renderOnline();
@@ -7283,7 +7541,7 @@ function p2pBeginHostOn(pr,color){
     if(p2pAcceptReconnect(conn))return;
     if(ONLINE.started||!ONLINE.p2p){try{conn.close();}catch(e){}return;}
     conn.on('open',()=>{if(ONLINE.started)return;ONLINE.started=true;p2pWire(conn);
-      Object.assign(NET,{peerCC:'',peerTi:'',peer:'Opponent',role:'host',open:true,myRematch:false,theirRematch:false,lastHostColor:color});});
+      Object.assign(NET,{peerCC:'',peerTi:'',peerDv:null,peerDr:0,peer:'Opponent',role:'host',open:true,myRematch:false,theirRematch:false,lastHostColor:color});});
   });
 }
 async function p2pQuick(){
@@ -7303,8 +7561,8 @@ async function p2pQuick(){
       const got=await new Promise(res=>{let left=tries.length,won=null;tries.forEach(t=>t.then(c=>{if(c&&!won){won=c;res(c);}else if(c)try{c.close();}catch(e){}if(--left===0&&!won)res(null);}));});
       {const conn=got;
         if(conn&&live()){P2P.conn=conn;P2P.remoteId=conn.peer;ONLINE.started=true;ONLINE.stage='playing';ONLINE.role='guest';
-          Object.assign(NET,{peerCC:'',peerTi:'',peer:'Opponent',role:'guest',open:true,myRematch:false,theirRematch:false});
-          netSend({t:'hi',uid:myAcctId()||'',name:myNetName(),cc:myCC(),ti:myTitles().join(','),intro:hasIntro()?1:0,r:store.get('rating',800),g:1});sendPass(netSend);return;}
+          Object.assign(NET,{peerCC:'',peerTi:'',peerDv:null,peerDr:0,peer:'Opponent',role:'guest',open:true,myRematch:false,theirRematch:false});
+          netSend({t:'hi',dv:myDiv(),dr:lgRank(),uid:myAcctId()||'',name:myNetName(),cc:myCC(),ti:myTitles().join(','),intro:hasIntro()?1:0,r:store.get('rating',800),g:1});sendPass(netSend);return;}
       }
       try{me.destroy();}catch(e){}P2P.peer=null;if(!live())return;
       // 2) nobody: wait in the first free slot for a while, then look again
@@ -7330,8 +7588,8 @@ async function p2pJoin(code){
     const conn=pr.connect(P2P_PRE+code,{reliable:true});p2pWire(conn);
     const t=setTimeout(()=>{if(ONLINE.stage==='joining'&&!ONLINE.started){ONLINE.err='Couldn\'t reach that game. Make sure the other device is still showing the code, then try again.';onlineStop(false);renderOnline();}},15000);
     conn.on('open',()=>{clearTimeout(t);ONLINE.started=true;ONLINE.stage='playing';
-      Object.assign(NET,{peerCC:'',peerTi:'',peer:'Friend',role:'guest',open:true,myRematch:false,theirRematch:false});
-      netSend({t:'hi',uid:myAcctId()||'',name:myNetName(),cc:myCC(),ti:myTitles().join(','),intro:hasIntro()?1:0,r:store.get('rating',800),g:ONLINE.friendly?1:0});sendPass(netSend);renderOnline();});
+      Object.assign(NET,{peerCC:'',peerTi:'',peerDv:null,peerDr:0,peer:'Friend',role:'guest',open:true,myRematch:false,theirRematch:false});
+      netSend({t:'hi',dv:myDiv(),dr:lgRank(),uid:myAcctId()||'',name:myNetName(),cc:myCC(),ti:myTitles().join(','),intro:hasIntro()?1:0,r:store.get('rating',800),g:ONLINE.friendly?1:0});sendPass(netSend);renderOnline();});
   }catch(e){p2pClose();ONLINE.p2p=false;ONLINE.err='Couldn\'t connect. Check your internet connection and try again.';ONLINE.stage='idle';renderOnline();}
 }
 async function onlineHost(pub){
@@ -7367,10 +7625,10 @@ async function onlineJoinCode(code){
 function onlineBeginGuest(code,g){
   const mine=g.hostColor==='w'?'b':'w';
   Object.assign(ONLINE,{code,role:'guest',myColor:mine,seen:0,started:true,stage:'playing'});
-  Object.assign(NET,{peerCC:'',peerTi:'',peer:g.hostName||'Opponent',role:'guest',open:true,myRematch:false,theirRematch:false});
+  Object.assign(NET,{peerCC:'',peerTi:'',peerDv:null,peerDr:0,peer:g.hostName||'Opponent',role:'guest',open:true,myRematch:false,theirRematch:false});
   netOpts.mode=g.mode;startNetGame(mine,g.mode);S.online=true;S.friendly=!!ONLINE.friendly;
   $('onlineOv').classList.remove('on');onlineWatchGame();
-  OL().send(code,{t:'hi',uid:myAcctId()||'',name:myNetName(),cc:myCC(),ti:myTitles().join(','),intro:hasIntro()?1:0,r:store.get('rating',800),g:ONLINE.friendly?1:0,from:OL().uid(),id:Math.random().toString(36).slice(2)}).catch(()=>{});
+  OL().send(code,{t:'hi',dv:myDiv(),dr:lgRank(),uid:myAcctId()||'',name:myNetName(),cc:myCC(),ti:myTitles().join(','),intro:hasIntro()?1:0,r:store.get('rating',800),g:ONLINE.friendly?1:0,from:OL().uid(),id:Math.random().toString(36).slice(2)}).catch(()=>{});
   sendPass(m=>OL().send(code,{...m,from:OL().uid(),id:Math.random().toString(36).slice(2)}).catch(()=>{}));
   render();
 }
@@ -7521,7 +7779,7 @@ function invBegin(){ // start the friend game now
   if(invHold.title){document.title=invHold.title;invHold.title=null;}
   document.querySelectorAll('.overlay.on').forEach(o=>o.classList.remove('on'));
   const color=ONLINE.myColor,mode=ONLINE.invMode||ONLINE.mode;ONLINE.mode=mode;
-  netSend({t:'hi',uid:myAcctId()||'',name:myNetName(),cc:myCC(),ti:myTitles().join(','),intro:hasIntro()?1:0,r:store.get('rating',800),g:ONLINE.friendly?1:0});sendPass(netSend);
+  netSend({t:'hi',dv:myDiv(),dr:lgRank(),uid:myAcctId()||'',name:myNetName(),cc:myCC(),ti:myTitles().join(','),intro:hasIntro()?1:0,r:store.get('rating',800),g:ONLINE.friendly?1:0});sendPass(netSend);
   netOpts.mode=mode;netSend({t:'start',color:color==='w'?'b':'w',mode});
   startNetGame(color,mode);sfx('start');render();invUI();
 }

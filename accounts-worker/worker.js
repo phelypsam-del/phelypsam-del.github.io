@@ -426,6 +426,21 @@ function weekdayAdd(start, ms) { // the moment `ms` of Monday-Friday (New York) 
   return t;
 }
 const brkRoundName = (r, rounds) => (r === rounds ? 'Final' : r === rounds - 1 ? 'Semi-final' : r === rounds - 2 ? 'Quarter-final' : 'Round ' + r);
+// ---- Ranked divisions: each player's weekly league record (division 0 Wood .. 7 Grandmaster, league points), sent by their own game ----
+// The game works out the league tables and who moves up (top 10 each week); the server keeps each player's record so others see their division.
+let LG_OK = false;
+async function lgEnsure(env) {
+  if (LG_OK) return;
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS league(uid TEXT NOT NULL, wk TEXT NOT NULL, dv INTEGER NOT NULL, pts INTEGER NOT NULL DEFAULT 0, w INTEGER NOT NULL DEFAULT 0, d INTEGER NOT NULL DEFAULT 0, l INTEGER NOT NULL DEFAULT 0, nm TEXT, upd INTEGER NOT NULL, PRIMARY KEY(uid,wk))').run();
+  LG_OK = true;
+}
+const lgWeekKey = now => { const p = nyParts(now); return ymd(Date.UTC(p.y, p.m - 1, p.d - ((p.dow + 6) % 7))); }; // Monday of this New York week
+async function lgMap(env, now) { // uid -> [division, points, week, name]: each player's latest record from the last 8 weeks
+  await lgEnsure(env);
+  const since = ymd(now - 56 * 864e5);
+  const { results } = await env.DB.prepare('SELECT uid,wk,dv,pts,nm FROM league l WHERE wk>=? AND wk=(SELECT MAX(wk) FROM league x WHERE x.uid=l.uid)').bind(since).all();
+  return Object.fromEntries(results.map(r => [r.uid, [r.dv, r.pts, r.wk, r.nm || 'Player']]));
+}
 let BRK_OK = false;
 async function brkEnsure(env) {
   if (BRK_OK) return;
@@ -704,9 +719,11 @@ export default {
         const intro = await introGet(env, Date.now()).catch(() => null); // who holds the intro right now
         const champ = champOut(await champGet(env, Date.now()).catch(() => null)); // the World Champion
         const act = Object.fromEntries((await env.DB.prepare('SELECT uid,last FROM act WHERE last>?').bind(Date.now() - 30 * 864e5).all().then(x => x.results).catch(() => [])).map(r => [r.uid, r.last]));
+        const lg = await lgMap(env, Date.now()).catch(() => ({})); // ranked divisions: each player's division and league points (not banned or suspended players)
+        Object.keys(hide).forEach(u => { delete lg[u]; });
         const bmRank = {}; // the Bot Masters with the most checkmates against 2000+ bots get #1, #2 and #3 next to BM
         tr.filter(r => String(r.t || '').split(',').includes('BM') && (r.m2k || 0) > 0).sort((a, b) => b.m2k - a.m2k || a.updated - b.updated).slice(0, 3).forEach((r, i) => { bmRank[r.uid] = i + 1; });
-        return new Response(JSON.stringify({ map: Object.fromEntries(results.map(r => [r.uid, r.cc])), titles: Object.fromEntries(tr.map(r => [r.uid, r.t])), hide, on, intro, bmRank, champ, act }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=20', ...cors(req) } });
+        return new Response(JSON.stringify({ map: Object.fromEntries(results.map(r => [r.uid, r.cc])), titles: Object.fromEntries(tr.map(r => [r.uid, r.t])), hide, on, intro, bmRank, champ, act, lg }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=20', ...cors(req) } });
       }
       if (path === '/bracket' && req.method === 'GET') { // the weekday bracket: sign-ups, the brackets being played, the last champion; ?game=id for one game with its moves
         const now = Date.now(); await brkTick(env, now);
@@ -731,7 +748,7 @@ export default {
         const op = b.op;
         // while suspended or banned, the server refuses everything that reaches other players or wins anything: online passes, live games,
         // friend requests, challenges, cheating reports, the intro and World Champion titles, and BM/SM title updates
-        if (['pass', 'request', 'challenge', 'fpReport', 'introWin', 'introActive', 'champClaim', 'titles', 'brkJoin', 'brkMove', 'brkDrawOffer'].includes(op) && await activeBan(env, me, now)) {
+        if (['pass', 'request', 'challenge', 'fpReport', 'introWin', 'introActive', 'champClaim', 'titles', 'brkJoin', 'brkMove', 'brkDrawOffer', 'league'].includes(op) && await activeBan(env, me, now)) {
           if (op === 'champClaim') return json(req, { champ: champOut(await champGet(env, now)), ok: false, why: 'banned' });
           return err(req, 'banned', 403);
         }
@@ -1021,6 +1038,15 @@ export default {
           if (!cur) { if (!cl.includes('GL')) return json(req, { champ: null, ok: false, why: 'gl' }); return json(req, { champ: champOut(await champSet(env, me, u ? u.name : name, now)), ok: true, claimed: true }); }
           if (cur.lost_to === me && now - (cur.lost_at || 0) < 3600e3) return json(req, { champ: champOut(await champSet(env, me, u ? u.name : name, now)), ok: true, took: true });
           return json(req, { champ: champOut(cur), ok: false, why: 'beat' });
+        }
+        if (op === 'league') { // ranked divisions: this player's league record for this week (their own game keeps it; same trust as their rating)
+          const wk = String(b.wk || ''), cur = lgWeekKey(now), int = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(+v || 0)));
+          if (wk !== cur) return json(req, { ok: false, why: 'week', wk: cur });
+          const w = int(b.w, 0, 500), d = int(b.d, 0, 500), l = int(b.l, 0, 500), dv = int(b.dv, 0, 7), pts = int(b.pts, 0, 3 * w + d);
+          await lgEnsure(env);
+          await env.DB.prepare('INSERT INTO league(uid,wk,dv,pts,w,d,l,nm,upd) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(uid,wk) DO UPDATE SET dv=excluded.dv,pts=excluded.pts,w=excluded.w,d=excluded.d,l=excluded.l,nm=excluded.nm,upd=excluded.upd')
+            .bind(me, wk, dv, pts, w, d, l, str(b.nm, 24) || name, now).run();
+          return json(req, { ok: true, wk, dv, pts });
         }
         if (op === 'titles') { // the titles only the player's own game can check (BM: beat every default bot, SM: beat every special bot rated 2000 or below)
           const t = String(b.t || '').split(',').filter((x, i, a) => (x === 'BM' || x === 'SM') && a.indexOf(x) === i).join(',');
