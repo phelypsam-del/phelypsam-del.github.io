@@ -4649,7 +4649,7 @@ setInterval(()=>{try{if(!homeOpen())return;
   else if(HOME.view==='bracket'){const el=document.getElementById('brkCd');if(el){const t=+el.dataset.t;if(t&&t<=Date.now()+500){BRK.at=0;brkLoad(true);}const L=evLeft(t||Date.now());el.querySelectorAll('b').forEach((b,i)=>b.textContent=String([L.d,L.h,L.m,L.s][i]).padStart(2,'0'));}}
   else if(HOME.view==='brkgame'){const el=document.getElementById('brkClock');if(el){const t=+el.dataset.t;el.textContent=brkLeft(t-Date.now())+' left';if(t<=Date.now()-1500&&!brkGameLoad.w){brkGameLoad.w=1;setTimeout(()=>{brkGameLoad.w=0;},15000);brkGameLoad();}}}
   else if(HOME.view==='main'){const sm=document.querySelector('.evbtn small'),E=evNow();if(sm)sm.textContent=E?E.name+' · ends in '+evLeft(E.end,true):'Next event coming soon';}}catch(e){}},1000);
-/* ---- weekday bracket (Knightfall Bracket): sign up on Tuesday, drawn at midnight, one move a day (weekdays, New York time) ----
+/* ---- weekday bracket (Knightfall Bracket): sign up on Tuesday, drawn at midnight, up to a day for each move, as many moves a day as both players like (weekdays, New York time) ----
    The accounts server keeps the bracket and the games, checks every move, and decides missed moves, so this page only shows them
    and sends moves. Banned or suspended players can't join or move (the server refuses), and forfeit games in progress. */
 // Small chess rules checker (legal moves, check, mate, draws) shared by the bracket's server code and the game page.
@@ -4840,16 +4840,16 @@ function brkHTML(){
   if(!U)me=`<div class="tme">${BRK.err?esc(BRK.err):'<div class="spin"></div> Loading…'}</div>`;
   else if(blocked)me=`<div class="tme off"><b>You can't take part while you're suspended or banned.</b><span>You can't sign up or move, and games in progress are forfeited.</span></div>`;
   else if(!acct)me=`<div class="tme"><b>Sign in to play.</b><span>Bracket games are played between accounts.</span><button class="btn pri" data-a="brkJoin">Sign in</button></div>`;
-  else if(open&&M&&M.signedUp)me=`<div class="tme in"><b>You're signed up.</b><span>The draw is ${esc(brkFmt(U.drawAt,{weekday:'long',hour:'numeric',minute:'2-digit'}))}. You'll get a day for each move.</span><button class="btn ghost sm" data-a="brkLeave"${BRK.joining?' disabled':''}>Leave</button></div>`;
+  else if(open&&M&&M.signedUp)me=`<div class="tme in"><b>You're signed up.</b><span>The draw is ${esc(brkFmt(U.drawAt,{weekday:'long',hour:'numeric',minute:'2-digit'}))}. You get up to a day for each move, and you can play as many moves a day as you both like.</span><button class="btn ghost sm" data-a="brkLeave"${BRK.joining?' disabled':''}>Leave</button></div>`;
   else if(open)me=`<div class="tme"><b>Sign-ups are open.</b><span>Join before the draw ${esc(brkFmt(U.drawAt,{weekday:'long',hour:'numeric',minute:'2-digit'}))}.</span><button class="btn pri" data-a="brkJoin"${BRK.joining?' disabled':''}>${BRK.joining?'Joining…':'Join the bracket'}</button></div>`;
   else me=`<div class="tme"><b>Sign-ups open ${esc(brkFmt(U.joinFrom,{weekday:'long',month:'long',day:'numeric'}))}.</b><span>Come back then to join. Sign-ups stay open all day.</span></div>`;
   const mine=(M&&M.games||[]).filter(g=>g.why!=='bye');
   const champ=P&&P.champ;
   return vhead('Weekday bracket')+`<section class="evhero tourhero bkhero"><div class="evglow"></div><div class="evtag"><i></i>${open?'Sign-ups open':running?'Bracket in progress':'Coming soon'}</div><h2>Knightfall Bracket</h2>
-    <p>Sign up on Tuesday. At midnight that night everyone is drawn into a knockout bracket. One move a day: you get a day of weekday time for each move, and if you miss it your opponent goes through. The winner becomes <b>World Champion</b>.</p>
+    <p>Sign up on Tuesday. At midnight that night everyone is drawn into a knockout bracket. You get up to a day of weekday time for each move. When you're both on, play as many moves as you like. Miss your day and your opponent goes through. The winner becomes <b>World Champion</b>.</p>
     <div class="evcd" id="brkCd" data-t="${target}">${box(L.d,'days')}${box(L.h,'hours')}${box(L.m,'mins')}${box(L.s,'secs')}</div>
     <p class="evend">${U?(open?'Draw '+esc(brkFmt(U.drawAt))+` · ${U.players} signed up`:'Next draw '+esc(brkFmt(U.drawAt))):''}</p>${me}</section>
-    <section class="trules bkrules"><div><b>Tue</b><small>sign up</small></div><div><b>Wed</b><small>first moves</small></div><div><b>1 day</b><small>per move</small></div><div class="fr"><b>Off</b><small>on weekends</small></div></section>
+    <section class="trules bkrules"><div><b>Tue</b><small>sign up</small></div><div><b>Wed</b><small>first moves</small></div><div><b>1 day</b><small>max per move</small></div><div class="fr"><b>Off</b><small>on weekends</small></div></section>
     <p class="lead small txt">Times are New York time, shown here in yours. The day for a move only counts Monday to Friday. A drawn game is played again with colours swapped. The winner becomes World Champion and keeps the title by signing up for every bracket: skip one and it's gone.</p>`+
     (mine.length?`<h3 class="thead">Your games</h3><div class="bkcards">${mine.map(brkGameCard).join('')}</div>`:'')+
     (last?`<h3 class="thead">${last.status==='running'?'This week\'s bracket':'Last bracket'} <small>${esc(new Date(last.drawAt).toLocaleDateString([],{month:'long',day:'numeric'}))} · ${last.players} players</small></h3>${brkTreeHTML(last)}`:'')+
@@ -4902,7 +4902,10 @@ function brkSq(i){
     if(ms.length){if(ms[0].p){BRK.promo={f:BRK.sel,t:i};renderHome();return;}brkSend(KC.uci(ms[0]));return;}}
   BRK.sel=mineP&&L.some(m=>m.f===i)?i:-1;BRK.promo=null;renderHome();
 }
-setInterval(()=>{try{ // keep the bracket fresh: games move once a day, but a reply can come any time
+setInterval(()=>{try{ // waiting on your opponent with the game open: look every few seconds, so two players who are both on can play quickly
+  if(!document.hidden&&homeOpen()&&HOME.view==='brkgame'&&BRK.game&&BRK.game.status==='play'&&brkMine(BRK.game)&&!brkMyMove(BRK.game)&&!BRK.sending)brkGameLoad();
+}catch(e){}},4000);
+setInterval(()=>{try{ // keep the bracket fresh: a reply can come any time
   if(document.hidden)return;
   if(homeOpen()&&HOME.view==='brkgame'){if(!BRK.sending&&BRK.sel<0&&!BRK.promo)brkGameLoad();}
   else if(homeOpen()&&HOME.view==='bracket')brkLoad();
@@ -5067,7 +5070,7 @@ function renderHome(){
         <button class="hbtn tourbtn" data-a="bracket"><span class="hic">${BRK_ICO}</span><span><b>Weekday bracket</b><small>${(()=>{const P=BRK.pub,U=P&&P.signup,now=Date.now(),g=(BRK.me&&BRK.me.games||[]).find(brkMyMove),w=(BRK.me&&BRK.me.games||[]).find(x=>x.status==='play');
           if(g)return`Your move vs ${esc(brkMine(g)==='w'?g.bName:g.wName)} · ${brkLeft(g.deadline-now)} left`;if(w)return`Waiting for ${esc(brkMine(w)==='w'?w.bName:w.wName)} to move`;
           if(U&&now>=U.joinFrom&&now<U.drawAt)return(BRK.me&&BRK.me.signedUp?'You\'re in · draw in ':'Sign-ups open · draw in ')+brkLeft(U.drawAt-now);
-          return U?'Sign-ups open '+brkFmt(U.joinFrom,{weekday:'long',month:'long',day:'numeric'}):'Knockout, one move a day';})()}</small></span><span class="evlive bkyour">${(BRK.me&&BRK.me.games||[]).some(brkMyMove)?'YOUR MOVE':''}</span></button>
+          return U?'Sign-ups open '+brkFmt(U.joinFrom,{weekday:'long',month:'long',day:'numeric'}):'Knockout, up to a day per move';})()}</small></span><span class="evlive bkyour">${(BRK.me&&BRK.me.games||[]).some(brkMyMove)?'YOUR MOVE':''}</span></button>
         <h4 class="mhead">Learn</h4>
         <div class="hpair">
           <button class="hbtn sm" data-a="puzzles"><span class="hic lt">${menuIco('puzzle')}</span><span><b>Puzzles</b><small>${(()=>{const A=acad();return A.n?`Rating ${A.pr} · ${A.n} solved`:'Random puzzles at your level';})()}</small></span></button>
