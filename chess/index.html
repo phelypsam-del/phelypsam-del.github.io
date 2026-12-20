@@ -7032,6 +7032,8 @@ const ROSTER=(()=>{const r=mulberry(20261128),seen=new Set(['chuckisurmom']),L=[
     L.push({id:'s'+k,sloppy:true,min:250,name:n,base:Math.round(300+r2()*380),a1:10+r2()*30,p1:16+r2()*70,ph1:r2()*6.283,a2:5+r2()*12,p2:4+r2()*12,ph2:r2()*6.283,
       g0:Math.floor(5+r2()*260),gi:6+r2()*20,cr:Math.floor(r2()*r2()*6),col:cols[Math.floor(r2()*cols.length)],slop:r2()});k++;}
   return L;})();
+// rating moved from lilkidknee's engine-like games (Dec 17-18, 869 to 1049) to one regular picked at random (liam, 2026-12-20)
+{const b=ROSTER.find(x=>x.id==='g58');if(b)b.base+=180;}
 const rosterAt=(b,t)=>Math.max(b.min||400,Math.min(1534,Math.round(b.base+b.a1*Math.sin(t/b.p1+b.ph1)+b.a2*Math.sin(t/b.p2+b.ph2))));
 function rosterNow(){const t=Date.now()/60000;
   return ROSTER.map(b=>({id:b.id,name:b.name,col:b.col,bot:true,sloppy:!!b.sloppy,slop:b.slop||0,rating:rosterAt(b,t),delta:rosterAt(b,t)-rosterAt(b,t-15),games:fakeMeta({id:b.id}).games,crowns:b.cr}));}
