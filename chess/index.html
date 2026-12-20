@@ -4744,7 +4744,7 @@ async function brkLoad(force){
   if(BRK.pub&&'champ' in BRK.pub){const c=BRK.pub.champ;WORLD.champ=c?{...(WORLD.champ&&WORLD.champ.uid===c.uid?WORLD.champ:{}),uid:c.uid,name:c.name,since:c.since}:null;store.set('worldChamp',WORLD.champ);}
   {const c=champHolder(),me=myAcctId();if(me&&c&&c.uid===me&&store.get('wcSeen',0)!==c.since){store.set('wcSeen',c.since);if(c.since&&Date.now()-c.since<14*864e5)setTimeout(()=>champCelebrate('bracket'),800);}} // you just won the bracket
   BRK.busy=false;brkTell();
-  if(homeOpen()&&['bracket','main'].includes(HOME.view))renderHome();
+  if(homeOpen()&&['bracket','main','titles'].includes(HOME.view))renderHome();
 }
 function brkTell(){ // once per move: let them know it's their turn in a bracket game
   const g=(BRK.me&&BRK.me.games||[]).find(brkMyMove);if(!g)return;const k=g.id+':'+brkPlies(g);if(BRK.told[g.id]===k)return;
@@ -4946,6 +4946,12 @@ function titlesHTML(){
   const card=(t,body)=>{const T=TITLES.find(x=>x.id===t),got=me.has(t);
     return`<section class="ttl${got?' got':''}"><div class="ttl-h">${tiBadge(t)}<b>${T.name}</b><span class="st">${got?'✓ Earned':'Not yet'}</span></div><p>${T.how}</p>${body}<button class="tbot tprev" data-a="tiprev" data-t="${t}">▶ See the intro opponents get</button></section>`;};
   const bmN=BOTS.filter(B=>beatBot(B.id)).length,smL=smBots(),smN=smL.filter(B=>beatBot(B.id)).length;
+  // World Champion: who holds it, when the next bracket takes sign-ups, and the way in
+  if(!BRK.pub&&!BRK.busy)setTimeout(()=>brkLoad(),0);
+  const wcU=BRK.pub&&BRK.pub.signup,wcNow=Date.now(),wcOpen=wcU&&wcNow>=wcU.joinFrom&&wcNow<wcU.drawAt,ch=champHolder();
+  const wc=(me.has('WC')?`<p>You're the <b>World Champion</b>. ${BRK.me&&BRK.me.signedUp?'You\'re signed up to defend your title.':'Sign up for the next bracket to keep it.'}</p>`:ch?`<p>Held by <b>${brkName(ch.uid,ch.name)}</b>.</p>`:'<p>Nobody holds it yet. Win the bracket to be the first.</p>')+
+    (wcU?`<p class="tnote">${wcOpen?'Sign-ups are open now, until the draw '+esc(brkFmt(wcU.drawAt,{weekday:'long',hour:'numeric',minute:'2-digit'})):'Next sign-ups: '+esc(brkFmt(wcU.joinFrom,{weekday:'long',month:'long',day:'numeric'}))}.</p>`:'')+
+    `<button class="tbot" data-a="bracket">${BRK_ICO} Open the weekday bracket</button>`;
   let gl;
   if(!WORLD.loaded)gl='<p>Loading the worldwide leaderboard…</p>';
   else if(me.has('GL'))gl=`<p>You're <b>#1 in the world</b> with <b>${r}</b>. Keep it up to hold on to it.</p>`;
@@ -4954,6 +4960,7 @@ function titlesHTML(){
   return`${vhead('Titles')}<p class="lead">Titles show next to your name on the leaderboard, on your profile and in your games, and your online opponents see a special intro when a game against you starts. For the bot titles, a clean win (no hints, no takebacks) earns all 3 crowns. <span class="crtot">${me.size} / ${TITLES.length}</span></p>
     ${signedIn()?'':'<div class="empty" style="margin-bottom:10px">You\'re playing as a guest, so your progress isn\'t saved. Sign in to keep your wins and show your titles to other players.</div>'}
     <div class="ttls">
+      ${card('WC',wc)}
       ${card('BM',bar(bmN,BOTS.length,`<b>${bmN}</b> of ${BOTS.length} opponents with all 3 crowns`)+chips(BOTS))}
       ${card('GL',gl)}
       ${card('GM',bar(r,GM_AT,r>=GM_AT?`Rating <b>${r}</b>`:`Rating ${r}. <b>${GM_AT-r}</b> points to go.`))}
