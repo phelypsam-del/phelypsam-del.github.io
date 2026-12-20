@@ -5212,7 +5212,7 @@ async function loadWorld(force){
     }
     try{if(CCx.liveList){const L=await CCx.liveList();LIVE_REAL={};L.forEach(g=>{if(g&&g.uid)LIVE_REAL[g.uid]=g;});}}catch(e){}
     if(Date.now()-WORLD.ccAt>30000)try{const cr=await fetch('https://knightfall-accounts.phelypsam.workers.dev/countries',{cache:'no-store'});if(cr.ok){const J=await cr.json();if('champ' in J){WORLD.champ=J.champ||null;store.set('worldChamp',WORLD.champ);WTOP.t=0;setTimeout(champTry,500);}worldApply(J);}}catch(e){}
-    if(rows){WORLD.real=rows;WORLD.loaded=true;WORLD.at=Date.now();WORLD.err=null;store.set('worldReal',{rows,t:Date.now()});}
+    if(rows){WORLD.real=rows;WORLD.loaded=true;WORLD.at=Date.now();WORLD.err=null;store.set('worldReal',{rows,t:Date.now()});try{LGV++;}catch(e){}}
     else WORLD.err=last==='offline'?'You\'re offline. Connect to the internet to see the worldwide leaderboard.':'Couldn\'t load the worldwide leaderboard. Check your connection and try again.';
   }finally{WORLD.busy=false;if(homeOpen()&&HOME.tab==='world')drawWorld();}
 }
@@ -7225,6 +7225,9 @@ function lgRealMap(wk){
   const cur=WORLD.lg||store.get('worldLg',null)||{},snap=(store.get('lgSnap',null)||{})[wk]||{},out={};
   for(const M of [snap,cur])for(const uid in M){const x=M[uid];if(!Array.isArray(x)||lbHidden(uid))continue;
     if(x[2]===wk||!out[uid])out[uid]={uid,dv:Math.max(0,Math.min(7,+x[0]||0)),pts:x[2]===wk?Math.max(0,+x[1]||0):0,wk:x[2],name:String(x[3]||'Player').slice(0,24)};}
+  // signed-in players on the worldwide board who haven't opened this version yet: in the league too, placed by their rating, with 0 points so far
+  const R=WORLD.real||((store.get('worldReal',null)||{}).rows)||[];
+  for(const x of R)if(x&&x.uid&&!out[x.uid]&&!lbHidden(x.uid)&&!/^Guest[0-9A-Z]{4}$/.test(x.name||''))out[x.uid]={uid:x.uid,dv:divOfR(x.rating||800),pts:0,wk:null,name:String(x.name||'Player').slice(0,24)};
   return out;}
 function lgRegs(wk,dv){ // the online regulars of a division, in this week's order
   const L=ROSTER.filter(b=>divOfR(b.base)===dv).map(b=>({id:b.id,name:b.name}));
