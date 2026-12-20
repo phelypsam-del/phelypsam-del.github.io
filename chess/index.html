@@ -1261,7 +1261,7 @@ body.fourd #board::after{content:'4D CHESS · ' attr(data-fd) ' turns left';posi
 .lgrow:first-child{border-top:none}.lgrow.up{background:rgba(70,160,100,.08)}
 .lgrow .pos{width:26px;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums;flex:none}
 .lgrow .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lgrow .pts{font-weight:800;font-variant-numeric:tabular-nums}
+.lgrow .pts{font-weight:800;font-variant-numeric:tabular-nums}.lgrow.click{cursor:pointer}.lgrow.click:hover{background:rgba(255,255,255,.04)}
 .lgrow.me{background:rgba(242,199,92,.14);box-shadow:inset 3px 0 0 #f2c75c}
 .lgrow .you{font-style:normal;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;background:#f2c75c;color:#2a1f08;border-radius:5px;padding:1px 5px;margin-left:6px}
 .lgcut{display:flex;align-items:center;gap:8px;padding:4px 12px;background:#1d2a20;color:#8fe0aa;font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border-top:1px dashed #3f7a52;border-bottom:1px dashed #3f7a52}
@@ -5247,6 +5247,10 @@ $('home').addEventListener('click',e=>{
   else if(a==='evprev'){try{slayerArrive(()=>{},introHolderName()||undefined);}catch(e){}}
   else if(a==='evplay'){openOnline();}
   else if(a==='bracket'){openHome('bracket');brkLoad(true);}
+  else if(a==='lgprof'){const k=String(t.dataset.k||''),v=k.slice(2); // a name in the league table: their profile
+    if(k[0]==='u'){const R=(WORLD.real||[]).find(x=>x.uid===v),e=lgRealMap(lgWeek(Date.now()).wk)[v];openProfile(R?{...R,real:true}:{uid:v,name:e?e.name:'Player',rating:800,real:true});}
+    else if(k[0]==='r')openProfile(v);
+    else if(k[0]==='n')openProfile({name:v,base:650+strHash('fb|'+v)%350});}
   else if(a==='brkJoin'){if(!myAcctId()){needSignIn();return;}brkJoin(false);}
   else if(a==='brkLeave')brkJoin(true);
   else if(a==='brkOpen')brkOpen(t.dataset.v);
@@ -6101,7 +6105,7 @@ function openProfile(key){
     const peak=Math.max(...pts),mine=gameHistory().filter(g=>g.online&&g.net===M.name).slice(0,5).map(g=>({res:g.winner?(g.winner===g.side?'L':'W'):'D',how:{mate:'checkmate',resign:'resignation',time:'time',wipeout:'taking every pawn',stuck:'more pawns left'}[g.type]||g.type||'',opp:{name:meName(),me:true},oppR:store.get('rating',800),mode:g.mode,op:g.opening,moves:g.moves||0,t:g.t,chg:null,mv:g.mv||'',st:g.st||null,side:g.side==='b'?'w':'b',winner:g.winner||null,type:g.type||''}));
     const ms=mine.concat(fakeMatches(M,12).map(m=>({...m,sim:true,owner:M.name,ownerR:M.rating}))).sort((a,b)=>b.t-a.t).slice(0,12);PROF_OWNER=M.name;
     const md=modeById(M.favMode),pct=Math.round(M.w/Math.max(1,M.games)*100);
-    h=`<div class="phead">${avatar({id:'p'+(M.ref.id||M.name),name:M.name,col:M.col})}<div class="pid"><h2>${esc(M.name)}${flagHTML(M.flag)}${divBadgeOf({id:M.ref&&M.ref.id,chuck:!!M.chuck,slayer:!!(M.ref&&M.ref.id==='slayer'),rating:M.rating})}${profBadges(M,rowTitles({rating:M.rating},isTop))}</h2>${rankBadge(M.rating)}
+    h=`<div class="phead">${avatar({id:'p'+(M.ref.id||M.name),name:M.name,col:M.col})}<div class="pid"><h2>${esc(M.name)}${flagHTML(M.flag)}${divBadgeOf({id:M.ref&&M.ref.id,chuck:!!M.chuck,slayer:!!(M.ref&&M.ref.id==='slayer'),rating:M.rating,name:M.name})}${profBadges(M,rowTitles({rating:M.rating},isTop))}</h2>${rankBadge(M.rating)}
         <small><i class="odot ${M.online||fakeLiveMap()[M.name]?'on':''}"></i><span>${fakeLiveMap()[M.name]?'Playing a game now':M.online||fakeLiveMap()[M.name]?'Online now':'Last seen '+M.seen+'m ago'}</span></small>${fakeLiveMap()[M.name]?`<button class="btn sm lvbtn" data-watch="1"><span class="bdg live"><i></i>LIVE</span> Watch</button>`:''}${M.ref.id?friendBtns(pkey({id:M.ref.id}),M.name):''}</div><div class="prt"><b>${M.rating}</b><small>rating</small></div></div>
       ${sparkSVG(pts)}<div class="sparkl"><small>30 days ago</small><small>Peak ${peak}</small><small>Now</small></div>
       <div class="ptiles"><div><b>${M.games.toLocaleString()}</b><small>Games</small></div><div><b>${M.w.toLocaleString()}·${M.l.toLocaleString()}·${M.d.toLocaleString()}</b><small>W · L · D</small></div><div><b>${pct}%</b><small>Wins</small></div><div><b>${M.crowns}</b><small>Crowns</small></div></div>
@@ -7182,7 +7186,7 @@ function worldRows(real){
   return L;
 }
 /* ================= RANKED DIVISIONS: a weekly league, chess.com style (liam, 2026-12-20) =================
-   Eight divisions, Wood to Grandmaster. Each week (Monday 00:00 to Sunday 24:00, New York time) you're in a league of 30 players in your division.
+   Eight divisions, Wood to Mythic (renamed from Grandmaster so it isn't confused with the GM title, liam 2026-12-20). Each week (Monday 00:00 to Sunday 24:00, New York time) you're in a league of 30 players in your division.
    Ranked online games earn league points (win 3, draw 1, loss 0). When the week ends, the top 10 move up a division and the bottom 5 move down one (not below Wood). Only weeks with a ranked game count.
    A higher division means stronger quick-match opponents and bigger rating swings, for wins and losses alike.
    Your record is kept with your progress; signed-in players also send it to the accounts server, so others see your division badge. */
@@ -7194,11 +7198,11 @@ const DIVS=[
   {name:'Platinum',c1:'#d4fff8',c2:'#3aa79e',rim:'#17504c',rb:'#2d6fa8',st:'#ffffff'},
   {name:'Legion',c1:'#cfa6ff',c2:'#56249c',rim:'#25094f',rb:'#3a2a5c',st:'#fbeaff'},
   {name:'Champion',c1:'#ff9090',c2:'#a1122a',rim:'#4f0410',rb:'#e3b23c',st:'#ffe9a8'},
-  {name:'Grandmaster',c1:'#5f7299',c2:'#121828',rim:'#eab93c',rb:'#eab93c',st:'#ffd85c'}];
+  {name:'Mythic',c1:'#5f7299',c2:'#121828',rim:'#eab93c',rb:'#eab93c',st:'#ffd85c'}];
 const DIV_K=[1,1.07,1.14,1.21,1.28,1.35,1.42,1.5]; // rating swings (wins and losses) in each division
 const LG_SIZE=30,LG_UP=10,LG_DOWN=5,LG_WIN=3,LG_DRAW=1,LG_REGS=14; // top 10 move up, bottom 5 move down (liam: "add relegation")
 const LG_T=[8,10,13,16,20,24,28,33]; // how active the other players in each division are (the 10th place ends a week near 1.2x this)
-const DIV_AT=[0,900,1000,1100,1200,1300,1400,1500]; // where a rating places you (liam: "800 is wood"): Wood up to 899, then 100 points a division, Grandmaster 1500+
+const DIV_AT=[0,900,1000,1100,1200,1300,1400,1500]; // where a rating places you (liam: "800 is wood"): Wood up to 899, then 100 points a division, the top division 1500+
 const divOfR=r=>{let d=0;for(let i=0;i<DIV_AT.length;i++)if((+r||0)>=DIV_AT[i])d=i;return d;};
 const divName=d=>DIVS[Math.max(0,Math.min(7,d|0))].name;
 // the league week, in New York time
@@ -7213,9 +7217,9 @@ function lgWeek(t){const p=lgNy(t),md=new Date(Date.UTC(p.y,p.m-1,p.d-((p.dow+6)
   return{wk:md.toISOString().slice(0,10),start:lgMid(y,m,d),end:lgMid(y,m,d+7)};}
 const lgWeekOf=wk=>{const [y,m,d]=wk.split('-').map(Number);return{wk,start:lgMid(y,m,d),end:lgMid(y,m,d+7)};};
 // the other players' points: each one plays a few sessions spread over the week, the same for everyone
-function lgPtsOf(wk,dv,key,f){
-  const r=mulberry(strHash('lp|'+wk+'|'+dv+'|'+key)),a=r();
-  const F=a<.2?Math.floor(r()*3):Math.round(LG_T[dv]*(.15+2.2*Math.pow((a-.2)/.8,1.3)));
+function lgPtsOf(wk,dv,key,f,k0){ // k0: how well they do for their division (1 = average)
+  const r=mulberry(strHash('lp|'+wk+'|'+dv+'|'+key)),a0=r(),a=key==='r:chuck'?.92+a0*.08:a0; // chuckisurmom plays a lot
+  const F=a<.2?Math.floor(r()*3):Math.round((k0||1)*LG_T[dv]*(.15+2.2*Math.pow((a-.2)/.8,1.3)));
   if(!F||f<=0)return 0;
   const k=1+Math.floor(r()*5),S=[];let tot=0;for(let i=0;i<k;i++){const w=.3+r();S.push([r(),w]);tot+=w;}
   let c=0;for(const[s,w]of S)if(s<=f)c+=w;return Math.floor(F*c/tot+1e-9);
@@ -7229,16 +7233,35 @@ function lgRealMap(wk){
   const R=WORLD.real||((store.get('worldReal',null)||{}).rows)||[];
   for(const x of R)if(x&&x.uid&&!out[x.uid]&&!lbHidden(x.uid)&&!/^Guest[0-9A-Z]{4}$/.test(x.name||''))out[x.uid]={uid:x.uid,dv:divOfR(x.rating||800),pts:0,wk:null,name:String(x.name||'Player').slice(0,24)};
   return out;}
-function lgRegs(wk,dv){ // the online regulars of a division, in this week's order
-  const L=ROSTER.filter(b=>divOfR(b.base)===dv).map(b=>({id:b.id,name:b.name}));
-  if(dv===7)L.push({id:'chuck',name:CHUCK.name},{id:'slayer',name:SLAYER.name});
+// The online regulars play the leagues like everyone else: placed by rating when the leagues began, then each week their top 10
+// move up and their bottom 5 move down. How well they do depends on their rating against their division. chuckisurmom always stays on top.
+const LG_START='2026-12-14',LGB={};
+const lgPrevWk=wk=>lgWeek(lgWeekOf(wk).start-12*3600e3).wk;
+function lgFactor(wk,dv,id){
+  if(id==='chuck')return 1.3;const W=lgWeekOf(wk),b=id==='slayer'?null:rosterById(id);
+  const r=id==='slayer'?1540:b?rosterAt(b,(W.start+W.end)/2/6e4):DIV_AT[dv]+50;
+  return Math.max(.25,Math.min(1.8,1+(r-(DIV_AT[dv]+50))/250));}
+function lgBotDivs(wk){
+  if(LGB[wk])return LGB[wk];
+  if(wk<=LG_START){const D={slayer:7};ROSTER.forEach(b=>{D[b.id]=divOfR(b.base);});return LGB[wk]=D;}
+  const pw=lgPrevWk(wk),P=lgBotDivs(pw),D=Object.assign({},P),end=lgWeekOf(pw).end;
+  for(let dv=0;dv<8;dv++){const n=lgRegs(pw,dv).length;
+    for(let g=0;g*LG_REGS<n;g++){const L=lgGroup(pw,dv,g,end,{},null);
+      L.forEach((x,i)=>{if(!x.rid||x.rid==='chuck')return;if(i<LG_UP&&dv<7)D[x.rid]=dv+1;else if(i>=L.length-LG_DOWN&&dv>0)D[x.rid]=dv-1;});}}
+  return LGB[wk]=D;}
+function lgRegs(wk,dv){ // the online regulars in a division this week, in this week's order
+  const D=lgBotDivs(wk),L=ROSTER.filter(b=>D[b.id]===dv).map(b=>({id:b.id,name:b.name}));
+  if(D.slayer===dv)L.push({id:'slayer',name:SLAYER.name});
+  if(dv===7)L.push({id:'chuck',name:CHUCK.name});
   return L.sort((a,b)=>strHash(wk+a.id)-strHash(wk+b.id));}
+// points the regulars won from you in ranked games (they score like anyone: 3 for a win, 1 for a draw)
+const lgAdj=wk=>{const A=store.get('lgAdj',null);return A&&A.wk===wk&&A.m?A.m:{};};
 const LGC={};let LGV=0;
 // one league table, best first: the real players in the division (first group only; you're in your own division's), up to 14 regulars, then others to make 30.
 // Everyone's game builds the same table from the same data, so ranks agree.
 function lgGroup(wk,dv,g,t,real,mine){
   const W=lgWeekOf(wk),f=Math.max(0,Math.min(1,(t-W.start)/(W.end-W.start))),id=myAcctId(),inMine=!g&&mine&&mine.wk===wk&&(mine.dv|0)===dv;
-  const ck=[wk,dv,g,Math.floor(f*1e4),LGV,id,inMine?mine.pts:'-'].join('|');
+  const adj=lgAdj(wk),ck=[wk,dv,g,Math.floor(f*1e4),LGV,id,inMine?mine.pts:'-',JSON.stringify(adj).length].join('|');
   if(!real&&LGC[ck])return LGC[ck];
   const L=[],seen=new Set();
   if(!g){Object.values(real||lgRealMap(wk)).forEach(x=>{if(x.dv!==dv||(id&&x.uid===id))return;L.push({key:'u:'+x.uid,uid:x.uid,name:x.name,real:true,pts:x.pts});seen.add(x.name.toLowerCase());});
@@ -7246,7 +7269,7 @@ function lgGroup(wk,dv,g,t,real,mine){
   lgRegs(wk,dv).slice(g*LG_REGS,(g+1)*LG_REGS).forEach(b=>{L.push({key:'r:'+b.id,rid:b.id,name:b.name});seen.add(b.name.toLowerCase());});
   const r=mulberry(strHash('lg|'+wk+'|'+dv+'|'+g));let guard=0;
   while(L.length<LG_SIZE&&guard++<500){const n=ghostName(r);if(seen.has(n.toLowerCase()))continue;seen.add(n.toLowerCase());L.push({key:'n:'+n,name:n});}
-  for(const x of L)if(!x.real&&!x.me)x.pts=lgPtsOf(wk,dv,x.key,f);
+  for(const x of L)if(!x.real&&!x.me)x.pts=lgPtsOf(wk,dv,x.key,f,x.rid?lgFactor(wk,dv,x.rid):1)+(real&&!Object.keys(real).length?0:adj[x.key]||0);
   const out=L.sort((a,b)=>b.pts-a.pts||(b.me?1:0)-(a.me?1:0)||(b.real?1:0)-(a.real?1:0)||strHash(a.key)-strHash(b.key));
   if(!real){for(const k in LGC)if(!k.startsWith(wk)||Object.keys(LGC).length>60)delete LGC[k];LGC[ck]=out;}
   return out;}
@@ -7275,6 +7298,7 @@ function lgStand(){ // where you stand: rank, the points of #10, what it takes t
 function lgGame(score){ // a ranked online game just finished
   const L=lgMe();
   if(score===1){L.pts+=LG_WIN;L.w=(L.w||0)+1;}else if(score===0)L.l=(L.l||0)+1;else{L.pts+=LG_DRAW;L.d=(L.d||0)+1;}
+  try{const rid=S&&S.ghost&&S.bot&&!S.bot.slayer?(S.bot.chuck?'chuck':S.bot.rid):null;if(rid&&score!==1){const A=store.get('lgAdj',null),m=A&&A.wk===L.wk&&A.m?A.m:{};m['r:'+rid]=(m['r:'+rid]||0)+(score===0?LG_WIN:LG_DRAW);store.set('lgAdj',{wk:L.wk,m});}}catch(e){} // your opponent scores too
   L.at=Date.now();store.set('league',L);try{lgPush();}catch(e){}}
 let LG_PUSHED='',LG_BUSY=false;
 function lgPush(){ // let the server know your division and points (signed-in players), so others see your badge
@@ -7291,13 +7315,16 @@ function divOf(x){
     return{dv:x.dv!=null?Math.max(0,Math.min(7,x.dv|0)):divOfR(x.rating!=null?x.rating:x.id==='remote'?NET.peerRating:800),rank:x.rank|0};} // not in a league yet: placed by rating
   if(x.id==='remote')return x.dv!=null?{dv:Math.max(0,Math.min(7,x.dv|0)),rank:x.rank|0}:typeof NET.peerRating==='number'?{dv:divOfR(NET.peerRating),rank:0}:null;
   const rid=x.rid||x.id;
-  if(rid==='chuck'||rid==='slayer'||x.chuck||x.slayer){const k=x.slayer||rid==='slayer'?'slayer':'chuck',i=lgRegs(wk,7).findIndex(b=>b.id===k);return find(7,'r:'+k,Math.max(0,Math.floor(i/LG_REGS)));}
-  const b=rid&&typeof rosterById==='function'?rosterById(rid):null;
-  if(b){ // the badge follows their rating right now (it drifts through the day); their league place is set by their usual rating for the week
-    const dv=divOf.r(b.base),now=divOfR(rosterAt(b,Date.now()/60000));if(now!==dv)return{dv:now,rank:0};
-    const i=lgRegs(wk,dv).findIndex(y=>y.id===b.id);return find(dv,'r:'+b.id,Math.max(0,Math.floor(i/LG_REGS)));}
-  if(typeof x.elo==='number'||typeof x.rating==='number')return{dv:divOfR(x.elo!=null?x.elo:x.rating),rank:0};
+  const id=x.chuck||rid==='chuck'?'chuck':x.slayer||rid==='slayer'?'slayer':rid&&typeof rosterById==='function'&&rosterById(rid)?rid:null;
+  if(id){const dv=id==='chuck'?7:lgBotDivs(wk)[id];if(dv!=null){const i=lgRegs(wk,dv).findIndex(y=>y.id===id);return find(dv,'r:'+id,Math.max(0,Math.floor(i/LG_REGS)));}}
+  if(x.name){const F=lgFillers(wk)[String(x.name).toLowerCase()];if(F)return find(F.dv,'n:'+F.name,F.g);}
+  if(typeof x.elo==='number'||typeof x.rating==='number'){const h=strHash('dvo|'+(x.name||'')+'|'+wk)%10;return{dv:Math.max(0,Math.min(7,divOfR(x.elo!=null?x.elo:x.rating)+(h<2?-1:h>7?1:0))),rank:0};} // league results, like anyone's, don't follow rating exactly
   return null;}
+const LGF2={};
+function lgFillers(wk){ // the other names in this week's league tables: name -> where they are
+  const k=wk+'|'+LGV;if(LGF2.k===k)return LGF2.m;const m={},now=Date.now();
+  for(let dv=0;dv<8;dv++){const n=Math.max(1,Math.ceil(lgRegs(wk,dv).length/LG_REGS));for(let g=0;g<n;g++)lgGroup(wk,dv,g,now,null,lgMe()).forEach(x=>{if(x.key[0]==='n'&&!m[x.name.toLowerCase()])m[x.name.toLowerCase()]={dv,g,name:x.name};});}
+  LGF2.k=k;LGF2.m=m;return m;}
 divOf.r=divOfR;
 // ---- the badges: original shield medals (star in the middle; ribbons, wings, swords and a crown as you climb) ----
 function divSymbol(i){
@@ -7329,7 +7356,7 @@ function divBadge(v){ // the cup next to a player's name; hover (or tap) for the
 const divBadgeOf=x=>{try{return divBadge(divOf(x));}catch(e){return'';}};
 function oppDivBadge(B){ // the opponent in a game: a real player online, or someone from quick match (computer bots aren't in the league)
   if(!B)return'';if(B.id==='remote')return S&&S.net?divBadgeOf({id:'remote',uid:NET.peerUid,dv:NET.peerDv,rank:NET.peerDr}):'';
-  return B.ghost?divBadgeOf(B.slayer?{slayer:true}:B.chuck?{chuck:true}:B.rid?{rid:B.rid}:{elo:B.elo}):'';}
+  return B.ghost?divBadgeOf(B.slayer?{slayer:true}:B.chuck?{chuck:true}:B.rid?{rid:B.rid}:{elo:B.elo,name:B.name}):'';}
 // the hover / tap text for the badges
 (()=>{let tip=null,tmr=0;
   const show=el=>{if(!tip){tip=document.createElement('div');tip.id='dvTip';tip.setAttribute('role','tooltip');document.body.appendChild(tip);}
@@ -7356,8 +7383,8 @@ function divisionHTML(){ // the Ranked divisions screen
   const ladder=DIVS.map((D,i)=>`<div class="dvstep${i===L.dv?' on':i<L.dv?' done':' lock'}" data-tip="${esc(D.name+' division'+(i===L.dv?' · you are here':''))}" tabindex="0">${divSvg(i)}<small>${D.name}</small></div>`).join('');
   const rows=s.T.map((x,i)=>{const fl=x.me?flagHTML(myCC()):x.uid?flagHTML(rowCC({uid:x.uid,real:true})):x.rid?flagHTML(ghostCC(x.rid,x.name)):flagHTML(ghostCC('',x.name));
     const dz=s.T.length-LG_DOWN;
-    return`${i===LG_UP&&!s.top?'<li class="lgcut"><span>Top 10 move up to '+divName(L.dv+1)+'</span></li>':''}${i===dz&&L.dv>0?'<li class="lgcut dn"><span>Bottom 5 move down to '+divName(L.dv-1)+'</span></li>':''}<li class="lgrow${x.me?' me':''}${i<LG_UP&&!s.top?' up':''}${i>=dz&&L.dv>0?' dn':''}"><span class="pos">${i+1}</span><span class="nm">${esc(x.me?meName():x.name)}${fl}${x.me?' <i class="you">you</i>':''}</span><span class="pts">${x.pts}</span></li>`;}).join('');
-  const lastTxt=last&&last.wk?`<div class="lglast${last.up?' up':last.down?' dn':''}">${divSvg(last.up?last.dv+1:last.down?last.dv-1:last.dv)}<div><b>Last week: #${last.rank||'?'} in ${divName(last.dv)}</b><small>${last.pts} points · ${last.w||0} won, ${last.l||0} lost, ${last.d||0} drawn · ${last.up?'you moved up to '+divName(last.dv+1):last.down?'you moved down to '+divName(last.dv-1):last.dv>=7?'you stayed in Grandmaster':'you stayed in '+divName(last.dv)}</small></div></div>`:'';
+    return`${i===LG_UP&&!s.top?'<li class="lgcut"><span>Top 10 move up to '+divName(L.dv+1)+'</span></li>':''}${i===dz&&L.dv>0?'<li class="lgcut dn"><span>Bottom 5 move down to '+divName(L.dv-1)+'</span></li>':''}<li class="lgrow${x.me?' me':' click'}${i<LG_UP&&!s.top?' up':''}${i>=dz&&L.dv>0?' dn':''}"${x.me?'':` data-a="lgprof" data-k="${esc(x.key)}"`}><span class="pos">${i+1}</span><span class="nm">${esc(x.me?meName():x.name)}${fl}${x.me?' <i class="you">you</i>':''}</span><span class="pts">${x.pts}</span></li>`;}).join('');
+  const lastTxt=last&&last.wk?`<div class="lglast${last.up?' up':last.down?' dn':''}">${divSvg(last.up?last.dv+1:last.down?last.dv-1:last.dv)}<div><b>Last week: #${last.rank||'?'} in ${divName(last.dv)}</b><small>${last.pts} points · ${last.w||0} won, ${last.l||0} lost, ${last.d||0} drawn · ${last.up?'you moved up to '+divName(last.dv+1):last.down?'you moved down to '+divName(last.dv-1):last.dv>=7?'you stayed in '+divName(7):'you stayed in '+divName(last.dv)}</small></div></div>`:'';
   const stronger=L.dv?`Quick-match opponents are stronger than in ${divName(0)}, and wins and losses move your rating <b>${Math.round((DIV_K[L.dv]-1)*100)}% more</b>.`:'Each division up brings stronger quick-match opponents and bigger rating swings.';
   return`${vhead('Ranked divisions')}
   <section class="dvhero dvh${L.dv}"><div class="dvglow"></div>${divSvg(L.dv,'hero')}<div class="dvhi"><small>Your division</small><h2>${n}</h2>
@@ -7370,7 +7397,7 @@ function divisionHTML(){ // the Ranked divisions screen
   <h3 class="dvh3">This week's league</h3>
   <ol class="lgtable">${rows}</ol>
   <section class="dvhow"><h3>How it works</h3><ul>
-    <li>Everyone starts in the division their rating puts them in: Wood up to 899, Bronze 900, Silver 1000, Gold 1100, Platinum 1200, Legion 1300, Champion 1400 and Grandmaster from 1500.</li>
+    <li>Everyone starts in the division their rating puts them in: ${DIVS.map((D,i)=>i?D.name+' '+DIV_AT[i]:D.name+' up to '+(DIV_AT[1]-1)).join(', ').replace(/, ([^,]*)$/,' and $1')}.</li>
     <li>Every ranked online game earns league points: <b>3 for a win</b>, <b>1 for a draw</b>.</li>
     <li>Each week you're in a league of ${LG_SIZE} players in your division. When the week ends (Sunday at midnight, New York time), the <b>top 10 move up</b> a division and the <b>bottom 5 move down</b> one (nobody drops below Wood). A week counts only if you played at least one ranked game in it.</li>
     <li>The higher your division, the stronger the players you meet in quick match, and the more your rating moves when you win or lose. ${stronger}</li>
