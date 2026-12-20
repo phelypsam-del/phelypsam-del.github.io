@@ -2148,6 +2148,18 @@ function myAcctId(){try{const A=window.ChessCoach&&window.ChessCoach.authInfo?wi
 function setMyCC(cc){cc=validCC(cc);store.set('country',cc);store.set('countryAt',Date.now());
   const id=myAcctId();if(id){WORLD.cc=Object.assign({},WORLD.cc||{});if(cc)WORLD.cc[id]=cc;else delete WORLD.cc[id];pushMyCC();}}
 function pushMyCC(){const C=window.ChessCoach;if(!C||!C.social||!myAcctId())return;C.social('country',{cc:myCC()}).then(()=>store.set('countryPushed',myAcctId()+':'+myCC())).catch(()=>{});}
+// one /countries answer, applied whole: every fetch of it marks WORLD.ccAt, so each must also bring the titles, BM ranks, intro, activity and hidden players,
+// or the leaderboard and profiles keep showing an old (or empty) copy of other players' titles until the next full refresh
+function worldApply(J){
+  if(!J||typeof J!=='object')return;
+  if(J.titles&&typeof J.titles==='object'){WORLD.ti=J.titles;store.set('worldTi',J.titles);}
+  if(J.bmRank&&typeof J.bmRank==='object')WORLD.bmRank=J.bmRank;
+  if(J.act&&typeof J.act==='object')WORLD.act=J.act;
+  if(Array.isArray(J.on))WORLD.on=new Set(J.on);
+  if(J.intro){WORLD.intro=J.intro;store.set('worldIntro',J.intro);}
+  if(J.hide&&typeof J.hide==='object'){WORLD.hide=J.hide;store.set('worldHide',J.hide);}
+  if(J.map&&typeof J.map==='object'){WORLD.cc=J.map;WORLD.ccAt=Date.now();store.set('worldCC',J.map);syncMyCC();}
+}
 function syncMyCC(){ // the account's country (set on any device) wins, unless it was just changed here
   const id=myAcctId();if(!id||!WORLD.cc)return;
   const srv=validCC(WORLD.cc[id]),loc=myCC(),recent=Date.now()-(store.get('countryAt',0)||0)<180000;
@@ -2194,7 +2206,7 @@ function ccGate(){
   if(need&&myAcctId()&&ccChecked!==myAcctId()){ // they may have picked one on another device: look first
     const id=myAcctId();ccChecked=id;
     fetch('https://knightfall-accounts.phelypsam.workers.dev/countries',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
-      if(j&&Array.isArray(j.on))WORLD.on=new Set(j.on);if(j&&j.intro){WORLD.intro=j.intro;store.set('worldIntro',j.intro);}if(j&&j.bmRank)WORLD.bmRank=j.bmRank;if(j&&j.map&&typeof j.map==='object'){WORLD.cc=j.map;WORLD.ccAt=Date.now();store.set('worldCC',j.map);syncMyCC();}}).catch(()=>{}).then(()=>{ccGate();if(homeOpen())renderHome();});
+      worldApply(j);}).catch(()=>{}).then(()=>{ccGate();if(homeOpen())renderHome();});
     return;}
   if(!need){if(ov.classList.contains('on'))ov.classList.remove('on');return;}
   if(ov.classList.contains('on'))return;
@@ -4669,7 +4681,7 @@ async function brkLoad(force){
   catch(e){BRK.err='Couldn\'t load the bracket. Check your connection.';}
   if(myAcctId())try{BRK.me=await window.ChessCoach.social('brkMe',{});}catch(e){}
   if(Date.now()-(WORLD.ccAt||0)>60000)try{const cr=await fetch(BRK_API+'/countries',{cache:'no-store'});if(cr.ok){const J=await cr.json(); // flags and the champion's trophy
-    if(J.map&&typeof J.map==='object'){WORLD.cc=J.map;WORLD.ccAt=Date.now();store.set('worldCC',J.map);}if('champ' in J){WORLD.champ=J.champ||null;store.set('worldChamp',WORLD.champ);}if(J.hide&&typeof J.hide==='object'){WORLD.hide=J.hide;store.set('worldHide',J.hide);}}}catch(e){}
+    worldApply(J);if('champ' in J){WORLD.champ=J.champ||null;store.set('worldChamp',WORLD.champ);}}}catch(e){}
   if(BRK.pub&&'champ' in BRK.pub){const c=BRK.pub.champ;WORLD.champ=c?{...(WORLD.champ&&WORLD.champ.uid===c.uid?WORLD.champ:{}),uid:c.uid,name:c.name,since:c.since}:null;store.set('worldChamp',WORLD.champ);}
   {const c=champHolder(),me=myAcctId();if(me&&c&&c.uid===me&&store.get('wcSeen',0)!==c.since){store.set('wcSeen',c.since);if(c.since&&Date.now()-c.since<14*864e5)setTimeout(()=>champCelebrate('bracket'),800);}} // you just won the bracket
   BRK.busy=false;brkTell();
@@ -5128,7 +5140,7 @@ async function loadWorld(force){
       try{rows=await CCx.fetchLeaderboard(100);}catch(e){last=e;await sleep(1200*(t+1));}
     }
     try{if(CCx.liveList){const L=await CCx.liveList();LIVE_REAL={};L.forEach(g=>{if(g&&g.uid)LIVE_REAL[g.uid]=g;});}}catch(e){}
-    if(Date.now()-WORLD.ccAt>30000)try{const cr=await fetch('https://knightfall-accounts.phelypsam.workers.dev/countries',{cache:'no-store'});if(cr.ok){const J=await cr.json(),m=J.map;if(J.titles&&typeof J.titles==='object'){WORLD.ti=J.titles;store.set('worldTi',J.titles);}if('champ' in J){WORLD.champ=J.champ||null;store.set('worldChamp',WORLD.champ);WTOP.t=0;setTimeout(champTry,500);}if(J.act&&typeof J.act==='object')WORLD.act=J.act;if(Array.isArray(J.on))WORLD.on=new Set(J.on);if(J.intro){WORLD.intro=J.intro;store.set('worldIntro',J.intro);}if(J.bmRank)WORLD.bmRank=J.bmRank;if(J.hide&&typeof J.hide==='object'){WORLD.hide=J.hide;store.set('worldHide',J.hide);}if(m&&typeof m==='object'){WORLD.cc=m;WORLD.ccAt=Date.now();store.set('worldCC',m);syncMyCC();}}}catch(e){}
+    if(Date.now()-WORLD.ccAt>30000)try{const cr=await fetch('https://knightfall-accounts.phelypsam.workers.dev/countries',{cache:'no-store'});if(cr.ok){const J=await cr.json();if('champ' in J){WORLD.champ=J.champ||null;store.set('worldChamp',WORLD.champ);WTOP.t=0;setTimeout(champTry,500);}worldApply(J);}}catch(e){}
     if(rows){WORLD.real=rows;WORLD.loaded=true;WORLD.at=Date.now();WORLD.err=null;store.set('worldReal',{rows,t:Date.now()});}
     else WORLD.err=last==='offline'?'You\'re offline. Connect to the internet to see the worldwide leaderboard.':'Couldn\'t load the worldwide leaderboard. Check your connection and try again.';
   }finally{WORLD.busy=false;if(homeOpen()&&HOME.tab==='world')drawWorld();}
