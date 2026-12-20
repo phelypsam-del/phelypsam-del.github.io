@@ -936,7 +936,7 @@ export default {
             return json(req, { ok: true, i });
           }
         }
-        if (op === 'fpList' || op === 'fpGames' || op === 'fpGame' || op === 'fpMark') { // fair play review: only for moderator accounts (fp_admins), checked here on the server
+        if (op === 'fpList' || op === 'fpGames' || op === 'fpGame' || op === 'fpMark' || op === 'fpEvidence') { // fair play review: only for moderator accounts (fp_admins), checked here on the server
           if (!(await fpAdmin(env, me))) return err(req, 'not-admin', 403);
           if (op === 'fpList') {
             const { results } = await env.DB.prepare('SELECT p.*, (SELECT name FROM usernames WHERE uid=p.uid) uname FROM fp_players p ORDER BY COALESCE(p.score,0) DESC, p.level DESC, p.sus DESC, p.updated DESC LIMIT 300').all();
@@ -948,6 +948,15 @@ export default {
             const { results } = await env.DB.prepare('SELECT id,name,t0,side,my_r,opp_r,opp,mode,result,n,t1n,t1,acpl,na,acc,level,why,analyzed,kind,ex FROM fp_games WHERE uid=? ORDER BY t0 DESC LIMIT 40').bind(to).all();
             const { results: reps } = await env.DB.prepare('SELECT r.created,r.t0,r.reason,(SELECT name FROM usernames WHERE uid=r.reporter) who FROM fp_reports r WHERE r.target=? ORDER BY r.created DESC LIMIT 30').bind(to).all();
             return json(req, { games: results.map(g => ({ ...g, result: JSON.parse(g.result || 'null'), ex: (() => { try { return JSON.parse(g.ex || 'null'); } catch (e) { return null; } })() })), reports: reps });
+          }
+          if (op === 'fpEvidence') { // one player's evidence page: every saved game with its moves, move times and tab switches (fl), so a moderator can replay them
+            const p = await env.DB.prepare('SELECT p.*, (SELECT name FROM usernames WHERE uid=p.uid) uname FROM fp_players p WHERE p.uid=?').bind(to).first();
+            const u = p ? null : await env.DB.prepare('SELECT name FROM usernames WHERE uid=?').bind(to).first().catch(() => null);
+            const { results } = await env.DB.prepare('SELECT id,name,t0,side,my_r,opp_r,opp,mode,mv,result,kind,hp,tm,fl,n,t1n,t1,acpl,na,acc,level,why,analyzed,ex FROM fp_games WHERE uid=? ORDER BY t0 DESC LIMIT 80').bind(to).all();
+            const { results: reps } = await env.DB.prepare('SELECT r.created,r.t0,r.reason,(SELECT name FROM usernames WHERE uid=r.reporter) who FROM fp_reports r WHERE r.target=? ORDER BY r.created DESC LIMIT 30').bind(to).all();
+            const pj = v => { try { return JSON.parse(v || 'null'); } catch (e) { return null; } };
+            return json(req, { player: p ? { ...p, name: p.uname || p.name, signals: pj(p.signals) || [], expected: Math.round(expectedAcpl(p.rating)) } : { uid: to, name: (u && u.name) || (results[0] && results[0].name) || 'Player', level: 0, score: null, signals: [] },
+              games: results.map(g => ({ ...g, result: pj(g.result), ex: pj(g.ex) })), reports: reps, now });
           }
           if (op === 'fpGame') {
             const g = await env.DB.prepare('SELECT * FROM fp_games WHERE id=?').bind(parseInt(b.id) || 0).first();

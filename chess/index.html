@@ -5073,6 +5073,7 @@ function renderHome(){
       <section><h3>Crowns ${crownsHTML(3)}</h3><p>Beat a computer opponent to earn crowns. A clean win, with no hints and no takebacks, earns all <b>3 crowns</b>. Each hint or takeback costs one crown, but any win earns at least one. Each opponent keeps your best result, so there are ${BOTS.length*3} crowns to collect.</p></section>
       <section><h3>Rating and ranks</h3><p>Everyone starts at 800. Only online games change your rating: beat stronger players to climb faster. Past 1000, every win gains more and every loss costs more. Games against the computer are unrated, so you can experiment freely. Your progress shows in your crowns, your stats and your puzzle rating.</p>
         <div class="ranks">${RANKS.map(x=>`<span class="rank${x[1]==='Grandmaster'?' gm':''}"><span class="rp">${pieceHTML(x[2])}</span>${x[1]}<small>${x[0]}+</small></span>`).join('')}</div></section>
+      <section><h3>Fair play</h3><p>No engines, no outside help and no one else playing for you. Finished rated online games, and games against the computer played without takebacks, are checked with Stockfish. During your own turn, the game also records how long each move takes and each time you leave the Knightfall tab or app, and for how long. It can't see your screen or your other tabs, only that you left. Moderators can replay your saved games move by move, and players who cheat can be suspended or banned.</p></section>
       <section><h3>Modes</h3><p><b>Casual</b> has no clock. <b>Bullet</b> (1 min), <b>Blitz</b> (3+2 or 5 min) and <b>Rapid</b> (10 min) use a clock, so run out of time and you lose. "+2" means 2 seconds are added after each move.</p></section>
       <section><h3>Pass &amp; play</h3><p>Two players take turns on one screen, with no internet needed. The board turns around after each move, and the coach rates both players.</p></section>
       <section><h3>Hints and Undo</h3><p><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> <b>Hint</b> shows the piece to move, and pressing it again shows where it goes. <b>Undo</b> takes back your last move. Both cost a crown.</p></section>
@@ -5188,7 +5189,8 @@ $('home').addEventListener('click',e=>{
   else if(a==='look'){HOME.view='look';renderHome();}
   else if(a==='mod'){HOME.view='mod';if(!FPA.admin)HOME.modTab='fun';FPA.list=null;FPA.err=null;MOD.list=null;renderHome();if(HOME.modTab==='fun')modLoad();window.scrollTo&&window.scrollTo(0,0);}
   else if(a==='mod-fake'){sfx('ui');startGame('w','fakeblack','casual');}
-  else if(a==='mod-tab'){HOME.modTab=FPA.admin?t.dataset.v:'fun';if(HOME.modTab==='sugg')SG.adm=null;sfx('ui');renderHome();if(HOME.modTab==='fun')modLoad();}
+  else if(a==='fpe-reload'){FPE.list=null;FPE.err=null;renderHome();}
+  else if(a==='mod-tab'){HOME.modTab=FPA.admin?t.dataset.v:'fun';if(HOME.modTab==='sugg')SG.adm=null;if(HOME.modTab==='fp')FPE.list=null;sfx('ui');renderHome();if(HOME.modTab==='fun')modLoad();}
   else if(a==='mod-reload'){MOD.list=null;renderHome();modLoad();}
   else if(a==='mod-join')ctlJoin(t.dataset.v,t.dataset.n||'Player',t.dataset.b||'the bot',t);
   else if(a==='fpa-toggle'){FPA.on=!FPA.on;store.set('fpAdminOn',FPA.on);FPA.list=null;FPA.err=null;sfx('ui');renderHome();}
@@ -6180,7 +6182,7 @@ function fpaResHTML(){ // players matching the admin's search, each with a Suspe
   if(!R.length)return`<p class="small">No player with a username starting with “${esc(FPA.q)}”.</p>`;
   return`<ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px">${R.map(p=>`<li style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,.05)">
     <span style="flex:1;min-width:0"><b>${esc(p.name)}</b>${p.banned?' <small style="color:#f08a7a">suspended or banned now</small>':''}</span>
-    <button class="btn sm pri" data-a="ban-open" data-v="${esc(p.uid)}" data-n="${esc(p.name)}">${p.banned?'Change':'Suspend or ban'}</button></li>`).join('')}</ul>`;
+    <a class="btn sm" href="fairplay.html?evidence=${encodeURIComponent(p.uid)}" style="text-decoration:none;color:inherit">Evidence</a><button class="btn sm pri" data-a="ban-open" data-v="${esc(p.uid)}" data-n="${esc(p.name)}">${p.banned?'Change':'Suspend or ban'}</button></li>`).join('')}</ul>`;
 }
 let fpaT=0;
 function fpaSearch(q){
@@ -6333,11 +6335,35 @@ function modHTML(){
     <p class="small">Loading…</p>`; // the fake mod menu: every button starts the joke game, and the account has no real mod powers
   if(!FPA.admin&&!FPA.ctl)return`${vhead('Mod menu')}<p class="lead">Only admins can open the mod menu.</p>`;
   if(!FPA.admin){HOME.modTab='fun';return`${vhead('Mod menu')}<p class="lead">Only mods see this menu, and the server checks every action.</p>${modFunHTML()}`;} // bot mods: play as a bot only, no bans
-  const tab=HOME.modTab==='fun'?'fun':HOME.modTab==='sugg'?'sugg':'bans',tb=(id,label)=>`<button class="btn${tab===id?' pri':''}" data-a="mod-tab" data-v="${id}">${label}</button>`;
+  const tab=HOME.modTab==='fun'?'fun':HOME.modTab==='sugg'?'sugg':HOME.modTab==='fp'?'fp':'bans',tb=(id,label)=>`<button class="btn${tab===id?' pri':''}" data-a="mod-tab" data-v="${id}">${label}</button>`;
   return`${vhead('Mod menu')}
     <p class="lead">Only admins see this menu, and the server checks every action.</p>
-    <div class="btns" style="grid-template-columns:1fr 1fr 1fr;margin:0 0 14px">${tb('bans','Bans &amp; suspensions')}${tb('fun','Play as a bot')}${tb('sugg','Suggestions'+(SG.adm?` (${SG.adm.filter(x=>x.status==='new').length})`:''))}</div>
-    ${tab==='bans'?fpAdminHTML():tab==='sugg'?sgAdminHTML():modFunHTML()}`;
+    <div class="btns" style="grid-template-columns:1fr 1fr;margin:0 0 14px">${tb('bans','Bans &amp; suspensions')}${tb('fp','Fair play evidence')}${tb('fun','Play as a bot')}${tb('sugg','Suggestions'+(SG.adm?` (${SG.adm.filter(x=>x.status==='new').length})`:''))}</div>
+    ${tab==='bans'?fpAdminHTML():tab==='fp'?fpEvHTML():tab==='sugg'?sgAdminHTML():modFunHTML()}`;
+}
+/* Mod menu, Fair play evidence: flagged players, each with a link to one page of evidence (fairplay.html?evidence=uid):
+   engine accuracy per game, move times, tab switches, normal chess against special games, and a move-by-move replay of every saved game */
+const FPE={list:null,err:null,busy:false};
+async function fpEvLoad(){
+  if(FPE.busy)return;FPE.busy=true;FPE.err=null;
+  try{const r=await window.ChessCoach.social('fpList');FPE.list=(r.players||[]).filter(p=>p.level>0||(p.score||0)>=35||p.reports).sort((a,b)=>(b.score||0)-(a.score||0)||(b.level||0)-(a.level||0));}
+  catch(e){FPE.err=String(e&&e.message||e).includes('403')?'This account isn\'t a moderator.':'Couldn\'t load flagged players. Check your connection.';}
+  FPE.busy=false;if(homeOpen()&&HOME.view==='mod'&&HOME.modTab==='fp')renderHome();
+}
+function fpEvHTML(){
+  if(!FPE.list&&!FPE.err&&!FPE.busy)setTimeout(fpEvLoad,0);
+  const LV=['Normal','Possible','Likely cheating'],col=v=>v>=70?'#f08a7a':v>=35?'#f2c94c':'#9fd38a';
+  const body=FPE.err?`<div class="neterr">${esc(FPE.err)}</div>`:!FPE.list?`<p class="small">Loading flagged players…</p>`
+    :!FPE.list.length?`<p class="small" style="opacity:.85">Nobody is flagged right now.</p>`
+    :`<ul style="list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:8px">${FPE.list.map(p=>`<li style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.05)">
+      <span style="flex:1;min-width:0"><b>${esc(p.name||'Player')}</b> <small style="opacity:.75">${p.rating!=null?Math.round(p.rating)+' rating · ':''}${LV[p.level||0]}${p.review?' · you marked: '+(p.review==='cleared'?'cleared':'cheating'):''}</small>
+        <small style="display:block;opacity:.85">Suspicion score <b style="color:${col(p.score||0)}">${p.score==null?'–':p.score}</b>${p.reports?` · ${p.reports} report${p.reports>1?'s':''}`:''}${p.signals&&p.signals[0]?' · '+esc(p.signals[0].t):''}</small></span>
+      <a class="btn sm pri" href="fairplay.html?evidence=${encodeURIComponent(p.uid)}" style="text-decoration:none">Evidence</a></li>`).join('')}</ul>`;
+  return`<div style="padding:12px;border-radius:12px;border:1px solid rgba(240,138,122,.45);margin-bottom:14px">
+    <p style="margin:0 0 6px"><b>Fair play evidence</b></p>
+    <p class="small" style="margin:0 0 6px;opacity:.85">Each flagged player gets one page: engine accuracy per game, move times, every time they left the tab during their own move, normal chess next to special games (where an engine can't help), and a replay of each saved game. To look up anyone else, search for them under Bans &amp; suspensions and tap Evidence.</p>
+    ${body}
+    <div class="btns" style="grid-template-columns:1fr 1fr;margin-top:10px"><button class="btn" data-a="fpe-reload">Refresh</button><a class="btn" href="fairplay.html" style="text-align:center;text-decoration:none;color:inherit">Open full review</a></div></div>`;
 }
 function modFunHTML(){
   const L=MOD.list;let body;
@@ -6776,6 +6802,8 @@ function fpWatching(){return!!(S&&S.mode&&!S.over&&S.hist&&(S.net||S.ghost||live
 function fpAway(){if(!FPW.at&&fpWatching()){FPW.at=Date.now();FPW.ply=S.hist.length;FPW.gid=S.gid;}}
 function fpBack(){if(!FPW.at)return;const ms=Date.now()-FPW.at;FPW.at=0;if(!S||S.gid!==FPW.gid||ms<1500)return;(S.fl=S.fl||[]).push([FPW.ply,Math.min(ms,600000)]);}
 document.addEventListener('visibilitychange',()=>document.hidden?fpAway():fpBack());
+// the page leaves saved with a finished game, including one still going when the game ended (lost on time while away, for example)
+function fpLeaves(){const L=(S.fl||[]).slice(0,100);if(FPW.at&&S&&FPW.gid===S.gid){const ms=Date.now()-FPW.at;if(ms>=1500&&L.length<100)L.push([FPW.ply,Math.min(ms,600000)]);}return L;}
 window.addEventListener('blur',()=>setTimeout(()=>{if(!document.hasFocus())fpAway();},50));window.addEventListener('focus',fpBack);
 // report a player for cheating: a moderator sees reports next to that player's checked games
 async function fpReport(btn,who){
@@ -6800,7 +6828,7 @@ setInterval(()=>{
   if(over&&LIVE_PUSH.key===key)return; // the finished game was already sent
   if(key===LIVE_PUSH.key&&Date.now()-LIVE_PUSH.t<15000)return;
   LIVE_PUSH.busy=true;const pg=S.gid,pt0=S.liveT0;
-  CCx.livePost({name:myNetName(),side:S.human,opp:vsCpu?S.bot.name+' (bot)':S.ghost?S.bot.name:(NET.peer||'Opponent'),oppR:vsCpu?(S.bot.show!=null?S.bot.show:S.bot.elo):onlineOppR(),myR:store.get('rating',800),mode:S.mode.id,mv:encMoves(),st:encStart(),over,t0:S.liveT0,real:!!S.net,oppUid:S.net?(NET.peerUid||''):'',online:!!(S.net||S.ghost),rated:!!((S.net||S.ghost)&&!S.friendly&&!fpSusp()),help:vsCpu?!!(S.takebacks||S.bot.coachGame||S.bot.id==='coachbot'||S.ctlUsed):undefined,hp:S.hist.reduce((a,h,i)=>(h.hm&&a.push(i),a),[]),...(over?{tm:fpTimes(),fl:(S.fl||[]).slice(0,100)}:{})})
+  CCx.livePost({name:myNetName(),side:S.human,opp:vsCpu?S.bot.name+' (bot)':S.ghost?S.bot.name:(NET.peer||'Opponent'),oppR:vsCpu?(S.bot.show!=null?S.bot.show:S.bot.elo):onlineOppR(),myR:store.get('rating',800),mode:S.mode.id,mv:encMoves(),st:encStart(),over,t0:S.liveT0,real:!!S.net,oppUid:S.net?(NET.peerUid||''):'',online:!!(S.net||S.ghost),rated:!!((S.net||S.ghost)&&!S.friendly&&!fpSusp()),help:vsCpu?!!(S.takebacks||S.bot.coachGame||S.bot.id==='coachbot'||S.ctlUsed):undefined,hp:S.hist.reduce((a,h,i)=>(h.hm&&a.push(i),a),[]),...(over?{tm:fpTimes(),fl:fpLeaves()}:{})})
     .then(r=>{LIVE_PUSH.key=key;LIVE_PUSH.t=Date.now();
       if(r&&r.ctl&&vsCpu&&S.gid===pg&&S.liveT0===pt0&&!S.over&&!(CTL.on&&CTL.gid===pg)){CTL.on=true;CTL.gid=pg;CTL.t0=pt0;CTL.seen=0;CTL.fails=0;S.ctlUsed=true;ctlPoll();}})
     .catch(()=>{}).finally(()=>{LIVE_PUSH.busy=false;});

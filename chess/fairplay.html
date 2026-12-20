@@ -43,6 +43,21 @@ dialog.bd::backdrop{background:rgba(0,0,0,.6)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chip{font-size:12.5px;padding:3px 9px;border-radius:99px;background:var(--panel2);border:1px solid var(--line)}
 .chip.hot{background:#3a1512;border-color:#8e2f2a;color:#ffc7bd}.chip.warm{background:#3a2f15;border-color:#8a6a2a;color:#ffe0a0}
 .queue td:first-child{width:38%}.away{color:#ffb38a}.fast{color:#9fd3ff}
+/* evidence page and replay */
+.tag.ty{background:var(--panel2);color:var(--muted);border:1px solid var(--line)}.tag.ty.sp{background:#2f2540;color:#c9aef5;border-color:#5b4385}
+table.cmp td,table.cmp th{white-space:nowrap}table.cmp td:first-child{color:var(--muted);white-space:normal}
+.btn.sm{padding:3px 9px;font-size:13px}.strip{display:block}
+.bd8{display:grid;grid-template-columns:repeat(8,1fr);width:min(400px,calc(100vw - 60px));aspect-ratio:1;border-radius:6px;overflow:hidden;border:1px solid var(--line)}
+.bd8.sm{width:min(220px,60vw)}
+.sq{position:relative;display:flex;align-items:center;justify-content:center}.sq.lt{background:#e9d8b4}.sq.dk{background:#b58863}
+.sq.hl.lt{background:#f2e27a}.sq.hl.dk{background:#d4bd4a}.sq.sf{box-shadow:inset 0 0 0 3px #3fae4a}
+.pc{font-size:min(40px,8.6vw);line-height:1;font-family:"Segoe UI Symbol","Noto Sans Symbols 2","DejaVu Sans",serif}.bd8.sm .pc{font-size:min(22px,6vw)}
+.pc.w{color:#fff;text-shadow:0 0 1px #000,0 0 2px #000,0 1px 1px #000}.pc.b{color:#1a1612;text-shadow:0 0 1px #fff3}
+.sq i{position:absolute;font-style:normal;font-size:10px;font-weight:700;color:#0008}.sq i.fl{right:3px;bottom:1px}.sq i.rk{left:3px;top:1px}
+.rpwrap{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start}.rpb{flex:0 0 auto}.rpi{flex:1 1 240px;min-height:180px}.rpi p{margin:8px 0}
+.tl{width:100%;height:70px;display:block;cursor:pointer}.tl rect.on{fill:var(--accent)!important}
+.rplist{line-height:2}.rplist .pr{white-space:nowrap;margin-right:6px}.mvb{background:none;border:1px solid transparent;border-radius:6px;padding:0 4px;font:inherit}.mvb:hover{border-color:var(--line)}.mvb.on{background:var(--accent);color:#1c1a17}
+.mvb.lv{color:#ffb38a}.mvb.bl{text-decoration:underline wavy var(--red)}.mvb.on.lv{color:#1c1a17}.mvb.off{opacity:.45;cursor:default}
 #msg{padding:12px;border-radius:10px;background:var(--panel2);border:1px solid var(--line)}
 </style>
 </head>
@@ -53,7 +68,7 @@ dialog.bd::backdrop{background:rgba(0,0,0,.6)}
   <div id="main" hidden></div>
 </div>
 <script type="module">
-import { mountAccount, onAuth, social, state } from '../auth.js?v=fb6';
+import { mountAccount, onAuth, social, state, liveGet } from '../auth.js?v=fb6';
 const $ = id => document.getElementById(id);
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ago = t => { if (!t) return 'never'; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' days ago'; };
@@ -81,9 +96,14 @@ async function load() {
   if (loading) return; loading = true;
   try { list = await social('fpList'); await loadBans(); }
   catch (e) { loading = false; return msg(String(e.message).includes('403') ? 'This account isn\'t a Knightfall moderator.' : 'Couldn\'t load the review. Check your connection and reload.'); }
-  loading = false; $('msg').hidden = true; $('main').hidden = false; draw();
+  loading = false; $('msg').hidden = true; $('main').hidden = false;
+  const want = new URLSearchParams(location.search).get('evidence');
+  if (want && !view.ev && !view.who && !view.game) { view.ev = want; view.evData = null; }
+  draw();
 }
 function draw() {
+  if (view.rp) return drawReplay();
+  if (view.ev) return drawEvidence();
   if (view.game) return drawGame();
   if (view.who) return drawPlayer();
   const P = list.players;
@@ -113,7 +133,7 @@ async function drawPlayer() {
     <div class="card"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">${esc(p.name)} <span class="muted">${num(p.rating)}</span></h2>
       <div style="margin-top:4px">${lvTag(p.level)} ${rvTag(p.review)} ${spTag(p)} ${bnTag(p)}</div>
       <div style="margin-top:10px">${scoreHTML(p.score, true)} <span class="note">suspicion score</span></div>${chipsHTML(p.signals)}</div>
-      <div class="row"><button class="btn" data-mark="cleared">Mark as cleared</button><button class="btn" data-mark="cheating">Mark as cheating</button>${p.review ? '<button class="btn" data-mark="">Undo mark</button>' : ''}</div></div>
+      <div class="row"><button class="btn" id="evOpen" style="border-color:var(--accent);color:var(--accent)">Evidence page &amp; replays</button><button class="btn" data-mark="cleared">Mark as cleared</button><button class="btn" data-mark="cheating">Mark as cheating</button>${p.review ? '<button class="btn" data-mark="">Undo mark</button>' : ''}</div></div>
       <p class="note" style="margin:10px 0 0">Mark as cleared lifts any suspension, so their online games count for rating again. Mark as cheating keeps them suspended from rated games (or suspends them). Marking doesn't keep them out of online play. To do that, suspend or ban them below.</p></div>
     ${(view.reports || []).length ? `<div class="card"><h2 style="margin:0 0 6px">Reports from players (${view.reports.length})</h2>${view.reports.map(r => `<div class="note">${esc(r.who || 'A player')} · ${new Date(r.created).toLocaleString()}${r.reason && r.reason !== 'cheating' ? ' · ' + esc(r.reason) : ''}</div>`).join('')}</div>` : ''}
     <div class="card" style="border-color:#8e2f2a"><h2 style="margin:0 0 6px">Suspend or ban</h2>
@@ -124,6 +144,7 @@ async function drawPlayer() {
       return `<tr class="click" data-gid="${g.id}"><td>${new Date(g.t0).toLocaleString()}</td><td>${esc(g.opp)} <span class="muted">${num(g.opp_r)}</span></td><td>${res}${g.result && g.result.type ? ' <span class="muted">(' + esc(g.result.type) + ')</span>' : ''}</td>
         <td>${g.analyzed ? lvTag(g.level) : '<span class="tag rv">Not checked yet</span>'}${g.why ? `<div class="note">${esc(g.why)}</div>` : ''}${g.ex && g.ex.signals && g.ex.signals.length && !g.why ? chipsHTML(g.ex.signals) : ''}</td><td>${num(g.acc)}</td><td>${num(g.acpl)}</td><td>${g.t1n ? pct(g.t1) + ' <span class="muted">of ' + g.t1n + '</span>' : '–'}</td><td>›</td></tr>`; }).join('')}</table></div>`;
   $('back').onclick = () => { view.who = null; draw(); };
+  $('evOpen').onclick = () => { view.ev = p.uid; view.evData = null; draw(); window.scrollTo(0, 0); };
   $('main').querySelectorAll('[data-mark]').forEach(b => b.onclick = async () => { b.disabled = true; try { await social('fpMark', { to: p.uid, status: b.dataset.mark }); p.review = b.dataset.mark || null; p.susp = p.review === 'cleared' ? null : p.review === 'cheating' ? (p.susp || Date.now()) : (p.level === 2 ? Date.now() : null); } catch (e) { alert('Couldn\'t save that. Try again.'); } draw(); });
   $('banOpen').onclick = () => banDialog(p);
   if ($('banLift')) $('banLift').onclick = async () => { if (!confirm(`Lift the suspension or ban for ${p.name}? They can play online again right away. Crowns taken away with it don't come back.`)) return;
@@ -204,10 +225,191 @@ async function drawGame() {
       Loss is in centipawns (100 = a pawn). A typical player at this rating loses about ${Math.round(10 + 80 * Math.exp(-(Math.max(400, g.my_r || 800) - 1000) / 900))} per move on average; Stockfish itself loses almost nothing.</div></div>
     ${statsCard}
     <div class="card" style="padding:4px 8px;overflow-x:auto"><table><tr><th>Move</th><th>Played</th><th>Stockfish wanted</th><th>Loss</th><th>Matched</th>${hasT ? '<th>Time</th>' : ''}${hasA ? '<th>Left page</th>' : ''}</tr>${rows || '<tr><td colspan="7" class="muted">No move details.</td></tr>'}</table></div>
+    <div class="row" style="margin-bottom:12px"><button class="btn" id="rpOpen" style="border-color:var(--accent);color:var(--accent)">▶ Replay this game move by move</button></div>
     <div class="card note">Full game (from-to squares): <span class="mv">${mv.map((u, i) => (i % 2 ? '' : (i / 2 + 1) + '. ') + mvStr(u)).join(' ')}</span></div>`;
   $('back').onclick = () => { view.game = null; draw(); };
+  $('rpOpen').onclick = () => { view.rp = { id: g.id, data: g, from: 'game' }; draw(); window.scrollTo(0, 0); };
 }
-onAuth(() => { if (state.ready) { list = null; view = { who: null, game: null }; load(); } });
+// ---- Evidence page: one page per player with everything a moderator needs, and a move-by-move replay of each saved game ----
+// Special games change the rules (powers, walls, invisible pieces…), so an engine can't help much there. A cheater who plays like
+// an engine in normal chess often plays like a beginner in these. Names as the game sends them for these bots (opponent + " (bot)").
+const SPECIAL_RULES = ['Psychic', 'Traitor', 'Medieval King', 'Nick Eh 30', 'Socrates', 'The Invisible Guy', 'Alexander the Great', 'Great Depression', 'The Trap', 'Chat-GPT', 'Evil Emmett Russel Davis'];
+const gType = g => { if (g.kind !== 'bot') return 'online'; const n = String(g.opp || '').replace(/ \(bot\)$/, ''); return SPECIAL_RULES.includes(n) ? 'special' : 'bot'; };
+const TYPE_TAG = { online: '<span class="tag ty">Online</span>', bot: '<span class="tag ty">vs computer</span>', special: '<span class="tag ty sp">Special game</span>' };
+const secs = ds => ds == null ? '–' : (ds / 10 < 10 ? (ds / 10).toFixed(1) : Math.round(ds / 10)) + 's';
+const msS = ms => ms < 60000 ? Math.round(ms / 1000) + 's' : Math.floor(ms / 60000) + 'm ' + String(Math.round(ms / 1000) % 60).padStart(2, '0') + 's';
+function parseLeaves(fl) { return String(fl || '').split(' ').filter(Boolean).map(x => x.split(':').map(Number)).filter(x => x.length >= 2 && Number.isFinite(x[0]) && Number.isFinite(x[1])); }
+function gStats(g) {
+  const tm = String(g.tm || '').split(' ').filter(x => x !== '').map(Number);
+  const mine = tm.filter(x => Number.isFinite(x) && x >= 0);
+  const mean = mine.length ? mine.reduce((a, b) => a + b, 0) / mine.length : null;
+  const sd = mine.length > 1 ? Math.sqrt(mine.reduce((a, b) => a + (b - mean) ** 2, 0) / (mine.length - 1)) : null;
+  const fl = parseLeaves(g.fl);
+  const res = g.result && g.result.winner ? (g.result.winner === g.side ? 'W' : 'L') : 'D';
+  return { tm, mine, mean, cv: mean && sd != null ? sd / mean : null, fl, leaves: fl.length, leaveMs: fl.reduce((a, x) => a + x[1], 0), plies: String(g.mv || '').split(' ').filter(Boolean).length, res, type: gType(g) };
+}
+const wavg = (L, key, wkey) => { const R = L.filter(g => g.analyzed && g[key] != null && (g[wkey] || 0) > 0); const w = R.reduce((a, g) => a + g[wkey], 0); return w ? R.reduce((a, g) => a + g[key] * g[wkey], 0) / w : null; };
+function groupSum(G) {
+  const st = G.map(g => g._s), all = st.flatMap(s => s.mine), mean = all.length ? all.reduce((a, b) => a + b, 0) / all.length : null;
+  const ex = G.filter(g => g.ex && g.ex.awayTopN), awayN = ex.reduce((a, g) => a + g.ex.awayTopN, 0), awayHit = ex.reduce((a, g) => a + (g.ex.awayTop || 0) * g.ex.awayTopN, 0);
+  return { n: G.length, chk: G.filter(g => g.analyzed && (g.n >= 8 || g.na >= 15)).length, W: st.filter(s => s.res === 'W').length, L: st.filter(s => s.res === 'L').length, D: st.filter(s => s.res === 'D').length,
+    acc: wavg(G, 'acc', 'na'), acpl: wavg(G, 'acpl', 'n'), t1: wavg(G, 't1', 't1n'), mean, cvs: st.filter(s => s.cv != null && s.mine.length >= 10).map(s => s.cv),
+    leaves: st.reduce((a, s) => a + s.leaves, 0), leaveMs: st.reduce((a, s) => a + s.leaveMs, 0), withLeaves: st.filter(s => s.leaves).length, awayN, awayHit: Math.round(awayHit) };
+}
+// little strip of the player's move times in one game: one bar per move, red where they left the tab during that move
+function timeStrip(s, w = 130, h = 26) {
+  const own = s.tm.map((t, i) => [i, t]).filter(x => x[1] >= 0); if (!own.length) return '<span class="muted">–</span>';
+  const lv = new Set(s.fl.map(x => x[0])), mx = Math.max(50, ...own.map(x => Math.min(x[1], 1200))), bw = w / own.length;
+  return `<svg class="strip" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-label="move times">${own.map(([i, t], k) => { const bh = Math.max(1.5, Math.min(t, 1200) / mx * (h - 2));
+    return `<rect x="${(k * bw).toFixed(1)}" y="${(h - bh).toFixed(1)}" width="${Math.max(1, bw - 1).toFixed(1)}" height="${bh.toFixed(1)}" fill="${lv.has(i) ? '#e0705f' : '#8a7f70'}"><title>Move ${Math.floor(i / 2) + 1}: ${secs(t)}${lv.has(i) ? ', left the tab' : ''}</title></rect>`; }).join('')}</svg>`;
+}
+let evPoll = 0;
+function stopLive() { clearInterval(evPoll); evPoll = 0; }
+async function drawEvidence() {
+  const uid = view.ev;
+  if (!view.evData) { $('main').innerHTML = '<div class="card">Loading the evidence…</div>'; try { view.evData = await social('fpEvidence', { to: uid }); } catch (e) { $('main').innerHTML = `<div class="row" style="margin-bottom:10px"><button class="btn" id="back">← All players</button></div><div class="card">Couldn't load the evidence. ${String(e.message).includes('403') ? 'This account isn\'t a moderator.' : 'Check your connection and try again.'}</div>`; $('back').onclick = () => { view.ev = null; draw(); }; return; } }
+  const D = view.evData, p = D.player || { name: 'Player' }, G = (D.games || []).map(g => ({ ...g, _s: gStats(g) }));
+  const normal = G.filter(g => g._s.type !== 'special'), special = G.filter(g => g._s.type === 'special'), online = G.filter(g => g._s.type === 'online'), vsBot = G.filter(g => g._s.type === 'bot');
+  const S0 = groupSum(normal), S1 = groupSum(special), cols = [['Online', groupSum(online)], ['vs computer', groupSum(vsBot)], ['Special games', S1]];
+  const cvTxt = c => !c.length ? '–' : (() => { const m = c.reduce((a, b) => a + b, 0) / c.length; return m < 0.33 ? '<span class="bad">very even</span>' : m < 0.6 ? 'even' : 'normal'; })();
+  const cmpRow = (label, f) => `<tr><td>${label}</td>${cols.map(([, s]) => `<td>${s.n ? f(s) : '<span class="muted">–</span>'}</td>`).join('')}</tr>`;
+  let note = '';
+  if (S0.acc != null && S1.acc != null && S0.chk >= 2 && S1.chk >= 2) {
+    const gap = S0.acc - S1.acc;
+    note = gap >= 20 ? `<p class="bad" style="margin:8px 0 0"><b>Big gap:</b> ${num(S0.acc)} accuracy in normal chess, ${num(S1.acc)} in special games. Strong players also drop in special games, but rarely by this much. It's a typical sign of engine help in normal chess.</p>`
+      : `<p class="note" style="margin:8px 0 0">${num(S0.acc)} accuracy in normal chess, ${num(S1.acc)} in special games: ${gap >= 10 ? 'a gap, but not a big one.' : 'about the same level in both, which is what an honest player looks like.'}</p>`;
+  } else if (!special.length) note = '<p class="note" style="margin:8px 0 0">No special games saved for this player, so there\'s nothing to compare yet.</p>';
+  else note = '<p class="note" style="margin:8px 0 0">Not enough checked games in both groups to compare accuracy yet. Wins and losses and move times still compare.</p>';
+  const leaveG = G.filter(g => g._s.leaves).slice(0, 12);
+  $('main').innerHTML = `<div class="row" style="margin-bottom:10px"><button class="btn" id="back">← ${view.who ? esc(view.who.name) : 'All players'}</button></div>
+    <div class="card"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><div class="muted" style="font-size:12.5px;font-weight:700;letter-spacing:.04em">EVIDENCE PAGE</div>
+      <h2 style="margin:2px 0 0">${esc(p.name)} <span class="muted">${num(p.rating)}</span></h2>
+      <div style="margin-top:4px">${lvTag(p.level)} ${rvTag(p.review)} ${spTag(p)} ${bnTag(p)}</div>
+      <div style="margin-top:10px">${scoreHTML(p.score, true)} <span class="note">suspicion score</span></div>${chipsHTML(p.signals)}</div>
+      <div class="row">${list && list.players.find(x => x.uid === uid) ? '<button class="btn" id="toReview">Review page (mark, ban)</button>' : ''}</div></div>
+      <p class="note" style="margin:10px 0 0">${G.length} saved game${G.length === 1 ? '' : 's'} (newest first, up to 80). Only finished games of 20+ moves from the normal start are saved: rated online games and games against the computer without takebacks. Nothing here records the player's screen, only their moves, how long each took, and when they left the Knightfall tab or app during their own turn.</p></div>
+    <div class="card" id="liveCard"><h2 style="margin:0 0 6px">Playing now</h2><p class="note" style="margin:0">Checking…</p></div>
+    <div class="card"><h2 style="margin:0 0 6px">Normal chess next to special games</h2>
+      <div style="overflow-x:auto"><table class="cmp"><tr><th></th>${cols.map(([n]) => `<th>${n}</th>`).join('')}</tr>
+      ${cmpRow('Games saved', s => s.n + (s.chk < s.n ? ` <span class="muted">(${s.chk} checked)</span>` : ''))}
+      ${cmpRow('Won · lost · drawn', s => `${s.W} · ${s.L} · ${s.D}`)}
+      ${cmpRow('Engine accuracy', s => s.acc == null ? '–' : `<b>${num(s.acc)}</b>`)}
+      ${cmpRow('Average loss per move', s => num(s.acpl))}
+      ${cmpRow("Stockfish's first choice", s => pct(s.t1))}
+      ${cmpRow('Average move time', s => secs(s.mean))}
+      ${cmpRow('Move-time spread', s => cvTxt(s.cvs))}
+      ${cmpRow('Tab leaves on their turn', s => s.leaves ? `${s.leaves} in ${s.withLeaves} game${s.withLeaves > 1 ? 's' : ''} <span class="muted">(${msS(s.leaveMs)} away)</span>` : '0')}
+      ${cmpRow("Played Stockfish's first choice right after leaving", s => s.awayN ? `<span class="${s.awayHit / s.awayN >= 0.7 && s.awayN >= 3 ? 'bad' : ''}">${s.awayHit} of ${s.awayN}</span>` : '–')}</table></div>
+      ${note}
+      <p class="note" style="margin:6px 0 0">Special games are checked with normal chess rules, so their engine numbers are rough and stop where a special power changed the board. Games not checked yet still count for results, move times and tab leaves.</p></div>
+    <div class="card"><h2 style="margin:0 0 6px">Tab switches during their own move</h2>
+      ${leaveG.length ? `<p class="note" style="margin:0 0 6px">Each line is one time they left the Knightfall tab or app while it was their move, and how long they were away. Leaving and then coming back with a perfect move is a strong sign.</p>
+        <table><tr><th>Game</th><th>Move</th><th>Away</th><th>Then took</th><th></th></tr>${leaveG.flatMap(g => g._s.fl.map(([ply, ms]) => `<tr><td>${new Date(g.t0).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} vs ${esc(g.opp)}</td><td>${Math.floor(ply / 2) + 1}${ply % 2 ? '…' : '.'} <span class="mv">${mvStr(String(g.mv || '').split(' ')[ply] || '')}</span></td><td class="away">${msS(ms)}</td><td>${secs(g._s.tm[ply])} <span class="muted">for the whole move</span></td><td><button class="btn sm" data-rp="${g.id}" data-ply="${ply + 1}">Replay here</button></td></tr>`)).join('')}</table>`
+        : '<p class="note" style="margin:0">No tab switches saved. Games from before December 16 and games played with the game open the whole time have none.</p>'}</div>
+    <div class="card" style="padding:4px 8px;overflow-x:auto"><h2 style="margin:8px 0 6px">Every saved game</h2><table><tr><th>When</th><th>Type</th><th>Opponent</th><th>Result</th><th>Accuracy</th><th>Avg loss</th><th>First choice</th><th>Move times <span class="muted">(red: left the tab)</span></th><th>Tab leaves</th><th></th></tr>
+    ${G.map(g => { const s = g._s; return `<tr><td>${new Date(g.t0).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</td><td>${TYPE_TAG[s.type]}</td><td>${esc(g.opp)} <span class="muted">${num(g.opp_r)}</span></td>
+      <td>${s.res === 'W' ? 'Won' : s.res === 'L' ? 'Lost' : 'Draw'}</td><td>${g.analyzed ? `${num(g.acc)} ${g.level ? lvTag(g.level) : ''}` : '<span class="tag rv">Not checked yet</span>'}</td><td>${num(g.acpl)}</td><td>${g.t1n ? pct(g.t1) : '–'}</td>
+      <td>${timeStrip(s)}<div class="note">avg ${secs(s.mean)}${s.cv != null && s.mine.length >= 10 && s.cv < 0.33 ? ' · <span class="bad">very even</span>' : ''}</div></td><td>${s.leaves ? `<span class="away">${s.leaves} · ${msS(s.leaveMs)}</span>` : '0'}</td><td><button class="btn sm" data-rp="${g.id}">Replay</button></td></tr>`; }).join('') || '<tr><td colspan="10" class="muted">No saved games.</td></tr>'}</table></div>`;
+  $('back').onclick = () => { stopLive(); view.ev = null; view.evData = null; history.replaceState(null, '', location.pathname); draw(); };
+  if ($('toReview')) $('toReview').onclick = () => { stopLive(); view.who = list.players.find(x => x.uid === uid); view.games = null; view.ev = null; view.evData = null; draw(); };
+  $('main').querySelectorAll('[data-rp]').forEach(b => b.onclick = () => { stopLive(); view.rp = { id: +b.dataset.rp, ply: b.dataset.ply ? +b.dataset.ply : null, from: 'ev' }; draw(); window.scrollTo(0, 0); });
+  stopLive(); liveTick(uid); evPoll = setInterval(() => liveTick(uid), 3000);
+}
+// ---- the player's game right now, as their own game shares it (same feed as watching from the leaderboard) ----
+async function liveTick(uid) {
+  const el = $('liveCard'); if (!el || view.ev !== uid || view.rp) return stopLive();
+  let r; try { r = await liveGet(uid); } catch (e) { el.innerHTML = '<h2 style="margin:0 0 6px">Playing now</h2><p class="note" style="margin:0">Couldn\'t check. Trying again…</p>'; return; }
+  if ($('liveCard') !== el || view.ev !== uid) return;
+  const g = r && r.game;
+  if (!g) { el.innerHTML = '<h2 style="margin:0 0 6px">Playing now</h2><p class="note" style="margin:0">Not in a game right now. This updates every few seconds.</p>'; return; }
+  const mv = String(g.mv || '').split(' ').filter(Boolean), start = g.st && typeof g.st.b === 'string' && g.st.b.length === 64 ? g.st.b.split('').map(c => c === '.' ? '' : c) : null;
+  const P = positions(mv, start, g.st ? g.st.w !== false : true), k = P.stop != null ? P.stop : mv.length, last = P.moves[k - 1];
+  el.innerHTML = `<h2 style="margin:0 0 6px">Playing now <span class="tag l2" style="vertical-align:middle">live</span></h2>
+    <div class="row" style="align-items:flex-start;gap:16px">${boardHTML(P.pos[k], g.side === 'b', last ? [last.f, last.t] : [], [], 'sm')}
+    <div><b>${esc(g.name || 'Player')}</b> (${g.side === 'b' ? 'Black' : 'White'}) vs <b>${esc(g.opp || 'Opponent')}</b>${g.oppR != null ? ` <span class="muted">${num(g.oppR)}</span>` : ''}
+      <div class="note">${esc(g.mode || '')} · move ${Math.floor(mv.length / 2) + 1} · ${g.over ? 'game over' : (mv.length % 2 === 0) === (g.side !== 'b') ? 'their move' : 'opponent\'s move'} · updated ${Math.max(0, Math.round(((r.now || Date.now()) - g.updated) / 1000))}s ago</div>
+      ${P.stop != null ? '<div class="note">A special power changed the board, so the picture stops there.</div>' : ''}
+      <p class="note">This is their game as their own Knightfall shares it, not their screen. Tab leaves during this game are saved when it ends.</p></div></div>`;
+}
+// ---- the board ----
+const sqi = t => (8 - (+t[1])) * 8 + 'abcdefgh'.indexOf(t[0]);
+const STD = 'rnbqkbnrpppppppp' + '.'.repeat(32) + 'PPPPPPPPRNBQKBNR';
+const GLYPH = { k: '\u265A', q: '\u265B', r: '\u265C', b: '\u265D', n: '\u265E', p: '\u265F' };
+// play one saved move (from-to squares). Castling and en passant move the second piece; Chat-GPT's made-up moves are played as they happened.
+function applyU(B, u, wtm) {
+  const f = sqi(u.slice(0, 2)), t = sqi(u.slice(2, 4)), pr = u[4] || '';
+  if (!(f >= 0 && f < 64 && t >= 0 && t < 64) || u.length < 4) return null;
+  if (f === t) { if (!pr) return null; B[t] = wtm ? pr.toUpperCase() : pr.toLowerCase(); return { f, t }; }
+  const pc = B[f]; if (!pc) return null;
+  const P = pc.toUpperCase(), white = pc === P, cap = B[t];
+  if (P === 'K' && (f >> 3) === (t >> 3) && Math.abs((t & 7) - (f & 7)) === 2) { const row = f & ~7; if (t > f) { B[row + 5] = B[row + 7]; B[row + 7] = ''; } else { B[row + 3] = B[row]; B[row] = ''; } }
+  if (P === 'P' && (t & 7) !== (f & 7) && !cap) B[(f & ~7) | (t & 7)] = '';
+  B[t] = pr ? (white ? pr.toUpperCase() : pr.toLowerCase()) : pc; B[f] = '';
+  return { f, t };
+}
+function positions(mv, start, whiteFirst) {
+  const pos = [(start || STD.split('').map(c => c === '.' ? '' : c)).slice()], moves = []; let stop = null, wtm = whiteFirst !== false;
+  for (let i = 0; i < mv.length; i++) { const B = pos[i].slice(), m = applyU(B, mv[i], wtm); if (!m) { stop = i; break; } pos.push(B); moves.push(m); wtm = !wtm; }
+  return { pos, moves, stop };
+}
+function boardHTML(B, flip, hl, sf, size) {
+  const cells = []; for (let k = 0; k < 64; k++) { const i = flip ? 63 - k : k, r = i >> 3, c = i & 7, pc = B[i];
+    cells.push(`<div class="sq ${(r + c) % 2 ? 'dk' : 'lt'}${hl.includes(i) ? ' hl' : ''}${sf.includes(i) ? ' sf' : ''}">${pc ? `<span class="pc ${pc === pc.toUpperCase() ? 'w' : 'b'}">${GLYPH[pc.toLowerCase()] || '?'}\uFE0E</span>` : ''}${(flip ? r === 0 : r === 7) ? `<i class="fl">${'abcdefgh'[c]}</i>` : ''}${(flip ? c === 7 : c === 0) ? `<i class="rk">${8 - r}</i>` : ''}</div>`); }
+  return `<div class="bd8 ${size || ''}">${cells.join('')}</div>`;
+}
+// ---- replay of one saved game, move by move, with the move times, tab leaves and Stockfish's move ----
+let rpTimer = 0;
+async function drawReplay() {
+  const R = view.rp;
+  if (!R.data) { $('main').innerHTML = '<div class="card">Loading the game…</div>'; try { R.data = (await social('fpGame', { id: R.id })).game; } catch (e) { R.data = null; } if (!R.data) { $('main').innerHTML = '<div class="card">Couldn\'t load that game.</div>'; view.rp = null; return; } }
+  const g = R.data, mv = String(g.mv || '').split(' ').filter(Boolean), P = positions(mv), s = gStats(g), mine = g.side === 'b' ? 1 : 0;
+  const det = {}; ((g.detail && g.detail.moves) || []).forEach(r => { det[r[0]] = r; });
+  const end = P.stop != null ? P.stop : mv.length;
+  if (R.k == null) R.k = Math.min(end, R.ply != null ? R.ply : 0);
+  const leavesAt = {}; s.fl.forEach(([ply, ms]) => { (leavesAt[ply] = leavesAt[ply] || []).push(ms); });
+  const name = esc(g.name || 'Player'), opp = esc(g.opp || 'Opponent');
+  const own = s.tm.map((t, i) => [i, t]).filter(x => x[1] >= 0), mx = Math.max(50, ...own.map(x => Math.min(x[1], 1200)), 1);
+  const tl = own.length ? `<svg class="tl" viewBox="0 0 ${own.length * 10} 60" preserveAspectRatio="none">${own.map(([i, t], k) => { const h = Math.max(2, Math.min(t, 1200) / mx * 56);
+    return `<rect data-k="${i + 1}" x="${k * 10 + 1}" y="${60 - h}" width="8" height="${h}" fill="${leavesAt[i] ? '#e0705f' : '#8a7f70'}"><title>Move ${Math.floor(i / 2) + 1}: ${secs(t)}${leavesAt[i] ? `, left the tab for ${msS(leavesAt[i].reduce((a, b) => a + b, 0))}` : ''}</title></rect>`; }).join('')}</svg>` : '<p class="note" style="margin:0">No move times saved for this game.</p>';
+  $('main').innerHTML = `<div class="row" style="margin-bottom:10px"><button class="btn" id="back">← Back</button></div>
+    <div class="card"><h2 style="margin:0 0 4px">${name} (${num(g.my_r)}) vs ${opp} (${num(g.opp_r)}) ${TYPE_TAG[s.type]}</h2>
+      <div class="note">${name} played ${g.side === 'b' ? 'Black' : 'White'} · ${new Date(g.t0).toLocaleString()} · ${esc(g.mode || '')} · ${s.res === 'W' ? 'won' : s.res === 'L' ? 'lost' : 'draw'}${g.result && g.result.type ? ' (' + esc(g.result.type) + ')' : ''}${g.analyzed ? ` · accuracy ${num(g.acc)}, average loss ${num(g.acpl)}` : ' · not checked by Stockfish yet'}</div>
+      ${P.stop != null ? `<p class="note" style="margin:6px 0 0">A special power changed the board at move ${Math.floor(P.stop / 2) + 1}, so the replay stops there. The moves after it are still in the list below.</p>` : ''}</div>
+    <div class="rpwrap"><div class="card rpb"><div id="rpBoard"></div>
+      <div class="row ctl" style="justify-content:center;margin-top:10px"><button class="btn" data-go="0" title="Start">⏮</button><button class="btn" data-go="-1" title="Back (←)">◀</button><button class="btn" id="rpPlay" title="Play">▶ Play</button><button class="btn" data-go="1" title="Next (→)">▶</button><button class="btn" data-go="end" title="End">⏭</button></div></div>
+      <div class="card rpi"><div id="rpInfo"></div></div></div>
+    <div class="card"><h2 style="margin:0 0 6px">${name}'s move times</h2><p class="note" style="margin:0 0 6px">One bar per move. Red: they left the tab during that move. Tap a bar to jump there.</p>${tl}</div>
+    <div class="card"><h2 style="margin:0 0 6px">Moves</h2><div id="rpList" class="mv rplist"></div></div>`;
+  const info = k => {
+    if (!k) return `<p style="margin:0"><b>Start position.</b></p><p class="note">Step through with the buttons or the arrow keys. ${Object.keys(leavesAt).length ? `${name} left the tab during ${Object.keys(leavesAt).length} of their moves in this game.` : `${name} never left the tab during their own move in this game.`}</p>`;
+    const i = k - 1, me = i % 2 === mine, d = det[i], lv = leavesAt[i], who = me ? name : opp, t = s.tm[i];
+    let sf = '';
+    if (me && d) { const [, cpl, m, best] = d, skip = best === 'book' ? 'an opening move, not checked' : best === 'forced' ? 'the only legal move' : best === 'hint' ? 'played after a hint, not checked' : best === 'decided' ? 'the game was already decided, not checked' : '';
+      sf = skip ? `<p class="note">Stockfish: ${skip}.</p>` : `<p>Stockfish wanted <b class="mv">${mvStr(best)}</b>${m ? ' <span class="ok">✓ same move</span>' : ''}${cpl != null ? ` · loss <b class="${cpl >= 100 ? 'bad' : ''}">${cpl}</b>` : ''}${d[6] ? ` · <span class="chip warm">only good move here, ${m ? 'found' : 'missed'}</span>` : ''}</p>`; }
+    else if (me && g.analyzed) sf = '<p class="note">Stockfish didn\'t check this move.</p>';
+    else if (me) sf = '<p class="note">Stockfish hasn\'t checked this game yet.</p>';
+    return `<p style="margin:0">Move ${Math.floor(i / 2) + 1}${i % 2 ? '…' : '.'} <b>${who}</b> played <b class="mv">${mvStr(mv[i])}</b></p>
+      ${me ? `<p>Took <b>${secs(t != null && t >= 0 ? t : null)}</b>${s.mean ? ` <span class="muted">(their average ${secs(s.mean)})</span>` : ''}</p>` : ''}
+      ${lv ? `<p class="away"><b>Left the tab ${lv.length > 1 ? lv.length + ' times' : ''} for ${msS(lv.reduce((a, b) => a + b, 0))}</b> during this move, then played it.</p>` : me ? '<p class="note">Stayed on the tab for this move.</p>' : ''}
+      ${sf}${me && d && d[3] && !['book', 'forced', 'hint', 'decided'].includes(d[3]) && !d[2] ? '<p class="note">Green outline: where Stockfish wanted to move.</p>' : ''}`;
+  };
+  const show = () => {
+    const k = R.k, last = P.moves[k - 1], d = det[k - 1], me = (k - 1) % 2 === mine, sfSq = me && d && typeof d[3] === 'string' && /^[a-h][1-8][a-h][1-8]/.test(d[3]) && !d[2] ? [sqi(d[3].slice(0, 2)), sqi(d[3].slice(2, 4))] : [];
+    $('rpBoard').innerHTML = boardHTML(P.pos[k], g.side === 'b', last ? [last.f, last.t] : [], sfSq);
+    $('rpInfo').innerHTML = info(k);
+    $('rpList').innerHTML = mv.map((u, i) => `${i % 2 ? '' : `<span class="pr"><span class="muted">${i / 2 + 1}.</span>`}<button class="mvb${i === k - 1 ? ' on' : ''}${i >= end ? ' off' : ''}${leavesAt[i] ? ' lv' : ''}${det[i] && i % 2 === mine && det[i][1] >= 100 ? ' bl' : ''}" data-k="${i + 1}"${i >= end ? ' disabled' : ''}>${mvStr(u)}${leavesAt[i] ? ' ⇄' : ''}</button>${i % 2 || i === mv.length - 1 ? '</span>' : ''}`).join(' ');
+    document.querySelectorAll('.tl rect').forEach(r => r.classList.toggle('on', +r.dataset.k === k));
+  };
+  const go = k => { R.k = Math.max(0, Math.min(end, k)); show(); };
+  const stopPlay = () => { clearInterval(rpTimer); rpTimer = 0; const b = $('rpPlay'); if (b) b.textContent = '▶ Play'; };
+  $('main').querySelectorAll('[data-go]').forEach(b => b.onclick = () => { stopPlay(); const v = b.dataset.go; go(v === 'end' ? end : v === '0' ? 0 : R.k + +v); });
+  $('rpPlay').onclick = () => { if (rpTimer) return stopPlay(); if (R.k >= end) R.k = 0; $('rpPlay').textContent = '❚❚ Pause'; rpTimer = setInterval(() => { if (!view.rp || R.k >= end) return stopPlay(); go(R.k + 1); }, 900); };
+  [$('rpList'), document.querySelector('.tl')].forEach(el => { if (el) el.onclick = e => { const t = e.target.closest('[data-k]'); if (t && !t.disabled && view.rp === R) { stopPlay(); go(+t.dataset.k); } }; });
+  $('back').onclick = () => { stopPlay(); const from = R.from; view.rp = null; if (from !== 'ev') view.game = view.game || null; draw(); window.scrollTo(0, 0); };
+  show();
+}
+document.addEventListener('keydown', e => { if (!view.rp || !view.rp.data || e.target.closest('input,textarea')) return; const b = e.key === 'ArrowLeft' ? '-1' : e.key === 'ArrowRight' ? '1' : null; if (b) { const el = document.querySelector(`[data-go="${b}"]`); if (el) { e.preventDefault(); el.click(); } } });
+onAuth(() => { if (state.ready) { list = null; stopLive(); view = { who: null, game: null }; load(); } });
 </script>
 </body>
 </html>
