@@ -917,6 +917,7 @@ html:not([data-menu-theme="gold"]) .pcard .prog .bar{background:linear-gradient(
 .nm-in input{flex:1;max-width:220px;background:#15120e;border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--text);font:inherit}
 .signgate{margin:10px 0;text-align:center}.signgate p{color:var(--muted);font-size:14px;margin:6px 0 12px}
 .netchoice{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mmbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}.mmbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:16px 10px;font-size:17px;min-height:72px}.mmbtn small{font-size:12px;font-weight:400;opacity:.85;line-height:1.3}.mmbtn[disabled]{opacity:.5;cursor:not-allowed}.mmhint{margin:0 0 10px;font-size:13px;color:var(--muted);text-align:center}
 .nc{background:#221d18;border:1px solid #362e25;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px}
 .nc h3{margin:0;font-size:17px}.nc p{margin:0;color:var(--muted);font-size:13px}
 .seg.sm button{padding:6px 4px;font-size:13px}
@@ -6884,9 +6885,11 @@ async function challengeFriend(k,name){
     return;}
   const off=!realPresence(k.slice(2)).online;
   const CCx=window.ChessCoach;
-  if(!(invWaiting()&&!ONLINE.pend&&(ONLINE.invMode||ONLINE.mode)===mode)){ // reuse a waiting invite with the same time control
+  const reuse=invWaiting()&&!ONLINE.pend&&(ONLINE.invMode||ONLINE.mode)===mode;
+  if(!reuse){ // reuse a waiting invite with the same time control
     if(ONLINE.stage!=='idle')onlineStop(true);
     ONLINE.color='r';await onlineHost(false);}
+  ONLINE.invTo=reuse&&ONLINE.invTo&&ONLINE.invTo!==name?'your friends':name;
   for(let i=0;i<60&&!(ONLINE.stage==='invite'&&ONLINE.code);i++)await new Promise(r=>setTimeout(r,250));
   if(!(ONLINE.stage==='invite'&&ONLINE.code)){frToast('Couldn\'t set up the game. Try again.');return;}
   invUI();
@@ -7619,7 +7622,7 @@ async function p2pHost(){
     if(!pr)throw new Error('unavailable');
     P2P.peer=pr;
     const color=ONLINE.color==='r'?(Math.random()<.5?'w':'b'):ONLINE.color;
-    Object.assign(ONLINE,{code,role:'host',myColor:color,stage:'invite',p2p:true,started:false,begun:false,friendly:true,pend:null,invMode:ONLINE.mode}); // games with a friend (invite code) are never rated
+    Object.assign(ONLINE,{code,role:'host',myColor:color,stage:'invite',p2p:true,started:false,begun:false,friendly:true,pend:null,invMode:ONLINE.mode,invTo:null}); // games with a friend (invite code) are never rated
     pr.on('connection',conn=>{
       if(p2pAcceptReconnect(conn))return;
       if(ONLINE.started||!ONLINE.p2p){try{conn.close();}catch(e){}return;}
@@ -7760,15 +7763,9 @@ function renderOnline(){
     h=`<div class="nc signgate"><h3>${ic('alert')} You're offline</h3><p>Online play needs internet. You can still play every computer opponent, or Pass &amp; play on this screen. This page will switch back on its own when you reconnect.</p>
       <button class="btn pri full" data-o="bots">Play the computer</button></div>`;
   }else if(st==='idle'&&!signedIn){
-    h=`<p class="lead txt">Play people on <b>any phone, tablet or computer</b>. No account needed. Games without signing in aren't rated, and nothing is saved.</p>
+    h=`<p class="lead txt">Play people on <b>any phone, tablet or computer</b>. Casual games need no account. Ranked games need you signed in.</p>
     <div class="opt"><div class="lab">Time control</div>${modes}</div>
-    <div class="nc"><h3>${ic('bolt')} Quick match</h3><p>Get paired with the next player looking for a ${esc(m.name)}${m.t?' '+m.sub:''} game. ${cfName?'Rated: win to gain Elo.':'Unrated.'}</p><button class="btn pri full" data-o="quick">Find an opponent</button></div>
-    <div class="netchoice">
-      <div class="nc"><h3>${ic('mail')} Invite a friend</h3><p>Get a code to type in on the other device (or a link to send). Games with friends aren't rated.</p>
-        <div class="seg sm" id="olColor">${[['w','White'],['b','Black'],['r','Random']].map(([k,l])=>`<button data-v="${k}" class="${ONLINE.color===k?'on':''}">${l}</button>`).join('')}</div>
-        <button class="btn pri full" data-o="invite">Create invite</button></div>
-      <div class="nc joinrow"><h3>${ic('key')} Have a code?</h3><p>Type the code shown on the other device.</p><div class="jr"><input id="olCode" maxlength="7" placeholder="ABC123" value="${esc(ONLINE.prefill||'')}" autocapitalize="characters"><button class="btn pri" data-o="join">Join</button></div></div>
-    </div>
+    <div class="mmbtns"><button class="btn pri mmbtn" data-o="${cfName?'quick':'needsign'}">Play ranked<small>${cfName?'Win to gain Elo':'Sign in below to play'}</small></button><button class="btn mmbtn" data-o="casualq">Play casual<small>Unrated</small></button></div>
     ${cfName?`<div class="nc signgate"><h3>${ic('trophy')} Signed in as ${esc(cfName)}</h3><p>Your progress saves to your account, and your online games are rated. A game against someone who isn't signed in stays unrated.</p></div>`:`<div class="nc signgate"><h3>${ic('trophy')} Want a rating?</h3><p>Sign in with a username and password to play rated games, earn Elo and climb the worldwide leaderboard. Remember them: there's no email to reset it.</p>
       <div class="jr" style="flex-direction:column;gap:6px"><input id="olUser" style="text-transform:none;letter-spacing:normal;font-family:inherit;text-align:left" maxlength="16" placeholder="Username" autocomplete="username" autocapitalize="off" spellcheck="false" value="${esc(ONLINE.u||'')}"><input id="olPass" style="text-transform:none;letter-spacing:normal;font-family:inherit;text-align:left" type="password" placeholder="Password (6+ characters)" autocomplete="current-password"></div>
       <div class="btns" style="grid-template-columns:1fr 1fr;margin-top:6px"><button class="btn pri" data-o="login">Sign in</button><button class="btn" data-o="register">Create account</button></div></div>`}
@@ -7776,30 +7773,22 @@ function renderOnline(){
   }else if(st==='idle'){
     h=`${fpSusp()?`<div class="neterr" style="display:block;margin-bottom:10px"><b>${ic('alert')} Rated games are paused for your account</b><br>${FP_SUSP_TEXT}</div>`:''}<p class="lead txt">Play someone on <b>any device, anywhere in the world</b>. You're playing as <b>${esc(myNetName())}</b>.</p>
     <div class="opt"><div class="lab">Time control</div>${modes}</div>
-    <div class="netchoice">
-      <div class="nc"><h3>${ic('bolt')} Quick match</h3><p>Get paired with another player who's looking for a ${esc(m.name)}${m.t?' '+m.sub:''} game.</p>${fpSusp()?`<button class="btn pri full" data-o="casualq">Find a casual game</button>`:`<button class="btn pri full" data-o="quick">Find a rated game</button><button class="btn full" data-o="casualq" style="margin-top:6px">Casual (unrated)</button>`}</div>
-      <div class="nc"><h3>${ic('mail')} Invite a friend</h3><p>Get a code and a link to send them. Games with friends aren't rated.</p>
-        <div class="seg sm" id="olColor">${[['w','White'],['b','Black'],['r','Random']].map(([k,l])=>`<button data-v="${k}" class="${ONLINE.color===k?'on':''}">${l}</button>`).join('')}</div>
-        <button class="btn full" data-o="invite">Create invite</button></div>
-    </div>
-    <div class="nc joinrow"><h3>${ic('key')} Have a code?</h3><div class="jr"><input id="olCode" maxlength="7" placeholder="ABC123" value="${esc(ONLINE.prefill||'')}" autocapitalize="characters"><button class="btn pri" data-o="join">Join</button></div></div>
+    <div class="mmbtns"><button class="btn pri mmbtn" data-o="quick"${fpSusp()?' disabled':''}>Play ranked<small>${fpSusp()?'Paused for your account':'Win to gain Elo'}</small></button><button class="btn mmbtn" data-o="casualq">Play casual<small>Unrated</small></button></div>
+    <p class="mmhint">To play a friend, open Friends at the top of the menu and tap Challenge.</p>
     ${ONLINE.err?`<div class="neterr">${ic('alert')} ${esc(ONLINE.err)}</div>`:''}`;
   }else if(st==='creating'||st==='joining'){h=`<div class="empty">${st==='joining'?'Joining the game…':'Setting up your game…'}</div>`;}
   else if(st==='searching'){h=`<div class="empty searching"><div class="spin"></div><span><b>Looking for an opponent…</b><br>${esc(m.name)}${m.t?' '+m.sub:''}${ONLINE.p2p?' · unrated':''} · this can take a minute. You'll be matched with the next player who searches.</span></div>
     <button class="btn full" data-o="cancel">Cancel</button>`;}
   else if(st==='invite'&&ONLINE.pend&&!ONLINE.begun){
-    h=`<div class="invite"><div class="code">${ONLINE.code}</div><small>Game code</small></div>
-    <p class="lead"><b>${esc(NET.peer||'Your friend')}</b> has joined and is waiting for you.</p>
+    h=`<p class="lead"><b>${esc(NET.peer||'Your friend')}</b> has joined and is waiting for you.</p>
     <button class="btn pri full" data-o="invgo">Start the game</button>
     <button class="btn full" data-o="cancel" style="margin-top:6px">Cancel invite</button>`;}
   else if(st==='playing'&&ONLINE.role==='guest'&&ONLINE.p2p&&!ONLINE.begun){
     h=`<div class="empty searching"><div class="spin"></div><span><b>Connected to ${esc((ONLINE.held&&ONLINE.held.name)||NET.peer||'your friend')}!</b><br>${ONLINE.held?(ONLINE.held.why==='game'?'They\'re finishing another game. Your match starts as soon as they\'re ready.':'They\'ve been told you joined. Your match starts as soon as they\'re ready.'):'Starting the game…'}</span></div>
     <button class="btn full" data-o="cancel">Leave</button>`;}
-  else if(st==='invite'){const link=inviteLink(ONLINE.code);
-    h=`<p class="lead">Send this to your friend. The game starts as soon as they join.</p>
-    <div class="invite"><div class="code">${ONLINE.code}</div><small>Game code</small></div>
-    <div class="linkrow"><input readonly id="olLink" value="${esc(link)}"><button class="btn pri" data-o="share">${navigator.share?'Share link':'Copy link'}</button></div>
-    <div class="empty searching"><div class="spin"></div><span>Waiting for your friend to join… You'll play <b>${ONLINE.myColor==='w'?'White':'Black'}</b>, ${esc(m.name)}${m.t?' '+m.sub:''}.</span></div>
+  else if(st==='invite'){
+    h=`<p class="lead">Your invite went to <b>${esc(ONLINE.invTo||'your friend')}</b>. The game starts as soon as they accept.</p>
+    <div class="empty searching"><div class="spin"></div><span>Waiting for ${esc(ONLINE.invTo||'your friend')} to join… You'll play <b>${ONLINE.myColor==='w'?'White':'Black'}</b>, ${esc(m.name)}${m.t?' '+m.sub:''}.</span></div>
     <button class="btn pri full" data-o="invbg">Play something else while you wait</button>
     <p class="txt" style="margin:6px 0 8px;font-size:13px;color:var(--muted);text-align:center">Your invite stays open. You'll get a pop-up when your friend joins.</p>
     <button class="btn full" data-o="cancel">Cancel invite</button>`;}
@@ -7816,6 +7805,7 @@ $('onlineOv').addEventListener('click',e=>{
       if(r!=='ok')ONLINE.err=window.ChessCoach.authMsg?window.ChessCoach.authMsg(r):'Couldn\'t sign in.';renderOnline();
       const A=window.ChessCoach.authInfo();if(r==='ok'&&ONLINE.prefill&&A.user&&!A.user.anon&&ONLINE.stage==='idle')onlineJoinCode(ONLINE.prefill);});}
   else if(a==='quick')onlineHost(true);
+  else if(a==='needsign'){ONLINE.err='Sign in with your username and password below to play ranked games.';renderOnline();const u=$('olUser');if(u){u.scrollIntoView({block:'center',behavior:'smooth'});u.focus();}}
   else if(a==='casualq')p2pQuick();
   else if(a==='bots'){$('onlineOv').classList.remove('on');openSetup();}
   else if(a==='invite')onlineHost(false);
@@ -7837,12 +7827,12 @@ function invCopy(btn){const link=inviteLink(ONLINE.code);
 function invUI(force){ // the small chip that keeps the waiting invite in view
   const c=$('invChip');if(!c)return;
   const on=invWaiting()&&!$('onlineOv').classList.contains('on');
-  const key=on?(ONLINE.code+'|'+(ONLINE.pend?'p'+NET.peer:'w')):'';
+  const key=on?(ONLINE.code+'|'+(ONLINE.pend?'p'+NET.peer:'w'+(ONLINE.invTo||''))):'';
   if(c.dataset.k===key&&!force){c.classList.toggle('on',on);return;}
   c.dataset.k=key;c.classList.toggle('on',on);c.classList.toggle('ready',!!(on&&ONLINE.pend));
   if(!on){c.innerHTML='';return;}
   c.innerHTML=ONLINE.pend?`<span class="ict" data-ic="open">${ic('mail')} <span><b style="font-family:inherit;letter-spacing:0">${esc(NET.peer||'Your friend')}</b> is waiting</span></span><button class="pri" data-ic="go">Play</button><button class="icx" data-ic="x" title="Cancel invite" aria-label="Cancel invite">✕</button>`
-    :`<span class="ict" data-ic="open" title="Show invite">${ic('mail')} Invite <b>${esc(ONLINE.code)}</b> · waiting</span><button data-ic="copy">Copy link</button><button class="icx" data-ic="x" title="Cancel invite" aria-label="Cancel invite">✕</button>`;
+    :`<span class="ict" data-ic="open" title="Show invite">${ic('mail')} Invite to <b style="font-family:inherit;letter-spacing:0">${esc(ONLINE.invTo||'your friend')}</b> · waiting</span><button class="icx" data-ic="x" title="Cancel invite" aria-label="Cancel invite">✕</button>`;
 }
 $('invChip').addEventListener('click',e=>{const b=e.target.closest('[data-ic]');if(!b)return;const a=b.dataset.ic;
   if(a==='copy')invCopy(b);
