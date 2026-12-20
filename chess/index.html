@@ -2404,7 +2404,7 @@ function endGame(res){
   if((S.net||S.ghost)&&!S.friendly&&!casualMode()&&!fpSusp()&&(res.type!=='abandon'||res.winner)&&S.hist.length>=2&&!S.rated){
     S.rated=true;S.ratingChange=rateOnline(score,res.type==='resign'&&score===0?2:1); // resigning costs double
     // the intro changes hands in ranked games
-    if(S.ghost&&S.bot.introHolder&&res.winner===S.human)introSync('introWin',{hid:S.bot.hid}).then(r=>{if(r&&r.won){S.card={q:null,title:'You took the intro!',text:'It\'s yours until you lose a ranked game to a player bot. Play a ranked game at least every 4 days or it goes to someone else. Your opponents now get a black screen first: <b>'+esc(myNetName())+' arrives</b>.'};render();}});
+    if(S.ghost&&S.bot.introHolder&&res.winner===S.human)introSync('introWin',{hid:S.bot.hid}).then(r=>{if(r&&r.won){S.card={q:null,title:'You took the intro!',text:'It\'s yours until you lose it in a ranked game. Play a ranked game at least every 4 days or it goes to someone else. Your opponents now get a black screen first: <b>'+esc(myNetName())+' arrives</b>.'};render();}});
     else if(hasIntro()&&S.ghost&&!S.bot.slayer&&res.winner&&res.winner!==S.human)introSync('introLose',{bot:S.bot.rid||'',botName:S.bot.name}).then(r=>{if(r&&r.lost){S.card={q:null,title:'You lost the intro',text:esc(S.bot.name)+' has it now. Beat them in a ranked game to take it back.'};render();}});
     else if(hasIntro())introSync('introActive');
   }
@@ -4526,7 +4526,7 @@ const menuIco=k=>MENU_ICO[k]||'';
 /* ---- events: one at a time, each with an end date; the Events screen shows the current one and the next ---- */
 const EV_ICO='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
 const EVENTS=[{id:'manhunt',name:'The Intro Manhunt',start:new Date(2026,11,17).getTime(),end:new Date(2026,11,31,23,59,59).getTime(),
-  text:'One intro, one holder. When it\'s held by a player bot, you have a 2% chance of meeting them in quick match, plus 0.5% for every rated online game you play: beat them in a ranked game and it\'s yours. Lose a ranked game to a player bot and they take it. Holders must play a ranked game every 4 days, or it goes to someone else at random.'}];
+  text:'One intro, one holder. Whoever holds it can turn up in quick match: you have a 2% chance of meeting them, plus 0.5% for every rated online game you play. Beat them in a ranked game and it\'s yours. Holders can lose it in a ranked game, and must play a ranked game every 4 days, or it goes to someone else at random.'}];
 const NEXT_EVENT={start:new Date(2027,0,1).getTime()};
 const evNow=()=>{const t=Date.now();return EVENTS.find(e=>t>=e.start&&t<e.end)||null;};
 function evLeft(end,short){let ms=Math.max(0,end-Date.now());const d=Math.floor(ms/864e5);ms-=d*864e5;const h=Math.floor(ms/36e5);ms-=h*36e5;const m=Math.floor(ms/6e4),sec=Math.floor((ms-m*6e4)/1000);
@@ -4539,7 +4539,7 @@ function eventsHTML(){
     hero=`<section class="evhero"><div class="evglow"></div><div class="evtag"><i></i>Live event</div><h2>${esc(E.name)}</h2><p>${esc(E.text)}</p>
       <div class="evcd" id="evCd">${box(L.d,'days')}${box(L.h,'hours')}${box(L.m,'mins')}${box(L.s,'secs')}</div>
       <p class="evend">Ends ${esc(fmt(E.end))}</p>
-      <div class="evme">${mine?'<b>You hold the intro.</b> Play a ranked game every 4 days and don\'t lose to a player bot.':hn?`The intro is held by <b>${esc(hn)}</b>${hk==='bot'?` · your chance of meeting them: <b>${ch}%</b> per quick match`:''}`:`Your chance of meeting the holder: <b>${ch}%</b> per quick match`}</div>
+      <div class="evme">${mine?'<b>You hold the intro.</b> Play a ranked game every 4 days, and don\'t lose it in a ranked game.':hn?`The intro is held by <b>${esc(hn)}</b>${hk==='bot'?` · your chance of meeting them: <b>${ch}%</b> per quick match`:''}`:`Your chance of meeting the holder: <b>${ch}%</b> per quick match`}</div>
       <div class="evbtns"><button class="btn pri" data-a="evplay">Play online</button><button class="btn" data-a="evprev">Preview the intro</button></div></section>`;}
   else hero=`<section class="evhero off"><div class="evtag">No live event</div><h2>Next event coming soon</h2><p>Check back here: a new event starts when the last one ends.</p></section>`;
   const nx=`<section class="evnext"><div class="evq">?</div><div><small>Next event</small><b>Starts ${esc(new Date(NEXT_EVENT.start).toLocaleDateString([],{month:'long',day:'numeric'}))}</b><span>Locked until then. It begins the moment ${E?esc(E.name):'this one'} ends.</span></div></section>`;
@@ -8059,7 +8059,7 @@ rebuild();
 </div>
 <div class="overlay" id="mhOv" role="dialog" aria-modal="true" aria-labelledby="mhOvT">
   <div class="modal" style="border-color:#5a1d1d"><div class="nbtag" style="background:#8e2f2a;color:#fff">Event</div><h2 id="mhOvT">The Intro Manhunt</h2>
-    <p style="margin:-4px 0 12px;color:var(--muted);font-size:15px;line-height:1.5">A new intro has been given to a player at random. Everyone else has a <b style="color:#f2e9dc">2% chance</b> of getting them in a match, and it goes up <b style="color:#f2e9dc">0.5%</b> with every rated online game you play. Beat them in a ranked game and the intro is <b style="color:#f2e9dc">yours</b>, until you lose one to a player bot.</p>
+    <p style="margin:-4px 0 12px;color:var(--muted);font-size:15px;line-height:1.5">A new intro has been given to a player at random. Everyone else has a <b style="color:#f2e9dc">2% chance</b> of getting them in a match, and it goes up <b style="color:#f2e9dc">0.5%</b> with every rated online game you play. Beat them in a ranked game and the intro is <b style="color:#f2e9dc">yours</b>, until you lose it in a ranked game.</p>
     <div class="tiacts"><button class="btn pri" id="mhPrev" type="button">Preview the intro</button><button class="btn nbclose" id="mhClose" type="button">Got it</button></div></div>
 </div>
 <div class="overlay" id="nbOv" role="dialog" aria-modal="true" aria-labelledby="nbOvT">
