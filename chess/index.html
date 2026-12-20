@@ -5020,7 +5020,7 @@ function renderHome(){
           <button class="hbtn sm" data-a="board">${icon('R')}<span><b>Leaderboard</b><small>Ladder &amp; crowns</small></span></button>
           <button class="hbtn sm" data-a="look"><span class="hic lt">${pieceHTML('q')}</span><span><b>Settings</b><small>Themes, board &amp; pieces</small></span></button>
           <button class="hbtn sm" data-a="stats">${icon('B')}<span><b>Stats</b><small>${st.all?`${st.all} game${st.all>1?'s':''} played`:'Your history'}</small></span></button>
-          <button class="hbtn sm" data-a="titles">${icon('K')}<span><b>Titles</b><small>${(()=>{const n=myTitles().length;return n?`${n} of ${TITLES.length} earned`:'BM, GL, GM and SM';})()}</small></span></button>
+          <button class="hbtn sm" data-a="titles">${icon('K')}<span><b>Titles</b><small>${(()=>{const n=myTitles().length;return n?`${n} of ${TITLES.length} earned`:'WC, BM, GL, GM and SM';})()}</small></span></button>
         </div>
         <button class="hbtn sm sgbtn" data-a="suggest"><span class="hic lt">${SG_ICO}</span><span><b>Suggestions</b><small>Tell us what to add or fix</small></span></button>
         ${FPA.admin||FPA.ctl||FPA.fake?`<h4 class="mhead">${FPA.admin||FPA.fake?'Admin':'Mod'}</h4>
