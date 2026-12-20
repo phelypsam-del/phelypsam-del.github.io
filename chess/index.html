@@ -2256,9 +2256,15 @@ function worldApply(J){
   if(Array.isArray(J.on))WORLD.on=new Set(J.on);
   if(J.intro){WORLD.intro=J.intro;store.set('worldIntro',J.intro);}
   if(J.hide&&typeof J.hide==='object'){WORLD.hide=J.hide;store.set('worldHide',J.hide);}
+  if(J.rset&&typeof J.rset==='object'){WORLD.rset=J.rset;store.set('worldRset',J.rset);rsetFix(WORLD.real);}
   if(J.lg&&typeof J.lg==='object'){WORLD.lg=J.lg;store.set('worldLg',J.lg);try{LGV++;const wk=lgWeek(Date.now()).wk,S0=store.get('lgSnap',null)||{},S1={};S1[wk]=J.lg;Object.keys(S0).sort().reverse().filter(k=>k!==wk).slice(0,1).forEach(k=>{S1[k]=S0[k];});store.set('lgSnap',S1);}catch(e){}} // ranked divisions
   if(J.map&&typeof J.map==='object'){WORLD.cc=J.map;WORLD.ccAt=Date.now();store.set('worldCC',J.map);syncMyCC();}
 }
+function rowSavedAt(x){const u=x&&(x.updatedAt!=null?x.updatedAt:x.updated);if(u==null)return 0;if(typeof u==='number')return u;
+  if(typeof u.toMillis==='function')return u.toMillis();if(typeof u.seconds==='number')return u.seconds*1000;const t=Date.parse(u);return isNaN(t)?0:t;}
+function rsetFix(rows){ // a rating the admin set wins over a leaderboard row the player's game saved before it was set (their game applies it on its next load)
+  const R=WORLD&&WORLD.rset;if(!R||!Array.isArray(rows))return rows;
+  rows.forEach(x=>{const o=x&&R[x.uid];if(Array.isArray(o)&&typeof o[0]==='number'&&rowSavedAt(x)<(+o[1]||0))x.rating=o[0];});return rows;}
 function syncMyCC(){ // the account's country (set on any device) wins, unless it was just changed here
   const id=myAcctId();if(!id||!WORLD.cc)return;
   const srv=validCC(WORLD.cc[id]),loc=myCC(),recent=Date.now()-(store.get('countryAt',0)||0)<180000;
@@ -5226,7 +5232,7 @@ function ratingChart(H){
     <path d="${d} L${x(pts.length-1)} ${Hh} L${x(0)} ${Hh}Z" fill="url(#rg)"/><path d="${d}" fill="none" stroke="#e4b54e" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
     <circle cx="${x(pts.length-1)}" cy="${y(pts[pts.length-1])}" r="4" fill="#e4b54e"/></svg></div>`;
 }
-let WORLD=(()=>{const c=store.get('worldReal',null);return{cc:store.get('worldCC',null)||{},ti:store.get('worldTi',null)||{},hide:store.get('worldHide',null)||{},ccAt:0,real:c&&Array.isArray(c.rows)?c.rows:[],loaded:!!(c&&Array.isArray(c.rows)),at:0,err:null,busy:false};})();
+let WORLD=(()=>{const c=store.get('worldReal',null);return{cc:store.get('worldCC',null)||{},ti:store.get('worldTi',null)||{},hide:store.get('worldHide',null)||{},rset:store.get('worldRset',null)||{},ccAt:0,real:c&&Array.isArray(c.rows)?c.rows:[],loaded:!!(c&&Array.isArray(c.rows)),at:0,err:null,busy:false};})();
 let WROWS=[];
 // is this leaderboard player online right now? regulars follow their schedule; real players' games check in every 10 s
 function rowOnline(x,myId){
@@ -5275,7 +5281,7 @@ async function loadWorld(force){
     }
     try{if(CCx.liveList){const L=await CCx.liveList();LIVE_REAL={};L.forEach(g=>{if(g&&g.uid)LIVE_REAL[g.uid]=g;});}}catch(e){}
     if(Date.now()-WORLD.ccAt>30000)try{const cr=await fetch('https://knightfall-accounts.phelypsam.workers.dev/countries',{cache:'no-store'});if(cr.ok){const J=await cr.json();if('champ' in J){WORLD.champ=J.champ||null;store.set('worldChamp',WORLD.champ);WTOP.t=0;setTimeout(champTry,500);}worldApply(J);}}catch(e){}
-    if(rows){WORLD.real=rows;WORLD.loaded=true;WORLD.at=Date.now();WORLD.err=null;store.set('worldReal',{rows,t:Date.now()});try{LGV++;}catch(e){}}
+    if(rows){WORLD.real=rsetFix(rows);WORLD.loaded=true;WORLD.at=Date.now();WORLD.err=null;store.set('worldReal',{rows,t:Date.now()});try{LGV++;}catch(e){}}
     else WORLD.err=last==='offline'?'You\'re offline. Connect to the internet to see the worldwide leaderboard.':'Couldn\'t load the worldwide leaderboard. Check your connection and try again.';
   }finally{WORLD.busy=false;if(homeOpen()&&HOME.tab==='world')drawWorld();}
 }
@@ -7241,7 +7247,7 @@ function chuckIsTop(){try{const t=worldRows(WORLD.real)[0];return!!t&&t.id==='ch
 function lbHidden(uid){ // suspended or banned players are left off the leaderboard until it ends or is lifted
   const H=WORLD&&WORLD.hide;if(!uid||!H||!(uid in H))return false;const u=+H[uid]||0;return !u||u>Date.now();}
 function worldRows(real){
-  const all=rosterNow().concat((real||[]).filter(x=>!/^Guest[0-9A-Z]{4}$/.test(x.name||'')&&!lbHidden(x.uid)).map(x=>({...x,real:true,rating:x.rating||800}))); // guests aren't ranked
+  const all=rosterNow().concat((real||[]).filter(x=>!/^Guest[0-9A-Z]{4}$/.test(x.name||'')&&!lbHidden(x.uid)).map(x=>rsetFix([{...x,real:true,rating:x.rating||800}])[0])); // guests aren't ranked; a rating the admin just set shows right away
   all.sort((a,b)=>b.rating-a.rating);
   const over=all.filter(x=>x.real&&x.chuck&&x.rating>CHUCK.rating);
   const L=over.concat([chuckRow()],all.filter(x=>!over.includes(x)));
@@ -8459,7 +8465,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-20l';
+const GAME_VERSION='2026-12-20m';
 // true: when this version goes live, pages already open on an older version that has this code reload by themselves,
 // except during an online game (they reload 20 s after it ends). false: they only get the update bar with a Refresh button.
 const FORCE_UPDATE=true;

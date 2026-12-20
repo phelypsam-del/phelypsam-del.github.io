@@ -616,8 +616,8 @@ export default {
       }
       if (path === '/leaderboard' && req.method === 'GET') {
         const n = Math.max(1, Math.min(200, parseInt(new URL(req.url).searchParams.get('n')) || 100));
-        const { results } = await env.DB.prepare('SELECT l.user_id,u.display,l.rating,l.games,l.crowns,l.chuck FROM lb l JOIN users u ON u.id=l.user_id ORDER BY l.rating DESC, l.updated ASC LIMIT ?').bind(n).all();
-        return new Response(JSON.stringify({ rows: results.map(r => ({ uid: 'cf_' + r.user_id, name: r.display, photo: '', rating: r.rating, games: r.games, crowns: r.crowns, chuck: !!r.chuck })) }),
+        const { results } = await env.DB.prepare('SELECT l.user_id,u.display,l.rating,l.games,l.crowns,l.chuck,l.updated FROM lb l JOIN users u ON u.id=l.user_id ORDER BY l.rating DESC, l.updated ASC LIMIT ?').bind(n).all();
+        return new Response(JSON.stringify({ rows: results.map(r => ({ uid: 'cf_' + r.user_id, name: r.display, photo: '', rating: r.rating, games: r.games, crowns: r.crowns, chuck: !!r.chuck, updated: r.updated })) }),
           { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=15', ...cors(req) } });
       }
       if (path === '/history' && req.method === 'GET') { // public match history of a username account (games only)
@@ -721,9 +721,13 @@ export default {
         const act = Object.fromEntries((await env.DB.prepare('SELECT uid,last FROM act WHERE last>?').bind(Date.now() - 30 * 864e5).all().then(x => x.results).catch(() => [])).map(r => [r.uid, r.last]));
         const lg = await lgMap(env, Date.now()).catch(() => ({})); // ranked divisions: each player's division and league points (not banned or suspended players)
         Object.keys(hide).forEach(u => { delete lg[u]; });
+        // ratings the admin set (resets rows with a rating, last 90 days): uid -> [rating, when it was set]. Each player's own game applies its reset
+        // on its next load; until then the leaderboard shows this rating instead of the older saved one (rows saved before it was set)
+        const rset = {};
+        (await env.DB.prepare('SELECT uid,rating,created FROM resets WHERE rating IS NOT NULL AND created>? ORDER BY id').bind(Date.now() - 90 * 864e5).all().then(x => x.results).catch(() => [])).forEach(r => { rset[r.uid] = [r.rating, r.created]; });
         const bmRank = {}; // the Bot Masters with the most checkmates against 2000+ bots get #1, #2 and #3 next to BM
         tr.filter(r => String(r.t || '').split(',').includes('BM') && (r.m2k || 0) > 0).sort((a, b) => b.m2k - a.m2k || a.updated - b.updated).slice(0, 3).forEach((r, i) => { bmRank[r.uid] = i + 1; });
-        return new Response(JSON.stringify({ map: Object.fromEntries(results.map(r => [r.uid, r.cc])), titles: Object.fromEntries(tr.map(r => [r.uid, r.t])), hide, on, intro, bmRank, champ, act, lg }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=20', ...cors(req) } });
+        return new Response(JSON.stringify({ map: Object.fromEntries(results.map(r => [r.uid, r.cc])), titles: Object.fromEntries(tr.map(r => [r.uid, r.t])), hide, on, intro, bmRank, champ, act, lg, rset }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=20', ...cors(req) } });
       }
       if (path === '/bracket' && req.method === 'GET') { // the weekday bracket: sign-ups, the brackets being played, the last champion; ?game=id for one game with its moves
         const now = Date.now(); await brkTick(env, now);
