@@ -805,6 +805,24 @@ html:not([data-menu-theme="gold"]) .pcard .prog .bar{background:linear-gradient(
 @keyframes tiTwinkle{0%,100%{opacity:.2;transform:scale(.7)}50%{opacity:1;transform:scale(1.2)}}
 @keyframes tiGrid{to{background-position:0 34px,34px 0}}
 @keyframes tiScan{from{top:10%}to{top:90%}}
+/* GM title intro: the painting comes to life, fades to black, then the badge and name show */
+#tiIntro.gmv{animation:gmIn .35s ease both;background:#000;backdrop-filter:none;-webkit-backdrop-filter:none;transition:opacity .6s ease}
+#tiIntro.gmv.out{opacity:0}
+#tiIntro.gmv .gmvid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+@media(orientation:portrait){#tiIntro.gmv .gmvid{object-fit:contain}}
+#tiIntro.gmv .gmcap{position:absolute;left:0;right:0;bottom:56px;text-align:center;color:#fff;text-shadow:0 2px 12px #000,0 0 3px #000;animation:gmCap 1s .6s ease both;transition:opacity .5s}
+#tiIntro.gmv .gmcap .vs{display:block;font-size:12px}
+#tiIntro.gmv .gmcap b{font-family:var(--display,Georgia,serif);font-size:clamp(22px,4.5vw,34px)}
+#tiIntro.gmv .gmblack{position:absolute;inset:0;background:#000;opacity:0;transition:opacity 1s ease;pointer-events:none}
+#tiIntro.gmv .gmrev{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;padding:12px 12px 40px}
+#tiIntro.gmv.rev .gmblack{opacity:1}
+#tiIntro.gmv.rev .gmcap{opacity:0}
+#tiIntro.gmv.rev .gmrev{display:flex}
+#tiIntro.gmv .tic{padding:6px 20px 0;animation:gmText .9s 1.1s ease both}
+#tiIntro.gmv .tic .nm{margin:4px 0 6px}
+@keyframes gmIn{from{opacity:0}to{opacity:1}}
+@keyframes gmCap{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes gmText{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){#tiIntro,#tiIntro *,#tiIntro .fx{animation-duration:.01s!important;animation-iteration-count:1!important}#tiIntro{animation:none}}
 @media(max-width:520px){.pinfo{grid-template-columns:1fr 1fr}.phead{flex-wrap:wrap}.phead>.av{width:52px;height:52px}.pid{flex:1 1 60%}.prt{flex-basis:100%;text-align:left;display:flex;align-items:baseline;gap:8px}.prt b{font-size:24px;display:inline}.ptiles{grid-template-columns:1fr 1fr}}
 .lbrow .rt{font-weight:800;font-size:18px;text-align:right;font-variant-numeric:tabular-nums}
@@ -4930,6 +4948,7 @@ function tiIntro(L,name,preview){ // the opponent of a titled player sees this w
   L=TI_ORDER.filter(t=>(L||[]).includes(t));if(!L.length)return;
   const old=$('tiIntro');if(old)old.remove();
   const T=TITLES.find(x=>x.id===L[0]),d=document.createElement('div');
+  if(T.id==='GM'){gmIntro(L,name,preview);return;}
   d.id='tiIntro';d.className=T.cls;d.setAttribute('role','dialog');d.setAttribute('aria-label',`${name}, ${L.map(t=>TITLES.find(x=>x.id===t).name).join(', ')}`);
   let extra='';
   if(T.id==='SM')for(let i=0;i<14;i++)extra+=`<span class="star" style="left:${8+Math.random()*84}%;top:${8+Math.random()*84}%;animation-delay:${(Math.random()*1.2).toFixed(2)}s">✦</span>`;
@@ -4938,6 +4957,22 @@ function tiIntro(L,name,preview){ // the opponent of a titled player sees this w
   const close=()=>{if(d.isConnected)d.remove();};
   d.addEventListener('click',close);d.addEventListener('animationend',e=>{if(e.target===d)close();});setTimeout(close,3600);
   document.body.appendChild(d);
+}
+function gmIntro(L,name,preview){ // GM: the painting comes to life, fades to black, then the badge and name show
+  const T=TITLES.find(x=>x.id==='GM'),d=document.createElement('div');
+  d.id='tiIntro';d.className='gm gmv';d.setAttribute('role','dialog');d.setAttribute('aria-label',`${name}, ${L.map(t=>TITLES.find(x=>x.id===t).name).join(', ')}`);
+  const vs=preview?'What your opponents see':'You\'re up against';
+  d.innerHTML=`<video class="gmvid" src="img/gm-intro.mp4" poster="img/gm-intro.jpg" playsinline webkit-playsinline preload="auto"></video><div class="gmcap"><span class="vs">${vs}</span><b>${esc(name)}</b></div><div class="gmblack"></div><div class="gmrev"><div class="tic"><div class="bds">${L.map(tiBadge).join('')}</div><div class="vs">${vs}</div><div class="nm">${esc(name)}</div><div class="tl">${T.name}</div><div class="sub">${T.fx}</div></div></div><div class="skip">Tap to skip</div>`;
+  const v=d.querySelector('video');let shown=false,timers=[];
+  const later=(f,ms)=>timers.push(setTimeout(f,ms));
+  const close=()=>{timers.forEach(clearTimeout);try{v.pause();v.removeAttribute('src');v.load();}catch(e){}if(!d.isConnected)return;d.classList.add('out');setTimeout(()=>d.remove(),650);};
+  const reveal=()=>{if(shown||!d.isConnected)return;shown=true;d.classList.add('rev');later(()=>{try{v.pause();}catch(e){}},1100);later(close,1100+3200);};
+  v.addEventListener('ended',reveal);v.addEventListener('error',reveal);
+  v.addEventListener('playing',()=>{const left=isFinite(v.duration)&&v.duration>0?(v.duration-v.currentTime)*1000:5200;later(reveal,left+1500);},{once:true}); // in case 'ended' never fires
+  later(()=>{if(!(v.currentTime>0))reveal();},3500); // didn't start (slow connection or no video support): go straight to the crown
+  d.addEventListener('click',close);
+  document.body.appendChild(d);
+  const p=v.play();if(p&&p.catch)p.catch(()=>{v.muted=true;const q=v.play();if(q&&q.catch)q.catch(reveal);}); // no sound allowed yet: play it muted
 }
 function titlesHTML(){
   const r=store.get('rating',800),me=new Set(myTitles()),id=myAcctId(),rows=(()=>{try{return worldRows(WORLD.real);}catch(e){return[];}})(),top=rows[0];

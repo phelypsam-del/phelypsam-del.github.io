@@ -23,6 +23,7 @@ self.addEventListener('fetch',e=>{
   // only handle the games site itself; leave the rest of the domain (Forge, Ironclad) alone
   if(!url.pathname.startsWith(new URL('./',self.registration.scope).pathname))return;
   if(url.searchParams.has('ping')||url.searchParams.has('vcheck'))return; // connection and version checks must really reach the network
+  if(url.pathname.endsWith('.mp4'))return; // videos stream in pieces; let the browser handle them
   if(url.pathname.startsWith('/ironclad/')||url.pathname.startsWith('/games/'))return; // separate project / old-address redirects
   e.respondWith(
     fetch(req,{cache:'no-cache'}).then(res=>{
