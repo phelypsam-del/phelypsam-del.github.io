@@ -7258,7 +7258,7 @@ function worldRows(real){
 }
 /* ================= RANKED DIVISIONS: a weekly league, chess.com style (liam, 2026-12-20) =================
    Eight divisions, Wood to Mythic (renamed from Grandmaster so it isn't confused with the GM title, liam 2026-12-20). Each week (Monday 00:00 to Sunday 24:00, New York time) you're in a league of 30 players in your division.
-   Ranked online games earn league points (win 3, draw 1, loss 0). When the week ends, the top 10 move up a division and the bottom 5 move down one (not below Wood). Only weeks with a ranked game count.
+   Ranked online games earn league points (win 3, draw 1, loss -1, never below 0). When the week ends, the top 10 move up a division and the bottom 5 move down one (not below Wood). Only weeks with a ranked game count.
    A higher division means stronger quick-match opponents and bigger rating swings, for wins and losses alike.
    Your record is kept with your progress; signed-in players also send it to the accounts server, so others see your division badge. */
 const DIVS=[
@@ -7271,7 +7271,7 @@ const DIVS=[
   {name:'Champion',c1:'#ff9090',c2:'#a1122a',rim:'#4f0410',rb:'#e3b23c',st:'#ffe9a8'},
   {name:'Mythic',c1:'#5f7299',c2:'#121828',rim:'#eab93c',rb:'#eab93c',st:'#ffd85c'}];
 const DIV_K=[1,1.07,1.14,1.21,1.28,1.35,1.42,1.5]; // rating swings (wins and losses) in each division
-const LG_SIZE=30,LG_UP=10,LG_DOWN=5,LG_WIN=3,LG_DRAW=1,LG_REGS=14; // top 10 move up, bottom 5 move down (liam: "add relegation")
+const LG_SIZE=30,LG_UP=10,LG_DOWN=5,LG_WIN=3,LG_DRAW=1,LG_LOSS=1,LG_REGS=14; // a loss costs 1 league point, never below 0 (Wood included) // top 10 move up, bottom 5 move down (liam: "add relegation")
 const LG_T=[8,10,13,16,20,24,28,33]; // how active the other players in each division are (the 10th place ends a week near 1.2x this)
 const DIV_AT=[0,900,1000,1100,1200,1300,1400,1500]; // where a rating places you (liam: "800 is wood"): Wood up to 899, then 100 points a division, the top division 1500+
 const divOfR=r=>{let d=0;for(let i=0;i<DIV_AT.length;i++)if((+r||0)>=DIV_AT[i])d=i;return d;};
@@ -7368,7 +7368,7 @@ function lgStand(){ // where you stand: rank, the points of #10, what it takes t
   return{L,T,rank,of:T.length,cut,need,in:rank<=LG_UP,top:L.dv>=7,danger,safe,end:W.end,pct:rank<=LG_UP?100:Math.max(4,Math.min(96,Math.round(100*L.pts/Math.max(1,L.pts+need))))};}
 function lgGame(score){ // a ranked online game just finished
   const L=lgMe();
-  if(score===1){L.pts+=LG_WIN;L.w=(L.w||0)+1;}else if(score===0)L.l=(L.l||0)+1;else{L.pts+=LG_DRAW;L.d=(L.d||0)+1;}
+  if(score===1){L.pts+=LG_WIN;L.w=(L.w||0)+1;}else if(score===0){L.pts=Math.max(0,(L.pts|0)-LG_LOSS);L.l=(L.l||0)+1;}else{L.pts+=LG_DRAW;L.d=(L.d||0)+1;}
   try{const rid=S&&S.ghost&&S.bot&&!S.bot.slayer?(S.bot.chuck?'chuck':S.bot.rid):null;if(rid&&score!==1){const A=store.get('lgAdj',null),m=A&&A.wk===L.wk&&A.m?A.m:{};m['r:'+rid]=(m['r:'+rid]||0)+(score===0?LG_WIN:LG_DRAW);store.set('lgAdj',{wk:L.wk,m});}}catch(e){} // your opponent scores too
   L.at=Date.now();store.set('league',L);try{lgPush();}catch(e){}}
 let LG_PUSHED='',LG_BUSY=false;
@@ -7469,7 +7469,7 @@ function divisionHTML(){ // the Ranked divisions screen
   <ol class="lgtable">${rows}</ol>
   <section class="dvhow"><h3>How it works</h3><ul>
     <li>Everyone starts in the division their rating puts them in: ${DIVS.map((D,i)=>i?D.name+' '+DIV_AT[i]:D.name+' up to '+(DIV_AT[1]-1)).join(', ').replace(/, ([^,]*)$/,' and $1')}.</li>
-    <li>Every ranked online game earns league points: <b>3 for a win</b>, <b>1 for a draw</b>.</li>
+    <li>Every ranked online game earns league points: <b>3 for a win</b>, <b>1 for a draw</b>, and a loss takes away <b>1</b> (you never go below 0, even in Wood).</li>
     <li>Each week you're in a league of ${LG_SIZE} players in your division. When the week ends (Sunday at midnight, New York time), the <b>top 10 move up</b> a division and the <b>bottom 5 move down</b> one (nobody drops below Wood). A week counts only if you played at least one ranked game in it.</li>
     <li>The higher your division, the stronger the players you meet in quick match, and the more your rating moves when you win or lose. ${stronger}</li>
     <li>Your division badge shows next to your name. Hover over or tap any badge to see the division and rank.</li></ul></section>`;}
@@ -8465,7 +8465,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-20m';
+const GAME_VERSION='2026-12-20n';
 // true: when this version goes live, pages already open on an older version that has this code reload by themselves,
 // except during an online game (they reload 20 s after it ends). false: they only get the update bar with a Refresh button.
 const FORCE_UPDATE=true;
