@@ -2327,7 +2327,7 @@ function countryHTML(){
 const pickLine=(B,k)=>{const a=B.lines[k];return a[Math.floor(Math.random()*a.length)];};
 /* Settings save for everyone. Progress (rating, crowns, history, academy…) only saves for signed-in accounts, per account;
    a player who isn't signed in starts fresh every visit. */
-const PROGRESS_KEYS=['rating','history','crowns','peak','ratedGames','beatChuck','intro','mates2k','r800fix','acad','tutDone','netPending','friends','openings','streak','league','leagueLast'];
+const PROGRESS_KEYS=['rating','history','crowns','peak','ratedGames','beatChuck','intro','mates2k','r800fix','radd','acad','tutDone','netPending','friends','openings','streak','league','leagueLast'];
 const store={ns:null,mem:{},
   key(k){return PROGRESS_KEYS.includes(k)?(this.ns?'cc_u_'+this.ns+'_'+k:null):'cc_'+k;},
   get(k,d){const K=this.key(k);if(K==null)return k in this.mem?this.mem[k]:d;try{const v=localStorage.getItem(K);return v==null?d:JSON.parse(v);}catch(e){return d;}},
@@ -8188,6 +8188,7 @@ function mergeProgress(uid,R){ // this device's saved progress + the account's s
   if(lr>rr&&typeof L.rating==='number'){out.rating=L.rating;} // this device played rated games the saved copy doesn't have yet
   if(lr||rr)out.ratedGames=Math.max(lr,rr);
   if(L.peak!=null||R.peak!=null)out.peak=Math.max(num(L.peak,0),num(R.peak,0));
+  if(Array.isArray(L.radd)||Array.isArray(R.radd))out.radd=[...new Set([].concat(L.radd||[],R.radd||[]))]; // rating gifts already given, so none is given twice
   if(R.r800fix)out.r800fix=true;else delete out.r800fix; // only the account's own saved copy says whether its fix is done
 if(L.beatChuck)out.beatChuck=true;if(L.intro||R.intro)out.intro=true;if(L.mates2k!=null||R.mates2k!=null)out.mates2k=Math.max(+L.mates2k||0,+R.mates2k||0);if(L.tutDone)out.tutDone=true;
   if(L.acad&&typeof L.acad==='object')out.acad=Object.assign({},L.acad,R.acad||{});
@@ -8216,10 +8217,12 @@ async function applyResets(uid){
   let newR=null,changed=false;const show=[];let hadBM=false;try{hadBM=tiEarned().includes('BM');}catch(e){}
   for(const x of R){ // enforced on every load, so an older copy of the progress can't bring the crowns or rating back
     const k='cc_u_'+uid+'_reset_'+x.id,after=H.filter(g=>g&&g.t>x.created),wiped={};
+    const gift=(x.remove||[]).map(String).find(r=>/^rating\+\d+$/.test(r)); // "rating+55" adds that much rating, once
+    if(gift){const done=store.get('radd',[])||[];if(!done.includes(x.id)){const r=(newR!=null?newR:store.get('rating',800))+(+gift.slice(7));newR=r;store.set('rating',r);store.set('radd',done.concat(x.id));}}
     if(Array.isArray(x.remove)&&x.remove.length){const c={...(store.get('crowns',{})||{})};let ch=false;
       for(const it of x.remove.filter(r=>String(r).includes('='))){const[id,nS]=String(it).split('='),n=Math.min(3,+nS||0); // "id=3" gives crowns back (at least n)
         if(id&&n>(c[id]||0)){c[id]=n;ch=true;}}
-      for(const it of(x.remove.includes('*')?Object.keys(c):x.remove.filter(r=>!String(r).includes('=')))){const[id,capS]=String(it).split(':'),cap=+capS||0; // "id:2" keeps 2 crowns
+      for(const it of(x.remove.includes('*')?Object.keys(c):x.remove.filter(r=>!String(r).includes('=')&&!/^rating\+/.test(String(r))))){const[id,capS]=String(it).split(':'),cap=+capS||0; // "id:2" keeps 2 crowns
         const won=Math.max(cap,0,...after.filter(g=>g.bot===id).map(g=>g.crowns||0));
         if((c[id]||0)>won){wiped[id]=(c[id]||0)-won;if(won)c[id]=won;else delete c[id];ch=true;}}
       if(ch){store.set('crowns',c);changed=true;}}
@@ -8266,9 +8269,10 @@ function fpNotice(on,done){
 function resetNotice(uid,list,nm){
   const x=list[0],e=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   let w=null;try{w=JSON.parse(localStorage.getItem('cc_u_'+uid+'_reset_'+x.id+'_w')||'null');}catch(err){}
-  const all=(x.remove||[]).map(String),capOf=id=>{const f=all.find(r=>r.split(':')[0]===id);return f&&f.includes(':')?+f.split(':')[1]:0;};
+  const all=(x.remove||[]).map(String).filter(r=>!/^rating\+/.test(r)&&!r.includes('=')),gift=(x.remove||[]).map(String).find(r=>/^rating\+\d+$/.test(r)),capOf=id=>{const f=all.find(r=>r.split(':')[0]===id);return f&&f.includes(':')?+f.split(':')[1]:0;};
   const ids=w?Object.keys(w):all.map(r=>r.split(':')[0]),items=[];
   if(typeof x.rating==='number')items.push(`Your online rating was reset to <b>${x.rating}</b>${typeof x.ratingFrom==='number'?` (it was ${x.ratingFrom})`:''}.`);
+  if(gift)items.push(`You were given <b>+${+gift.slice(7)}</b> rating.`);
   const gone=ids.filter(id=>!capOf(id)),capped=ids.filter(id=>capOf(id));
   if(gone.length)items.push(`Your crowns were removed for: <b>${gone.map(id=>e(nm(id))).join(', ')}</b>.`);
   for(const id of capped)items.push(`<b>${e(nm(id))}</b>: lowered from 3 crowns to ${capOf(id)} crowns.`);
@@ -8465,7 +8469,7 @@ rebuild();
    Bump GAME_VERSION with every change. New opponents added to BOTS or SPECIALS are announced
    automatically: the bar names them, and after the refresh each player sees them once in the pop-up. */
 {
-const GAME_VERSION='2026-12-20n';
+const GAME_VERSION='2026-12-26a';
 // true: when this version goes live, pages already open on an older version that has this code reload by themselves,
 // except during an online game (they reload 20 s after it ends). false: they only get the update bar with a Refresh button.
 const FORCE_UPDATE=true;
