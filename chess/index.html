@@ -2064,6 +2064,9 @@ const SPECIALS=[
    win:['Checkmate. Just like him.','No. I\'d win.','Crimson Zugzwang. Every time.'],lose:['…the clock moved. How?','You are not him. Well played.'],draw:['A draw. The clock didn\'t move for either of us.'],
    rewind:['No. I\'d win.','Crimson Zugzwang. Let\'s try that again.','Time is mine. Again.'],gambit:['Crimson Gambit.','Hold still.','Something of yours just cracked.']}},
 ];
+// Miguel Sanchez: plays like the Knightfall player MiguelSanchez. Admin only: the server hands his games and his play model only to the admin account (op mgBot).
+const MG_NONE={hi:[''],cap:[''],lost:[''],check:[''],win:[''],lose:[''],draw:[''],scared:[''],confident:[''],normal:['']};
+const MIGUEL={id:'miguel',name:'Miguel Sanchez',elo:'',miguel:true,col:'#2f6f8f',tag:'Plays like the player MiguelSanchez: his openings, his habits, his mistakes, his pace.',depth:1,noise:0,rand:0,book:0,think:[800,1600],lines:MG_NONE};
 const FRIEND={id:'friend',name:'Friend',elo:null,col:'#8a9a5b',tag:'Two players, one device — no internet needed',lines:{hi:[''],cap:[''],lost:[''],check:[''],win:[''],lose:[''],draw:['']}};
 /* ---- chess coaches (Academy): pick one and he coaches your games, trains you and reviews your games ---- */
 const COACHES=[{id:'miller',name:'David Miller',elo:2400,title:'Chess coach',col:'#8fbf3f',
@@ -2138,7 +2141,7 @@ function customBot(){
   if(P){for(const k in P)if(!CB_BASE.has(k))B[k]=P[k];B.tag='Your custom bot · plays like '+P.name+' · no crowns';}
   return B;
 }
-const botById=id=>id==='custom'?customBot():id==='fakeblack'?FAKEBLACK:id==='coachbot'?coachBotFor():id==='ghost'&&typeof GHOST!=='undefined'&&GHOST?GHOST:id==='remote'?REMOTE:id==='friend'?FRIEND:(BOTS.find(b=>b.id===id)||SPECIALS.find(b=>b.id===id)||BOTS.find(b=>b.id==='mira'));
+const botById=id=>id==='custom'?customBot():id==='miguel'?MIGUEL:id==='fakeblack'?FAKEBLACK:id==='coachbot'?coachBotFor():id==='ghost'&&typeof GHOST!=='undefined'&&GHOST?GHOST:id==='remote'?REMOTE:id==='friend'?FRIEND:(BOTS.find(b=>b.id===id)||SPECIALS.find(b=>b.id===id)||BOTS.find(b=>b.id==='mira'));
 const sideName=c=>(typeof S!=='undefined'&&S&&S.names&&S.names[c])||(c==='w'?'White':'Black');
 const PW={id:'pw',name:'White',col:'#d8d2c4'},PB={id:'pb',name:'Black',col:'#3a3632'};
 /* portraits: scared / normal / confident */
@@ -3098,6 +3101,132 @@ async function sfRun(ms){
     w.postMessage('go movetime '+ms);
   });
 }
+/* ---- Miguel Sanchez bot: his own moves where a position came up in his games, otherwise a move model fitted to his 796 moves ----
+   The model (weights, his move times, when he resigns) and his games come from the server, which gives them only to the admin account. */
+const MG={data:null,book:null,load:null,err:null};
+function mgLoad(){
+  if(MG.data)return Promise.resolve(true);
+  if(MG.load)return MG.load;
+  const CC=window.ChessCoach;if(!CC||!CC.social)return Promise.resolve(false);
+  MG.load=CC.social('mgBot').then(r=>{
+    if(!r||!r.brain||!r.brain.model||!Array.isArray(r.games))throw new Error((r&&r.error)||'no data');
+    MG.data=r.brain;MG.book=mgBook(r.games);MG.err=null;MG.n=r.games.length;
+    if(r.rating)MIGUEL.elo=r.rating;MIGUEL.cc=r.cc||'';return true;
+  }).catch(e=>{MG.err=String(e&&e.message||e);return false;}).finally(()=>{MG.load=null;});
+  return MG.load;
+}
+function mgBook(games){ // position -> the moves he played there (and how often), plus his move habits (piece + squares, seen from his side)
+  const bk=new Map(),hab=new Map(),inc=k=>hab.set(k,(hab.get(k)||0)+1);
+  safeBoard(()=>{const sv=G,sw=[WALLS,WALLS_FREE,REVP,CRACKS];CRACKS=[];resetPos();
+    try{for(const g of games){resetPos();const mine=g.side==='w';
+      for(const u of String(g.mv).split(' ').filter(Boolean)){
+        const lm=legal(false),m=lm.find(x=>uciOf(x)===u);if(!m)break;
+        if(G.w===mine){const k=posKey(),o=bk.get(k)||{};o[u]=(o[u]||0)+1;bk.set(k,o);
+          if(lm.length>1){for(const h of mgHabKeys(m))inc(h);}}
+        make(m);}}}
+    finally{G=sv;[WALLS,WALLS_FREE,REVP,CRACKS]=sw;}}); // put back whatever special rules a game in progress is using
+  MG.hab=hab;
+  return bk;
+}
+function mgHabKeys(m){const t=up(m.p),r=q=>G.w?q:q^56;return['ft'+t+r(m.from)+'-'+r(m.to),'t'+t+r(m.to),'p'+G.b.join(',')+G.w+uciOf(m)];}
+function mgScoreAll(lm){ // Stockfish's score (centipawns, side to move) for every legal move: depth 10, MultiPV = all
+  return SF.chain=(SF.chain||Promise.resolve()).then(async()=>{
+    const w=await sfEngine();if(!w)return null;
+    const fen=toFEN();
+    return new Promise(res=>{
+      const sc={};let done=false;
+      const fin=()=>{if(done)return;done=true;SF.cb=null;clearTimeout(cap);clearTimeout(lost);res(sc);};
+      const cap=setTimeout(()=>w.postMessage('stop'),5000),lost=setTimeout(fin,9000);
+      SF.cb=line=>{
+        if(line.startsWith('info')&&line.includes(' multipv ')&&!/ (upper|lower)bound/.test(line)){
+          const s=/score (cp|mate) (-?\d+)/.exec(line),pv=/ pv (\S+)/.exec(line);
+          if(s&&pv){const n=+s[2];sc[pv[1]]=s[1]==='cp'?n:n>0?2000-n:-2000-n;}}
+        if(line.startsWith('bestmove'))fin();
+      };
+      w.postMessage('setoption name UCI_LimitStrength value false');
+      w.postMessage('setoption name MultiPV value '+Math.max(1,lm.length));
+      w.postMessage('position fen '+fen);
+      w.postMessage('go depth 10');
+    });
+  }).catch(()=>null);
+}
+function mgScoreLocal(lm){ // Stockfish not available: the built-in engine scores every move instead
+  const sc={};for(const m of lm){make(m);sc[uciOf(m)]=-negamax(2,-INF,INF,1);unmake(m);}
+  for(const k in sc)sc[k]=Math.max(-2000,Math.min(2000,sc[k]));return sc;
+}
+const MG_VAL={P:1,N:3,B:3,R:5,Q:9,K:0,O:1};
+const MG_AV=v=>v===Infinity?null:v>=20000?99:v>=900?9:v>=500?5:v>=320?3:1; // the game's attacker values in the model's units
+function mgMat(){let n=0;for(let i=0;i<64;i++){const p=G.b[i];if(p)n+=MG_VAL[up(p)]||0;}return n;}
+function mgHits(sq){ // squares the piece on sq attacks (board as it is now)
+  const p=G.b[sq],t=up(p),w=isW(p),r=sq>>3,c=sq&7,out=[];
+  if(t==='P'||t==='O'){const d=(w!==(t==='O'))?-1:1;for(const dc of[-1,1]){const rr=r+d,cc=c+dc;if(rr>=0&&rr<8&&cc>=0&&cc<8)out.push(rr*8+cc);}return out;}
+  if(t==='N'||t==='K'){for(const[dr,dc]of(t==='N'?KN:KG)){const rr=r+dr,cc=c+dc;if(rr>=0&&rr<8&&cc>=0&&cc<8)out.push(rr*8+cc);}return out;}
+  for(const[dr,dc]of(t==='B'?BD:t==='R'?RD:QD)){let rr=r+dr,cc=c+dc;while(rr>=0&&rr<8&&cc>=0&&cc<8){out.push(rr*8+cc);if(G.b[rr*8+cc])break;rr+=dr;cc+=dc;}}
+  return out;
+}
+function mgFeats(m,o){ // the features the model was fitted on (knightfall/miguel-bot/fit2.py): o = {L, rank, ply, mat, last, prev, inChk}
+  const f={},t=up(m.p),ph=o.ply<16?0:o.mat>40?1:2,L=Math.min(10,o.L),w=G.w,rel=q=>w?q:q^56;
+  f['L'+ph]=L;f['sL'+ph]=Math.sqrt(L);
+  if(o.rank===0)f['top1_'+ph]=1;else if(o.rank<=2)f.top3=1;else if(o.rank<=5)f.top6=1;
+  if(t!=='P'&&t!=='O')f[t+ph]=1;
+  if(m.cap){const cv=m.ep?1:MG_VAL[up(m.cap)]||1;f.cap=1;f.capv=cv/9;f.capup=t==='K'?1:cv>MG_VAL[t]?1:0;}
+  const fr=m.from&7;
+  if(t==='P'){if(fr<2||fr>5)f.flank=1;if(fr===3||fr===4)f.center=1;if(m.dbl)f.pawn2=1;}
+  if(t==='K'&&!m.castle&&!o.inChk&&o.mat>40)f.kwalk=1;
+  if(m.castle)f.castle=1;
+  if(t==='Q'&&o.ply<20)f.qearly=1;
+  let d=(m.from>>3)-(m.to>>3);if(!w)d=-d;f.fwd=d/7;if(d<0)f.back=1;
+  if(o.last!=null&&m.cap&&m.to===o.last)f.recap=1;
+  if(o.prev!=null&&m.from===o.prev)f.same=1;
+  if((t==='N'||t==='B')&&(rel(m.from)>>3)===7&&o.ply<24)f.dev=1;
+  if(m.promo)f.promo=1;
+  if(o.inChk&&t==='K')f.incheck_k=1;
+  make(m);
+  try{
+    if(inCheck(G.w)){f.chk=1;if(t==='Q')f.qchk=1;}
+    if(t!=='K'){const a=MG_AV(attackers(m.to,!w));
+      if(a!=null){const def=attackers(m.to,w)<Infinity,val=m.promo?9:MG_VAL[t];if(!def||a<val)f.hang=1;}}
+    let bestT=0;for(const q of mgHits(m.to)){const x=G.b[q];if(x&&isW(x)!==w&&up(x)!=='K')bestT=Math.max(bestT,MG_VAL[up(x)]||0);}
+    if(bestT>=3&&bestT>(t==='K'?0:MG_VAL[t]))f.thr=1;
+  }finally{unmake(m);}
+  const hk=mgHabKeys(m),H=MG.hab||new Map();
+  f.hft=Math.log1p(H.get(hk[0])||0);f.ht=Math.log1p(H.get(hk[1])||0);f.hpos=Math.log1p(H.get(hk[2])||0);
+  return f;
+}
+async function mgTurn(){ // -> {move,score,book} or null when the server didn't give the bot (not the admin)
+  if(!(await mgLoad()))return null;
+  const lm=legal(false);if(!lm.length)return null;
+  const bk=MG.book&&MG.book.get(posKey());
+  if(bk){const opts=Object.keys(bk).map(u=>[lm.find(x=>uciOf(x)===u),bk[u]]).filter(o=>o[0]);
+    if(opts.length){let r=Math.random()*opts.reduce((a,o)=>a+o[1],0);for(const o of opts){r-=o[1];if(r<=0)return{move:o[0],score:0,book:true};}return{move:opts[0][0],score:0,book:true};}}
+  if(lm.length===1){make(lm[0]);const s=-qs(-INF,INF,0);unmake(lm[0]);return{move:lm[0],score:s};}
+  let sc=SF.failed||WALLS||REVP?null:await mgScoreAll(lm);
+  if(!sc||lm.filter(m=>uciOf(m) in sc).length<Math.min(lm.length,2))sc=mgScoreLocal(lm);
+  const M=MG.data.model,Wn={};M.names.forEach((n,k)=>Wn[n]=M.w[k]);
+  const ply=S.hist.length,lh=S.hist[ply-1],pm=S.hist[ply-2],o={ply,mat:mgMat(),last:lh&&lh.m?lh.m.to:null,prev:pm&&pm.m?pm.m.to:null,inChk:inCheck(G.w)};
+  const ms=lm.filter(m=>uciOf(m) in sc),order=ms.map(m=>uciOf(m)).sort((a,b)=>sc[b]-sc[a]);let best=sc[order[0]];
+  const z=ms.map(m=>{const u=uciOf(m),f=mgFeats(m,{...o,L:Math.max(0,best-sc[u])/100,rank:order.indexOf(u)});let v=0;for(const k in f)v+=f[k]*(Wn[k]||0);return v;});
+  const T=MG.data.T||1,mx=Math.max(...z),p=z.map(v=>Math.exp((v-mx)/T)),tot=p.reduce((a,b)=>a+b,0); // T below 1: sticks closer to his most likely move
+  let r=Math.random()*tot,i=0;for(;i<p.length-1;i++){r-=p[i];if(r<=0)break;}
+  const v=sc[uciOf(ms[i])];return{move:ms[i],score:Math.abs(v)>=1900?Math.sign(v)*(MATE-2*(2000-Math.abs(v))+1):v}; // mate scores in the game's own scale, so the eval shows mate
+}
+function mgThinkMs(nLegal){ // his own pace: a time drawn from his saved move times for this part of the game (capped at 15 s)
+  const q=MG.data&&MG.data.time;if(!q||nLegal===1)return 450;
+  const ply=S.hist.length,a=q[ply<16?'open':mgMat()>40?'mid':'end'];if(!a||a.length<2)return 1500;
+  const x=Math.random()*(a.length-1),i=Math.floor(x),t=a[i]+(a[Math.min(a.length-1,i+1)]-a[i])*(x-i);
+  return Math.max(400,Math.min(ply<4?7000:15000,t*100)); // his first moves come quicker
+}
+function mgResigns(score){ // he resigned about 3 of his 7 lost games, at -4 to -20 pawns; the rest he played to mate
+  const R=MG.data&&MG.data.resign;if(!R)return false;
+  if(S.mgRes==null)S.mgRes=Math.random()<R.p;
+  S.mgLow=score<=R.at?(S.mgLow||0)+1:0;
+  return S.mgRes&&S.hist.length>=R.ply&&S.mgLow>=R.n;
+}
+function mgRefused(){ // the server said no: this account can't play Miguel Sanchez
+  S.busy=false;S.ponder=null;
+  S.card={q:null,title:'Admin only',text:MG.err&&/not-admin|signed|auth/i.test(MG.err)?'Miguel Sanchez is only for the admin account.':'Couldn\'t load Miguel Sanchez right now. Check your connection and start the game again.'};
+  render();
+}
 /* ---- Witty Alien: always goes for the Alien Gambit (a knight sacrifice on f7 / f2) ---- */
 const wittySacked=()=>S.wSacPly!=null&&S.hist.length>S.wSacPly;
 const ALIEN_LINE=['e4','c6','d4','d5','Nc3','dxe4','Nxe4','Nf6','Ng5','h6','Nxf7'];
@@ -3238,13 +3367,15 @@ function aiTurn(){
     if(S.gid!==gid||S.aiTok!==tok||S.over)return;
     const B=S.bot;
     if(B.evilEmmett&&eeShouldRewind()&&evilRewind())return;
+    if(B.miguel&&!S.mgPick){const t1=performance.now();mgTurn().then(r=>{if(S.gid!==gid||S.aiTok!==tok||S.over)return;if(!r||!r.move){mgRefused();return;}S.mgPick=r;S.mgT=performance.now()-t1;aiTurn();});return;}
     if(B.sf&&!S.sfPick&&!SF.failed){ // ask the real Stockfish, then come back here with its move
       let ms=1200;if(S.mode.t){const mine=S.clock[G.w?'w':'b'];ms=Math.max(150,Math.min(1200,mine/30+S.mode.inc*600));}
       if(FASTM())ms=Math.min(ms,200); // bullet and blitz: bots move fast
       sfThink(ms).then(r=>{if(S.gid!==gid||S.aiTok!==tok||S.over)return;S.sfPick=r||{none:true};aiTurn();});return;
     }
     const t0=performance.now(),pick=S.sfPick;S.sfPick=null;
-    let{move,score,book}=pick&&pick.move?{move:pick.move,score:pick.score,book:false}:botSearch(B.ghost&&ghostSpark(B)?ghostSharp(B):B);
+    const mgP=S.mgPick;S.mgPick=null;
+    let{move,score,book}=mgP?{move:mgP.move,score:mgP.score,book:!!mgP.book}:pick&&pick.move?{move:pick.move,score:pick.score,book:false}:botSearch(B.ghost&&ghostSpark(B)?ghostSharp(B):B);
     let gSac=false,wSac=false;
     if(B.london){const r=londonPick(B,score);if(r){move=r.move;score=r.score;book=false;}}
     if(B.witty&&!wittySacked()){const w=wittyPlan(score);if(w){move=w.move;score=w.score;book=false;wSac=!!w.sac;}}
@@ -3255,18 +3386,20 @@ function aiTurn(){
         const f=sqi(want[0]),t=sqi(want[1]),bm=legal(false).find(x=>x.from===f&&x.to===t);
         if(bm){move=bm;book=false;make(bm);score=-qs(-INF,INF,0);unmake(bm);hBong=up(G.b[f])==='K';}else S.bong=false;}}
     if(B.gpt){const h=gptHallucinate();if(h){gptPlay(h,gid,tok);return;}}
+    if(B.miguel&&!book&&mgResigns(score)){S.busy=false;setTimeout(()=>{if(S.gid===gid&&!S.over)endGame({type:'resign',winner:S.human,them:true});},900+Math.random()*1500);return;}
     if(B.ghost&&ghostResigns(B,score)){S.busy=false;setTimeout(()=>{if(S.gid===gid&&!S.over)endGame({type:'resign',winner:S.human,them:true});},1200+Math.random()*2500);return;}
     const lm=legal(false);const aiW=G.w;let sanStr=san(move,lm);
     const others=order(lm.slice()).filter(m=>!(m.from===move.from&&m.to===move.to));
     const pool=others.slice(0,8).sort(()=>Math.random()-.5);
     let[lo,hi]=B.think;if(book){lo*=.45;hi*=.55;}
     let total=lm.length===1?450:lo+Math.random()*(hi-lo);
+    if(B.miguel)total=mgThinkMs(lm.length)+(S.mgT||0); // his pace (the time spent working out the move counts as part of it)
     let anim=B.ghost?420:650;
     if(S.mode.t){ // manage the clock like a real player
       const mine=S.clock[aiW?'w':'b'],budget=mine/28+S.mode.inc*700;
       total=Math.min(total,Math.max(150,budget-250));
       if(mine<20000)anim=380;if(mine<6000){anim=220;total=Math.min(total,180);}
-      if(FASTM()){total=Math.min(total,120+Math.random()*230);anim=Math.min(anim,170);} // bullet and blitz: bots move fast, so nobody wins just on the clock
+      if(FASTM()&&!B.miguel){total=Math.min(total,120+Math.random()*230);anim=Math.min(anim,170);} // bullet and blitz: bots move fast, so nobody wins just on the clock
     }
     const remain=Math.max(120,total-(performance.now()-t0));
     const nLook=B.ghost||B.invis||lm.length===1||remain<500?0:Math.max(1,Math.min(pool.length,Math.round(remain/520)));
@@ -4388,7 +4521,10 @@ const pref={side:store.get('side','w'),bot:store.get('bot','mira'),mode:store.ge
 if(pref.bot!=='friend'&&pref.bot!=='coachbot'&&pref.bot!=='custom'&&!BOTS.some(b=>b.id===pref.bot)&&!SPECIALS.some(b=>b.id===pref.bot))pref.bot='mira'; // e.g. a removed opponent
 function buildMenu(){
   $('modeSeg').innerHTML=MODES.map(m=>`<button data-v="${m.id}" class="${m.id===pref.mode?'on':''}">${m.name}<small>${m.sub}</small></button>`).join('');
-  $('botGrid').innerHTML=`<div class="bgsec coachsec">${ic('cap')} Play your coach<small>A training game: he plays at your level and coaches every move.</small></div>`+
+  if(FPA.admin&&!MG.data)mgLoad().then(ok=>{if(ok&&$('setup').classList.contains('on'))buildMenu();});
+  $('botGrid').innerHTML=(FPA.admin?`<div class="bgsec">${ic('star')} Admin only<small>Only your account can see and play this bot. It plays like the player MiguelSanchez.</small></div>`+
+    `<button class="botcard special${pref.bot==='miguel'?' on':''}" data-v="miguel">${avatar(MIGUEL)}<span><b>${MIGUEL.name}${flagHTML(ccOf(MIGUEL))} <span class="e">${MIGUEL.elo||''}</span></b><small>${MG.data?'Learned from his '+MG.n+' saved games. No crowns, no rating change.':MG.err?'Couldn\'t load his games right now.':'Loading his games…'}</small></span></button>`:'')+
+    `<div class="bgsec coachsec">${ic('cap')} Play your coach<small>A training game: he plays at your level and coaches every move.</small></div>`+
     `<button class="botcard coachcard${pref.bot==='coachbot'?' on':''}" data-v="coachbot">${avatar(coachBotFor())}<span><b>${(coachOf()||COACHES[0]).name}${flagHTML(ccOf(coachBotFor()))} <span class="e">Coach</span></b><small>${coachOf()&&coachOf().id==='gotham'?'Training game':coachOf()&&coachOf().id==='jynxi'?'Training game · London System, all-out attack':'Training game · coaching on every move'}</small></span></button>`+
     `<div class="bgsec">${ic('sparkle')} Custom bot<small>Build your own: its rating, how far ahead it sees, and its personality. You can't win crowns from it.</small></div>`+
     (()=>{const C=customBot();return`<button class="botcard custom${pref.bot==='custom'?' on':''}" data-v="custom">${avatar(C)}<span><b>${esc(C.name)} <span class="e">${C.elo}</span></b><small>${esc(C.tag)}</small></span></button><div class="cbpanel" id="cbPanel" hidden></div>`;})()+
@@ -4544,7 +4680,7 @@ function recordGame(res,score){
 }
 function awardCrowns(res){
   S.crownsEarned=0;S.crownNew=false;
-  if(S.local||S.net||S.ghost||S.bot.custom||!res.winner||res.winner!==S.human)return;
+  if(S.local||S.net||S.ghost||S.bot.custom||S.bot.miguel||!res.winner||res.winner!==S.human)return;
   const n=crownsAtStake(),all=store.get('crowns',{})||{};
   S.crownsEarned=n;S.crownNew=n>(all[S.bot.id]||0);
   if(S.crownNew){all[S.bot.id]=n;store.set('crowns',all);window.crownSync&&window.crownSync();}
@@ -6978,7 +7114,7 @@ setInterval(()=>{
       if(r&&r.ctl&&vsCpu&&S.gid===pg&&S.liveT0===pt0&&!S.over&&!(CTL.on&&CTL.gid===pg)){CTL.on=true;CTL.gid=pg;CTL.t0=pt0;CTL.seen=0;CTL.fails=0;S.ctlUsed=true;ctlPoll();}})
     .catch(()=>{}).finally(()=>{LIVE_PUSH.busy=false;});
 },1500);
-function liveVsCpu(){return!!(S&&S.bot&&!S.net&&!S.ghost&&!S.local&&!S.tut&&!S.spectate&&S.bot.id!=='friend'&&!S.bot.levy&&!S.trap&&!(S.over&&S.over.type==='review'));}
+function liveVsCpu(){return!!(S&&S.bot&&!S.bot.miguel&&!S.net&&!S.ghost&&!S.local&&!S.tut&&!S.spectate&&S.bot.id!=='friend'&&!S.bot.levy&&!S.trap&&!(S.over&&S.over.type==='review'));}
 
 $('board').addEventListener('pointerdown',()=>sayBubHide(),{passive:true}); // the bubble never hides a piece the player is reaching for
 $('oppWho').addEventListener('click',()=>{if(S.ghost&&S.bot)openProfile(S.bot.rid||{name:S.bot.name,base:S.bot.elo});});

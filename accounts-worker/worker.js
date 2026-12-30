@@ -851,6 +851,20 @@ export default {
           else await env.DB.prepare('INSERT INTO fp_players(uid,name,rating,games,sus,watch,level,updated,score,signals,reports) VALUES(?,?,800,0,0,0,1,?,?,?,1) ON CONFLICT(uid) DO NOTHING').bind(target, str(b.rname, 24) || null, now, 13, JSON.stringify([{ k: 'reports', w: 1, t: 'reported by 1 player' }])).run();
           return json(req, { ok: true });
         }
+        if (op === 'mgBot') { // the Miguel Sanchez bot: his play model and every saved game of his, only for the admin (fp_admins), checked here on the server
+          if (!(await fpAdmin(env, me))) return err(req, 'not-admin', 403);
+          await env.DB.prepare('CREATE TABLE IF NOT EXISTS bot_brains(id TEXT PRIMARY KEY, uid TEXT NOT NULL, data TEXT NOT NULL, updated INTEGER)').run();
+          const br = await env.DB.prepare("SELECT uid,data,updated FROM bot_brains WHERE id='miguel'").first();
+          if (!br) return err(req, 'not-ready', 404);
+          const { results } = await env.DB.prepare('SELECT t0,side,mv,result,my_r FROM fp_games WHERE uid=? ORDER BY t0').bind(br.uid).all();
+          const games = results.filter(g => g.mv && /^[wb]$/.test(g.side)).map(g => ({ t0: g.t0, side: g.side, mv: g.mv }));
+          const lv = await env.DB.prepare('SELECT data FROM live WHERE uid=?').bind(br.uid).first(); // his newest game, if it isn't in the saved games yet
+          if (lv) { try { const d = JSON.parse(lv.data); if (d && d.over && d.mv && !d.st && /^[wb]$/.test(d.side) && !games.some(g => Math.abs(g.t0 - d.t0) < 120e3)) games.push({ t0: d.t0, side: d.side, mv: String(d.mv) }); } catch (e) { } }
+          const fp = await env.DB.prepare('SELECT rating FROM fp_players WHERE uid=?').bind(br.uid).first();
+          const last = results.length ? results[results.length - 1].my_r : null;
+          const cc = await env.DB.prepare('SELECT cc FROM countries WHERE uid=?').bind(br.uid).first();
+          return json(req, { brain: JSON.parse(br.data), games, rating: (fp && fp.rating) || last || null, cc: cc ? cc.cc : '', updated: br.updated });
+        }
         if (op === 'fpMe') { // is this player suspended from rated games while a moderator reviews them?
           const r = await env.DB.prepare('SELECT susp FROM fp_players WHERE uid=?').bind(me).first();
           const admin = await fpAdmin(env, me);
