@@ -791,6 +791,48 @@ html:not([data-menu-theme="gold"]) .pcard .prog .bar{background:linear-gradient(
 #tiIntro.gm .nm{text-shadow:0 0 22px rgba(220,226,240,.55)}
 #tiIntro.sm .fx{background:radial-gradient(circle,rgba(176,106,224,.0) 18%,rgba(176,106,224,.35) 22%,transparent 26%),radial-gradient(circle,transparent 30%,rgba(120,70,210,.25) 34%,transparent 38%),radial-gradient(circle,transparent 44%,rgba(176,106,224,.18) 48%,transparent 52%);animation:tiPulse 1.4s ease-out infinite}
 #tiIntro.sm .tl{color:#e2b8ff;text-shadow:0 0 16px rgba(176,106,224,.9)}
+#brIntro{position:fixed;inset:0;z-index:1002;background:#000;cursor:pointer;overflow:hidden;transition:opacity .4s;-webkit-tap-highlight-color:transparent}
+#brIntro.out{opacity:0}
+#brIntro canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#brIntro .brtop{position:absolute;left:0;right:0;top:max(28px,7vh);text-align:center;font:700 13px/1.2 system-ui,sans-serif;letter-spacing:.32em;text-transform:uppercase;color:#d5dbff;opacity:0;animation:brTop .9s .4s ease both;text-shadow:0 0 12px rgba(120,140,255,.85)}
+#brIntro .brcap{position:absolute;left:0;right:0;top:70%;text-align:center;opacity:0;transform:translateY(16px);transition:opacity .7s .25s,transform .9s .25s cubic-bezier(.2,1.3,.4,1);pointer-events:none}
+#brIntro.landed .brcap{opacity:1;transform:none}
+#brIntro .brcap b{display:block;font:900 clamp(26px,6.5vw,54px)/1.05 Georgia,'Times New Roman',serif;letter-spacing:.18em;padding-left:.18em;background:linear-gradient(#fff7d6,#f5c94e 55%,#b87a16);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 #4a2c05) drop-shadow(0 0 18px rgba(255,190,80,.55))}
+#brIntro .brcap span{display:block;margin-top:10px;font:700 clamp(12px,2.6vw,16px)/1 system-ui,sans-serif;letter-spacing:.62em;padding-left:.62em;color:#e8dcff;text-shadow:0 0 10px rgba(160,130,255,.8)}
+#brIntro .skip{position:absolute;right:14px;bottom:12px;font:600 12px system-ui,sans-serif;color:rgba(255,255,255,.45)}
+@keyframes brTop{from{opacity:0;letter-spacing:.62em}to{opacity:1;letter-spacing:.32em}}
+
+/* Boss Rush event screen */
+.evhero.br{background:radial-gradient(120% 90% at 50% 0%,#2a2470 0%,#110f33 55%,#07060f 100%);border-color:#3b3590}
+.evhero.br .evglow{background:radial-gradient(closest-side,rgba(255,206,90,.32),transparent)}
+.evhero.br .evtag{background:#3a2f9a}
+.evhero.br .evcd div{border-color:#4b43a8;background:rgba(10,8,40,.6)}
+.evhero.br .evend{color:#b9b3e6}
+.brstand{position:relative;margin:14px auto 12px;max-width:420px;text-align:left;background:rgba(0,0,0,.28);border:1px solid rgba(255,214,110,.22);border-radius:14px;padding:10px 12px}
+.brstand h3{margin:0 0 6px;font:800 12px/1 system-ui;letter-spacing:.14em;text-transform:uppercase;color:#f3cf6b}
+.brstand ol{list-style:none;margin:0;padding:0}
+.brstand li{display:flex;align-items:center;gap:10px;padding:6px 4px;border-top:1px solid rgba(255,255,255,.06);font-size:14px}
+.brstand li:first-child{border-top:0}
+.brstand li .p{width:22px;text-align:center;font-weight:800;color:#b9b3e6}
+.brstand li:first-child .p{color:#f3cf6b}
+.brstand li b{flex:1;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.brstand li .n{font-weight:800;color:#fff;font-variant-numeric:tabular-nums}
+.brstand li.me{background:rgba(243,207,107,.1);border-radius:8px}
+.brstand .none{margin:4px 0;color:#bdb8e0;font-size:14px}
+.brrules{position:relative;margin:0 auto 12px;max-width:440px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.brrules div{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:9px 6px;font-size:12px;color:#cfcbe9;line-height:1.3}
+.brrules b{display:block;font-size:15px;color:#fff;margin-bottom:2px}
+.bdg.brs{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;padding:0;margin-right:6px;vertical-align:middle;border-radius:6px;background:linear-gradient(#2d2890,#16125a);border:1px solid #f3cf6b}
+.bdg.brs svg{width:12px;height:12px}
+.endbr{margin:-2px 0 10px;text-align:center;font-size:14px;color:#e8e2ff}
+.endbr:empty{display:none}
+.endbr b{color:#f3cf6b}
+/* your own intro (Titles) */
+.myintro{margin:0 0 12px;padding:12px;border-radius:14px;background:var(--panel2,#1d1d1d);border:1px solid var(--line,#333)}
+.myintro h3{margin:0 0 4px;font-size:15px}.myintro p{margin:0 0 8px;color:var(--muted);font-size:13px}
+.myintro .chips{display:flex;flex-wrap:wrap;gap:6px}
+.myintro .chips button{font:600 13px system-ui;padding:7px 11px;border-radius:999px;border:1px solid var(--line,#444);background:transparent;color:inherit;cursor:pointer}
+.myintro .chips button.on{background:var(--accent,#c9a64a);border-color:var(--accent,#c9a64a);color:#111}
 #tiIntro.sm .star{position:absolute;color:#e8c8ff;font-size:18px;animation:tiTwinkle 1.2s ease-in-out infinite;text-shadow:0 0 10px #b06ae0}
 #tiIntro.bm .fx{background:linear-gradient(rgba(63,191,138,.14) 1px,transparent 1px),linear-gradient(90deg,rgba(63,191,138,.14) 1px,transparent 1px);background-size:34px 34px;animation:tiGrid 2.5s linear infinite;-webkit-mask:radial-gradient(circle,#000 15%,transparent 50%);mask:radial-gradient(circle,#000 15%,transparent 50%)}
 #tiIntro.bm .tl{color:#7ff0bb;font-family:ui-monospace,Menlo,Consolas,monospace;text-shadow:0 0 12px rgba(63,191,138,.9)}
@@ -1425,6 +1467,7 @@ window.KFL.cap=setTimeout(function(){window.kfLoadFinish();},7000);
     <p id="endSub"></p>
     <div class="endbot" id="endBot"></div>
     <div class="endcrowns" id="endCrowns"></div>
+    <div class="endbr" id="endBr"></div>
     <div class="sum" id="endSum"></div>
     <div class="rating" id="endRating"></div>
     <div class="btns" style="grid-template-columns:repeat(5,1fr)">
@@ -2258,6 +2301,7 @@ function worldApply(J){
   if(J.act&&typeof J.act==='object')WORLD.act=J.act;
   if(Array.isArray(J.on))WORLD.on=new Set(J.on);
   if(J.intro){WORLD.intro=J.intro;store.set('worldIntro',J.intro);}
+  if(J.brc&&typeof J.brc==='object'){WORLD.brc=J.brc;store.set('worldBrc',J.brc);setTimeout(()=>{try{brWonCheck();}catch(e){}},1200);}
   if(J.hide&&typeof J.hide==='object'){WORLD.hide=J.hide;store.set('worldHide',J.hide);}
   if(J.rset&&typeof J.rset==='object'){WORLD.rset=J.rset;store.set('worldRset',J.rset);rsetFix(WORLD.real);}
   if(J.lg&&typeof J.lg==='object'){WORLD.lg=J.lg;store.set('worldLg',J.lg);try{LGV++;const wk=lgWeek(Date.now()).wk,S0=store.get('lgSnap',null)||{},S1={};S1[wk]=J.lg;Object.keys(S0).sort().reverse().filter(k=>k!==wk).slice(0,1).forEach(k=>{S1[k]=S0[k];});store.set('lgSnap',S1);}catch(e){}} // ranked divisions
@@ -2524,6 +2568,7 @@ function endGame(res){
   }
   if(S.ghost)ghostAfterGame();
   awardCrowns(res);recordGame(res,score);
+  try{brGameEnd(res);}catch(e){}
   render();setTimeout(()=>showEnd(S.gid),/^trap/.test(res.type)?2300:700);
 }
 function checkEnd(){
@@ -2715,8 +2760,9 @@ function startGame(side,botId,modeId){
   if(typeof alexCleanup==='function')alexCleanup();
   if(B.alex&&!local){alexStart();alexPreload();}
   if(B.evilEmmett&&!local)evilStart();
+  try{brGameStart();}catch(e){}
   if(humanTurn())beginHumanTurn();else{S.busy=true;render();const g=S.gid,t=S.aiTok;setTimeout(()=>{if(S.gid===g&&S.aiTok===t&&!S.over)aiTurn();},500);}
-  setTimeout(()=>{if(!S.tut)sfx('start');musicSync();},0);
+  setTimeout(()=>{if(!S.tut)sfx('start');musicSync();try{selfIntro();}catch(e){}},0);
 }
 /* ---- opponent mood: scared when struggling, confident when winning ---- */
 function moodFor(side){
@@ -4493,6 +4539,7 @@ function showEnd(gid){
   const B=S.bot;
   $('endBot').hidden=!!S.local;
   $('endUndoBtn').hidden=!!(S.net||S.ghost);$('rematchBtn').disabled=false;$('rematchBtn').textContent=(S.net&&NET.theirRematch)||(S.ghost&&S.ghostAsk&&!S.ghostLeft)?'Accept rematch':'Rematch';
+  {const eb=$('endBr');if(eb)eb.innerHTML=S.br&&S.br.msg||'';}
   const ec=$('endCrowns');
   if(S.local||S.net||S.ghost||S.over.winner!==S.human){ec.innerHTML=S.local||S.net||S.ghost?'':`<small>Win with no hints or takebacks to earn all 3 ${CROWN(true)}</small>`;}
   else{const n=S.crownsEarned||0,a=assists();
@@ -4769,20 +4816,54 @@ const menuIco=k=>MENU_ICO[k]||'';
 const EV_ICO='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
 const EVENTS=[{id:'manhunt',name:'The Intro Manhunt',start:new Date(2026,11,17).getTime(),end:new Date(2026,11,31,23,59,59).getTime(),
   text:'One intro, one holder. Whoever holds it can turn up in quick match: you have a 2% chance of meeting them, plus 0.5% for every rated online game you play. Beat them in a ranked game and it\'s yours. Holders can lose it in a ranked game, and must play a ranked game every 4 days, or it goes to someone else at random.'}];
-const NEXT_EVENT={start:new Date(2027,0,1).getTime()};
+// Boss Rush (liam, 2026-12-31): Friday Jan 1 00:00 to Thursday Jan 7 23:59, New York time. The server keeps the count (see BR in the accounts worker).
+// liam: it doesn't show or count until the Intro Manhunt has ended (Dec 31 23:59:59 on the player's own clock, so later than New York midnight in the west)
+const BR_EV={id:'br2027',bot:'mira',start:Math.max(Date.UTC(2027,0,1,5),EVENTS[0].end+1000),end:Date.UTC(2027,0,8,5)};
+EVENTS.push({id:'bossrush',name:'Boss Rush',start:BR_EV.start,end:BR_EV.end,
+  text:'Beat Mira, the 1300 bot, by checkmate with all 3 crowns (no hints, no takebacks) as many times as you can. Whoever has the most wins when the event ends gets the Boss Rush intro for good: deep space, then a spinning gold star with their name on it comes flying in. It plays for their opponents, and for them, when a game starts. A tie goes to whoever got there first.'});
+const NEXT_EVENT={start:Date.UTC(2027,0,8,5)};
 const evNow=()=>{const t=Date.now();return EVENTS.find(e=>t>=e.start&&t<e.end)||null;};
+const BRS={pub:null,me:null,at:0,busy:false};
+const brLive=()=>{const t=Date.now();return t>=BR_EV.start&&t<BR_EV.end;};
+const brChamp=uid=>!!(uid&&(WORLD.brc||store.get('worldBrc',{})||{})[uid]);
+const BR_STAR='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.6.8-4.9 4.6 1.3 6.6L12 17.4l-5.9 3.3 1.3-6.6L2.5 9.5l6.6-.8z" fill="#f6cf5c" stroke="#7a5410" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+const brBadge=uid=>brChamp(uid)?`<span class="bdg brs" title="Boss Rush champion: has the star intro">${BR_STAR}</span>`:'';
+function brLoad(force){ // the standings, and your own wins
+  if(BRS.busy||(!force&&Date.now()-BRS.at<15000))return;BRS.busy=true;
+  const pub=fetch(BRK_API+'/bossrush',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
+  const C=window.ChessCoach,mine=signedIn()&&C&&C.social?C.social('brMe',{}).catch(()=>null):Promise.resolve(null);
+  Promise.all([pub,mine]).then(([P,M])=>{if(P&&P.ev)BRS.pub=P;if(M&&M.ok)BRS.me={n:M.n||0,rank:M.rank||0};BRS.at=Date.now();
+    if(P&&P.champ){WORLD.brc=Object.assign({},WORLD.brc||store.get('worldBrc',{})||{},{[P.champ.uid]:P.champ.name});}
+    if(homeOpen()&&HOME.view==='events')renderHome();}).finally(()=>{BRS.busy=false;});
+}
+function brHero(E){
+  if(!BRS.pub&&!BRS.busy)setTimeout(()=>brLoad(),0);
+  const L=evLeft(E.end),P=BRS.pub,M=BRS.me,id=myAcctId(),box=(n,l)=>`<div><b>${String(n).padStart(2,'0')}</b><small>${l}</small></div>`;
+  const rows=(P&&P.top||[]).map((x,i)=>`<li class="${x.uid===id?'me':''}"><span class="p">${i+1}</span><b>${brkName(x.uid,x.name)}</b><span class="n">${x.n}</span></li>`).join('');
+  const me=!signedIn()?'Sign in to take part. Wins only count for signed-in players.':!M?'Loading your wins…':M.n?`You have <b>${M.n}</b> win${M.n===1?'':'s'}${M.rank?` · you're <b>#${M.rank}</b>`:''}. ${M.rank===1?'Hold on to first place.':'Keep going.'}`:'No wins yet. Checkmate Mira with no hints and no takebacks to get on the board.';
+  return`<section class="evhero br"><div class="evglow"></div><div class="evtag"><i></i>Live event</div><h2>Boss Rush</h2><p>${esc(E.text)}</p>
+    <div class="evcd" id="evCd">${box(L.d,'days')}${box(L.h,'hours')}${box(L.m,'mins')}${box(L.s,'secs')}</div>
+    <p class="evend">Ends ${esc(new Date(E.end-1000).toLocaleString([],{weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'}))}</p>
+    <div class="brrules"><div><b>Mira</b>the 1300 bot</div><div><b>3 crowns</b>no hints or takebacks</div><div><b>Checkmate</b>the win must be mate</div></div>
+    <div class="evme">${me}</div>
+    <div class="brstand"><h3>Standings</h3>${rows?`<ol>${rows}</ol>`:'<p class="none">No wins yet. Be the first.</p>'}</div>
+    <div class="evbtns"><button class="btn pri" data-a="brplay">Play Mira</button><button class="btn" data-a="brprev">Preview the intro</button></div></section>`;
+}
 function evLeft(end,short){let ms=Math.max(0,end-Date.now());const d=Math.floor(ms/864e5);ms-=d*864e5;const h=Math.floor(ms/36e5);ms-=h*36e5;const m=Math.floor(ms/6e4),sec=Math.floor((ms-m*6e4)/1000);
   return short?(d?d+'d '+h+'h':h?h+'h '+m+'m':m+'m '+sec+'s'):{d,h,m,s:sec};}
 function eventsHTML(){
   const E=evNow(),fmt=t=>new Date(t).toLocaleString([],{weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'});
   const box=(n,l)=>`<div><b>${String(n).padStart(2,'0')}</b><small>${l}</small></div>`;
   let hero;
-  if(E){const L=evLeft(E.end),mine=hasIntro(),ch=Math.round(slayerChance()*1000)/10,hn=introHolderName(),hk=(introHolder()||{}).kind;
+  if(E&&E.id==='bossrush')hero=brHero(E);
+  else if(E){const L=evLeft(E.end),mine=hasIntro(),ch=Math.round(slayerChance()*1000)/10,hn=introHolderName(),hk=(introHolder()||{}).kind;
     hero=`<section class="evhero"><div class="evglow"></div><div class="evtag"><i></i>Live event</div><h2>${esc(E.name)}</h2><p>${esc(E.text)}</p>
       <div class="evcd" id="evCd">${box(L.d,'days')}${box(L.h,'hours')}${box(L.m,'mins')}${box(L.s,'secs')}</div>
       <p class="evend">Ends ${esc(fmt(E.end))}</p>
       <div class="evme">${mine?'<b>You hold the intro.</b> Play a ranked game every 4 days, and don\'t lose it in a ranked game.':hn?`The intro is held by <b>${esc(hn)}</b>${hk==='bot'?` · your chance of meeting them: <b>${ch}%</b> per quick match`:''}`:`Your chance of meeting the holder: <b>${ch}%</b> per quick match`}</div>
       <div class="evbtns"><button class="btn pri" data-a="evplay">Play online</button><button class="btn" data-a="evprev">Preview the intro</button></div></section>`;}
+  else if(Date.now()>=BR_EV.end&&Date.now()<BR_EV.end+21*864e5){if(!BRS.pub&&!BRS.busy)setTimeout(()=>brLoad(),0);const c=BRS.pub&&BRS.pub.champ;
+    hero=`<section class="evhero br off"><div class="evtag">Event over</div><h2>Boss Rush</h2><p>${c?`The Boss Rush champion is <b>${brkName(c.uid,c.name)}</b> with <b>${c.n}</b> win${c.n===1?'':'s'} over Mira. The star intro is theirs to keep.`:BRS.pub?'Nobody scored a win this time.':'Loading the result…'}</p>${c?`<div class="evbtns"><button class="btn" data-a="brprev" data-n="${esc(c.name)}">See the champion's intro</button></div>`:''}</section>`;}
   else hero=`<section class="evhero off"><div class="evtag">No live event</div><h2>Next event coming soon</h2><p>Check back here: a new event starts when the last one ends.</p></section>`;
   const nx=`<section class="evnext"><div class="evq">?</div><div><small>Next event</small><b>Starts ${esc(new Date(NEXT_EVENT.start).toLocaleDateString([],{month:'long',day:'numeric'}))}</b><span>Locked until then. It begins the moment ${E?esc(E.name):'this one'} ends.</span></div></section>`;
   return vhead('Events')+hero+nx;
@@ -5112,28 +5193,29 @@ function tiPush(){ // tell the server which of BM / SM this account has, so othe
   TI_BUSY=k;C.social('titles',{t,m}).then(()=>{store.set('tiPushed',k);WORLD.ti=Object.assign({},WORLD.ti||{});if(t)WORLD.ti[id]=t;else delete WORLD.ti[id];}).catch(()=>{}).finally(()=>{TI_BUSY='';});}
 let TI_BUSY='';
 setInterval(()=>{try{tiPush();}catch(e){}},60000); // keep checking: crowns given back by an admin can bring a title back without a new game
-function tiIntro(L,name,preview){ // the opponent of a titled player sees this when the game starts
-  L=TI_ORDER.filter(t=>(L||[]).includes(t));if(!L.length)return;
+function tiIntro(L,name,preview,done){ // the opponent of a titled player sees this when the game starts (preview: true = Titles preview, 'self' = your own as your game starts)
+  let fin=false;const end=()=>{if(fin)return;fin=true;if(done)try{done();}catch(e){}};
+  L=TI_ORDER.filter(t=>(L||[]).includes(t));if(!L.length){end();return;}
   const old=$('tiIntro');if(old)old.remove();
   const T=TITLES.find(x=>x.id===L[0]),d=document.createElement('div');
-  if(T.id==='GM'){gmIntro(L,name,preview);return;}
+  if(T.id==='GM'){gmIntro(L,name,preview,end);return;}
   d.id='tiIntro';d.className=T.cls;d.setAttribute('role','dialog');d.setAttribute('aria-label',`${name}, ${L.map(t=>TITLES.find(x=>x.id===t).name).join(', ')}`);
   let extra='';
   if(T.id==='SM')for(let i=0;i<14;i++)extra+=`<span class="star" style="left:${8+Math.random()*84}%;top:${8+Math.random()*84}%;animation-delay:${(Math.random()*1.2).toFixed(2)}s">✦</span>`;
   if(T.id==='BM')extra='<div class="scan"></div>';
-  d.innerHTML=`<div class="fx"></div>${extra}<div class="tic">${T.id==='GL'?'<div class="crownBig">👑</div>':''}<div class="bds">${L.map(tiBadge).join('')}</div><div class="vs">${preview?'What your opponents see':'You\'re up against'}</div><div class="nm">${esc(name)}</div><div class="tl">${T.name}</div><div class="sub">${T.fx}</div></div><div class="skip">Tap to skip</div>`;
-  const close=()=>{if(d.isConnected)d.remove();};
+  d.innerHTML=`<div class="fx"></div>${extra}<div class="tic">${T.id==='GL'?'<div class="crownBig">👑</div>':''}<div class="bds">${L.map(tiBadge).join('')}</div><div class="vs">${preview==='self'?'Now entering':preview?'What your opponents see':'You\'re up against'}</div><div class="nm">${esc(name)}</div><div class="tl">${T.name}</div><div class="sub">${T.fx}</div></div><div class="skip">Tap to skip</div>`;
+  const close=()=>{if(d.isConnected)d.remove();end();};
   d.addEventListener('click',close);d.addEventListener('animationend',e=>{if(e.target===d)close();});setTimeout(close,3600);
   document.body.appendChild(d);
 }
-function gmIntro(L,name,preview){ // GM: the painting comes to life, fades to black, then the badge and name show
+function gmIntro(L,name,preview,done){ // GM: the painting comes to life, fades to black, then the badge and name show
   const T=TITLES.find(x=>x.id==='GM'),d=document.createElement('div');
   d.id='tiIntro';d.className='gm gmv';d.setAttribute('role','dialog');d.setAttribute('aria-label',`${name}, ${L.map(t=>TITLES.find(x=>x.id===t).name).join(', ')}`);
-  const vs=preview?'What your opponents see':'You\'re up against';
+  const vs=preview==='self'?'Now entering':preview?'What your opponents see':'You\'re up against';
   d.innerHTML=`<video class="gmvid" src="img/gm-intro.mp4" poster="img/gm-intro.jpg" playsinline webkit-playsinline preload="auto"></video><div class="gmcap"><span class="vs">${vs}</span><b>${esc(name)}</b></div><div class="gmblack"></div><div class="gmrev"><div class="tic"><div class="bds">${L.map(tiBadge).join('')}</div><div class="vs">${vs}</div><div class="nm">${esc(name)}</div><div class="tl">${T.name}</div><div class="sub">${T.fx}</div></div></div><div class="skip">Tap to skip</div>`;
   const v=d.querySelector('video');let shown=false,timers=[];
   const later=(f,ms)=>timers.push(setTimeout(f,ms));
-  const close=()=>{timers.forEach(clearTimeout);try{v.pause();v.removeAttribute('src');v.load();}catch(e){}if(!d.isConnected)return;d.classList.add('out');setTimeout(()=>d.remove(),650);};
+  const close=()=>{timers.forEach(clearTimeout);try{v.pause();v.removeAttribute('src');v.load();}catch(e){}if(!d.isConnected)return;d.classList.add('out');setTimeout(()=>{d.remove();if(done)try{done();}catch(e){}},650);};
   const reveal=()=>{if(shown||!d.isConnected)return;shown=true;d.classList.add('rev');later(()=>{try{v.pause();}catch(e){}},1100);later(close,1100+3200);};
   v.addEventListener('ended',reveal);v.addEventListener('error',reveal);
   v.addEventListener('playing',()=>{const left=isFinite(v.duration)&&v.duration>0?(v.duration-v.currentTime)*1000:5200;later(reveal,left+1500);},{once:true}); // in case 'ended' never fires
@@ -5141,6 +5223,221 @@ function gmIntro(L,name,preview){ // GM: the painting comes to life, fades to bl
   d.addEventListener('click',close);
   document.body.appendChild(d);
   const p=v.play();if(p&&p.catch)p.catch(()=>{v.muted=true;const q=v.play();if(q&&q.catch)q.catch(reveal);}); // no sound allowed yet: play it muted
+}
+/* ---- Boss Rush star intro (liam, 2026-12-31): deep space, then a gold star carrying the player's name on its ribbon flies in, spinning ----
+   Drawn on a canvas each frame (no pictures or emoji). mode: 'vs' (your opponent has it), 'self' (your own, as your game starts),
+   'preview', 'won'. done() runs when it ends or is skipped. */
+function starIntro(name,mode,done){
+  name=String(name||'Player').slice(0,24);
+  const old=document.getElementById('brIntro');if(old)old.remove();
+  const d=document.createElement('div');d.id='brIntro';d.setAttribute('role','dialog');d.setAttribute('aria-label',name+', Boss Rush champion');
+  const top=mode==='vs'?'You\'re up against':mode==='self'?'Now entering':mode==='won'?'You won the Boss Rush':'What your opponents see';
+  d.innerHTML=`<canvas></canvas><div class="brtop">${esc(top)}</div><div class="brcap"><b>BOSS RUSH</b><span>CHAMPION</span></div><div class="skip">Tap to skip</div>`;
+  document.body.appendChild(d);
+  const cv=d.querySelector('canvas'),c=cv.getContext('2d'),cap=d.querySelector('.brcap');
+  const RM=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+  let W=0,H=0,DPR=1,neb=null,raf=0,ended=false,t0=performance.now(),last=t0;
+  // a fixed sky for this name, so the same player always gets the same stars
+  let seed=0;for(const ch of name)seed=(seed*31+ch.charCodeAt(0))>>>0;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+  const T_FLY=1.05,T_LAND=3.25,T_END=RM?3.2:6.6;
+  const fit=()=>{DPR=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);neb=nebula();};
+  // ---- the nebula and dust, drawn once at half size
+  function nebula(){
+    const o=document.createElement('canvas'),w=Math.max(2,Math.round(W*DPR/2)),h=Math.max(2,Math.round(H*DPR/2));o.width=w;o.height=h;const g=o.getContext('2d');
+    g.fillStyle='#020309';g.fillRect(0,0,w,h);g.globalCompositeOperation='lighter';
+    const cols=[[96,44,190],[34,78,210],[18,140,170],[170,40,150],[60,30,140]];
+    for(let i=0;i<26;i++){const x=w*(.1+rnd()*.8),y=h*(.08+rnd()*.84),r=Math.max(w,h)*(.12+rnd()*.32),k=cols[i%cols.length],a=.05+rnd()*.09;
+      const gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,`rgba(${k[0]},${k[1]},${k[2]},${a})`);gr.addColorStop(.55,`rgba(${k[0]},${k[1]},${k[2]},${a*.35})`);gr.addColorStop(1,'rgba(0,0,0,0)');
+      g.fillStyle=gr;g.fillRect(0,0,w,h);}
+    for(let i=0;i<w*h/260;i++){const x=rnd()*w,y=rnd()*h,b=rnd();g.fillStyle=`rgba(${200+b*55|0},${200+b*40|0},255,${.08+b*.35})`;g.fillRect(x,y,b>.97?1.6:.8,b>.97?1.6:.8);}
+    g.globalCompositeOperation='source-over';return o;
+  }
+  // ---- warp stars: they rush past, then slow to a drift
+  const STARS=Array.from({length:520},()=>({x:rnd()*2-1,y:rnd()*2-1,z:.05+rnd()*.95,h:rnd()}));
+  const sparks=[],trail=[];
+  const ease=p=>1-Math.pow(1-p,3),cl=v=>Math.max(0,Math.min(1,v));
+  const bez=(a,b,cc,dd,u)=>{const v=1-u;return v*v*v*a+3*v*v*u*b+3*v*u*u*cc+u*u*u*dd;};
+  function warpSpeed(t){return t<.25?2.4:t<1.6?2.4*Math.pow(1-(t-.25)/1.35,2)+.05:.05;}
+  function drawStars(t,dt){
+    const cx=W/2,cy=H*.44,f=Math.max(W,H)*.55,sp=RM?0:warpSpeed(t);
+    c.lineCap='round';
+    for(const s of STARS){
+      const z0=s.z;s.z-=sp*dt*.6;if(s.z<.02){s.z=1;s.x=rnd()*2-1;s.y=rnd()*2-1;continue;}
+      const x=cx+s.x/s.z*f*.5,y=cy+s.y/s.z*f*.5;if(x<-40||x>W+40||y<-40||y>H+40){s.z=1;s.x=rnd()*2-1;s.y=rnd()*2-1;continue;}
+      const px=cx+s.x/z0*f*.5,py=cy+s.y/z0*f*.5,a=Math.min(1,(1-s.z)*1.3),w=Math.max(.6,(1-s.z)*2.4);
+      const col=s.h<.15?`rgba(255,226,170,${a})`:s.h<.45?`rgba(180,205,255,${a})`:`rgba(245,247,255,${a})`;
+      c.strokeStyle=col;c.lineWidth=w;c.beginPath();c.moveTo(px,py);c.lineTo(x+.01,y+.01);c.stroke();
+    }
+  }
+  // ---- a ringed planet in the lower corner and a far-off sun where the star comes from
+  function drawPlanet(t){
+    const m=Math.min(W,H),R=m*.42,x=W*.1-R*.2,y=H+R*.32,drift=Math.sin(t*.25)*m*.01;
+    c.save();c.translate(x+drift,y);
+    const ring=(front)=>{c.save();c.rotate(-.32);c.scale(1,.24);
+      if(front){c.beginPath();c.rect(-R*2.2,0,R*4.4,R*2.2);c.clip();}
+      for(let i=0;i<5;i++){c.beginPath();c.arc(0,0,R*(1.35+i*.11),0,Math.PI*2);c.lineWidth=R*(.07-i*.008);c.strokeStyle=`rgba(${190-i*14},${170-i*10},${230-i*8},${.28-i*.035})`;c.stroke();}
+      c.restore();};
+    ring(false);
+    const g=c.createRadialGradient(R*.45,-R*.5,R*.1,0,0,R);g.addColorStop(0,'#7088e8');g.addColorStop(.4,'#2c3f96');g.addColorStop(.85,'#0d1236');g.addColorStop(1,'#05060f');
+    c.fillStyle=g;c.beginPath();c.arc(0,0,R,0,Math.PI*2);c.fill();
+    c.save();c.clip();c.globalAlpha=.07;for(let i=-4;i<5;i++){c.fillStyle=i%2?'#9fb2ff':'#0b1040';c.beginPath();c.ellipse(0,i*R*.19,R*1.1,R*.045,0,0,Math.PI*2);c.fill();}c.globalAlpha=1;const sh=c.createRadialGradient(R*.55,-R*.6,R*.2,R*.1,-R*.1,R*1.25);sh.addColorStop(0,'rgba(0,0,0,0)');sh.addColorStop(.6,'rgba(2,3,12,.35)');sh.addColorStop(1,'rgba(2,3,12,.85)');c.fillStyle=sh;c.fillRect(-R,-R,R*2,R*2);c.restore();
+    c.lineWidth=R*.035;c.strokeStyle='rgba(120,170,255,.55)';c.shadowColor='rgba(110,160,255,.9)';c.shadowBlur=R*.12;c.beginPath();c.arc(0,0,R*.995,-Math.PI*.95,-Math.PI*.05);c.stroke();c.shadowBlur=0;
+    ring(true);c.restore();
+  }
+  function drawSun(t){
+    const x=W*.86,y=H*.12,r=Math.min(W,H)*.06*(1+.06*Math.sin(t*3)),a=t<T_FLY?cl(t/.6):cl(1-(t-T_FLY)/.8);if(a<=0)return;
+    const g=c.createRadialGradient(x,y,0,x,y,r*3);g.addColorStop(0,`rgba(255,250,225,${a})`);g.addColorStop(.25,`rgba(255,214,120,${a*.55})`);g.addColorStop(1,'rgba(255,170,60,0)');
+    c.fillStyle=g;c.beginPath();c.arc(x,y,r*3,0,Math.PI*2);c.fill();
+    c.strokeStyle=`rgba(255,236,190,${a*.7})`;c.lineWidth=1.4;c.beginPath();c.moveTo(x-r*2.6,y);c.lineTo(x+r*2.6,y);c.moveTo(x,y-r*2);c.lineTo(x,y+r*2);c.stroke();
+  }
+  // ---- the star: ten bevelled faces lit from the top left, a ribbon across it with the name
+  const GOLD=[[110,66,10],[196,132,24],[245,196,66],[255,236,160],[255,250,222]];
+  const gold=b=>{b=cl(b)*(GOLD.length-1);const i=Math.min(GOLD.length-2,Math.floor(b)),f=b-i,A=GOLD[i],B=GOLD[i+1];return`rgb(${A[0]+(B[0]-A[0])*f|0},${A[1]+(B[1]-A[1])*f|0},${A[2]+(B[2]-A[2])*f|0})`;};
+  function starPath(R,ri){c.beginPath();for(let k=0;k<10;k++){const a=-Math.PI/2+k*Math.PI/5,r=k%2?ri:R;k?c.lineTo(Math.cos(a)*r,Math.sin(a)*r):c.moveTo(Math.cos(a)*r,Math.sin(a)*r);}c.closePath();}
+  function drawStar(x,y,R,th,roll,shine,glow){
+    const cs=Math.cos(th),sx=Math.max(.035,Math.abs(cs)),front=cs>=0,ri=R*.48,sn=Math.sin(th);
+    c.save();c.translate(x,y);c.rotate(roll);
+    // halo
+    const hg=c.createRadialGradient(0,0,R*.2,0,0,R*2.6);hg.addColorStop(0,`rgba(255,214,110,${.42*glow})`);hg.addColorStop(.4,`rgba(255,170,60,${.16*glow})`);hg.addColorStop(1,'rgba(255,150,40,0)');
+    c.fillStyle=hg;c.beginPath();c.arc(0,0,R*2.6,0,Math.PI*2);c.fill();
+    c.scale(sx,1);
+    // the star's edge (thickness shows while it is side-on)
+    const edge=R*.09*(1-sx);if(edge>.5){c.save();c.translate(front?-edge:edge,0);starPath(R,ri);c.fillStyle='#6b430b';c.fill();c.restore();}
+    c.save();c.shadowColor='rgba(255,196,80,.95)';c.shadowBlur=R*.45*glow;starPath(R,ri);c.fillStyle=gold(.4);c.fill();c.restore();
+    for(let k=0;k<5;k++){
+      const at=-Math.PI/2+k*2*Math.PI/5,al=at-Math.PI/5,ar=at+Math.PI/5,T=[Math.cos(at)*R,Math.sin(at)*R],L=[Math.cos(al)*ri,Math.sin(al)*ri],Rr=[Math.cos(ar)*ri,Math.sin(ar)*ri];
+      for(const [side,P] of [[-1,L],[1,Rr]]){
+        const na=at+side*Math.PI/2*.62; // the face's slope points this way
+        let b=.52+.42*Math.cos(na-(-Math.PI*.78));b+=.32*sn*Math.sign(Math.cos(na))*(front?1:-1);if(!front)b*=.72;
+        c.beginPath();c.moveTo(0,0);c.lineTo(P[0],P[1]);c.lineTo(T[0],T[1]);c.closePath();c.fillStyle=gold(b);c.fill();
+        c.strokeStyle='rgba(90,52,6,.55)';c.lineWidth=R*.012;c.stroke();
+      }
+    }
+    // the shine that sweeps across the face
+    if(shine>0&&shine<1){c.save();starPath(R,ri);c.clip();const sxp=-R*1.6+shine*R*3.2,sg=c.createLinearGradient(sxp-R*.5,-R,sxp+R*.5,R);
+      sg.addColorStop(0,'rgba(255,255,255,0)');sg.addColorStop(.5,'rgba(255,255,240,.75)');sg.addColorStop(1,'rgba(255,255,255,0)');c.globalCompositeOperation='lighter';c.fillStyle=sg;c.fillRect(-R*1.2,-R*1.2,R*2.4,R*2.4);c.restore();}
+    starPath(R,ri);c.lineWidth=R*.035;c.strokeStyle='#5a3606';c.stroke();
+    starPath(R*.97,ri*.97);c.lineWidth=R*.012;c.strokeStyle='rgba(255,246,200,.6)';c.stroke();
+    // ribbon with the name
+    if(sx>.14){
+      const rw=R*1.3,rh=R*.36,ry=R*.08;
+      c.fillStyle='#120f3d';for(const s of [-1,1]){c.beginPath();c.moveTo(s*rw*.86,ry-rh*.42);c.lineTo(s*rw*1.24,ry-rh*.42);c.lineTo(s*rw*1.12,ry+rh*.08);c.lineTo(s*rw*1.24,ry+rh*.58);c.lineTo(s*rw*.86,ry+rh*.58);c.closePath();c.fill();}
+      c.fillStyle='#0a0826';for(const s of [-1,1]){c.beginPath();c.moveTo(s*rw*.86,ry+rh*.5);c.lineTo(s*rw,ry+rh*.5);c.lineTo(s*rw*.86,ry+rh*.62);c.closePath();c.fill();}
+      const rg=c.createLinearGradient(0,ry-rh/2,0,ry+rh/2);rg.addColorStop(0,'#3a35b8');rg.addColorStop(.5,'#221d86');rg.addColorStop(1,'#141055');
+      c.fillStyle=rg;c.beginPath();c.moveTo(-rw,ry-rh/2);c.quadraticCurveTo(0,ry-rh/2-R*.06,rw,ry-rh/2);c.lineTo(rw,ry+rh/2);c.quadraticCurveTo(0,ry+rh/2-R*.06,-rw,ry+rh/2);c.closePath();c.fill();
+      c.strokeStyle='#f3cf6b';c.lineWidth=R*.02;c.stroke();
+      if(front){
+        let fs=rh*.62;c.font=`800 ${fs}px Georgia,'Times New Roman',serif`;const tw=c.measureText(name).width;if(tw>rw*1.8){fs*=rw*1.8/tw;c.font=`800 ${fs}px Georgia,'Times New Roman',serif`;}
+        c.textAlign='center';c.textBaseline='middle';const tg=c.createLinearGradient(0,ry-fs/2,0,ry+fs/2);tg.addColorStop(0,'#fff6cf');tg.addColorStop(.55,'#f6cf5c');tg.addColorStop(1,'#c88a1c');
+        c.fillStyle='rgba(0,0,0,.45)';c.fillText(name,R*.012,ry-R*.02+R*.018);c.fillStyle=tg;c.fillText(name,0,ry-R*.02);
+      }
+    }
+    c.restore();
+  }
+  function twinkle(x,y,s,a){c.save();c.globalAlpha=a;c.translate(x,y);const g=c.createRadialGradient(0,0,0,0,0,s);g.addColorStop(0,'rgba(255,252,235,1)');g.addColorStop(1,'rgba(255,220,140,0)');c.fillStyle=g;c.beginPath();c.arc(0,0,s,0,Math.PI*2);c.fill();
+    c.fillStyle='#fffbe8';c.beginPath();c.moveTo(0,-s*1.8);c.lineTo(s*.12,0);c.lineTo(0,s*1.8);c.lineTo(-s*.12,0);c.closePath();c.fill();c.beginPath();c.moveTo(-s*1.8,0);c.lineTo(0,s*.12);c.lineTo(s*1.8,0);c.lineTo(0,-s*.12);c.closePath();c.fill();c.restore();}
+  const GL=Array.from({length:7},(_,i)=>({a:i/7*Math.PI*2+rnd(),r:1.05+rnd()*.5,p:rnd()*3}));
+  let landed=false;
+  function frame(now){
+    if(ended)return;
+    const dt=Math.min(.05,(now-last)/1000);last=now;let t=(now-t0)/1000;if(RM)t=Math.max(t,T_LAND+.9);
+    c.setTransform(DPR,0,0,DPR,0,0);
+    c.globalAlpha=1;c.drawImage(neb,0,0,W,H);
+    c.save();c.globalAlpha=cl(t/.5);drawStars(t,dt);c.restore();
+    drawSun(t);drawPlanet(t);
+    const m=Math.min(W,H),Rf=Math.min(W*.25,H*.2),cx=W/2,cy=H*.44;
+    // rays behind the star once it lands
+    if(t>T_LAND){const a=cl((t-T_LAND)/.9)*.5;c.save();c.translate(cx,cy);c.rotate(t*.18);c.globalCompositeOperation='lighter';
+      for(let i=0;i<14;i++){c.rotate(Math.PI/7);const g=c.createLinearGradient(0,0,0,-m*.75);g.addColorStop(0,`rgba(255,214,120,${a*.55})`);g.addColorStop(1,'rgba(255,190,90,0)');c.fillStyle=g;c.beginPath();c.moveTo(0,0);c.lineTo(-m*.05,-m*.75);c.lineTo(m*.05,-m*.75);c.closePath();c.fill();}
+      c.restore();}
+    // sparks
+    c.save();c.globalCompositeOperation='lighter';
+    for(let i=sparks.length-1;i>=0;i--){const s=sparks[i];s.l-=dt;if(s.l<=0){sparks.splice(i,1);continue;}s.x+=s.vx*dt;s.y+=s.vy*dt;s.vx*=.96;s.vy*=.96;const a=cl(s.l/s.m);
+      c.fillStyle=`rgba(255,${200+55*a|0},${120+100*a|0},${a})`;c.beginPath();c.arc(s.x,s.y,s.s*a+.3,0,Math.PI*2);c.fill();}
+    c.restore();
+    {const lt=t-T_LAND;if(lt>0&&lt<1.4){c.strokeStyle=`rgba(255,220,150,${cl(1-lt/1.2)*.8})`;c.lineWidth=2+10*(1-cl(lt/1.2));c.beginPath();c.ellipse(cx,cy,lt*m*1.1,lt*m*.38,0,0,Math.PI*2);c.stroke();}} // the shock ring, behind the star
+    // the star's flight: from the far-off sun, a swoop, then into the middle
+    if(t>=T_FLY){
+      const p=cl((t-T_FLY)/(T_LAND-T_FLY)),e=ease(p);
+      const x=bez(W*.86,W*.12,W*.04,cx,e),y=bez(H*.12,H*.02,H*.7,cy,e),R=Rf*(.03+.97*Math.pow(e,1.6));
+      const land=t-T_LAND;
+      let th=(1-e)*Math.PI*2*5,roll=.5*(1-e)*Math.sin(t*5);
+      if(land>0){th=.42*Math.sin(land*9)*Math.exp(-land*3.2)+.16*Math.sin(land*1.4)*cl(land/1.5);roll=.03*Math.sin(land*1.1);}
+      if(p<1){trail.push({x,y,r:R});if(trail.length>22)trail.shift();
+        for(let k=0;k<3;k++)sparks.push({x:x+(rnd()-.5)*R,y:y+(rnd()-.5)*R,vx:(rnd()-.5)*60,vy:(rnd()-.5)*60+20,l:.5+rnd()*.7,m:.5+rnd()*.7,s:1+rnd()*2.4*(.3+e)});}
+      else if(trail.length)trail.shift();
+      // the comet tail
+      if(trail.length>1){c.save();c.globalCompositeOperation='lighter';c.lineCap='round';
+        for(let i=1;i<trail.length;i++){const a=trail[i-1],b=trail[i],f=i/trail.length;c.strokeStyle=`rgba(255,${190+50*f|0},${90+90*f|0},${.5*f})`;c.lineWidth=Math.max(1,b.r*.9*f);c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();}c.restore();}
+      if(!landed&&p>=1){landed=true;sfx('brLand');for(let k=0;k<90;k++){const a=rnd()*Math.PI*2,v=120+rnd()*420;sparks.push({x:cx,y:cy,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:.6+rnd()*.9,m:.6+rnd()*.9,s:1.2+rnd()*2.6});}
+        cap.style.top=Math.round(cy+Rf*1.25)+'px';d.classList.add('landed');}
+      drawStar(x,y,R,th,roll,land>.35&&land<1.35?(land-.35):land>2.2&&land<3.2?land-2.2:0,cl(.35+e));
+      if(land>0)for(const g of GL){const ph=(t*.9+g.p)%3/3,a=Math.sin(ph*Math.PI);if(a>.05)twinkle(cx+Math.cos(g.a)*Rf*g.r,cy+Math.sin(g.a)*Rf*g.r*.92,Rf*.07*a,a);}
+    }
+    // the flash and the shock ring when it lands
+    const lt=t-T_LAND;
+    if(lt>0&&lt<1.4){const a=Math.exp(-lt*7);c.fillStyle=`rgba(255,248,225,${a*.75})`;c.fillRect(0,0,W,H);
+}
+    // fade in and out
+    const fo=t<.35?1-t/.35:t>T_END-.6?cl((t-(T_END-.6))/.6):0;if(fo>0){c.fillStyle=`rgba(0,0,0,${fo})`;c.fillRect(0,0,W,H);}
+    if(t>=T_END){close();return;}
+    raf=requestAnimationFrame(frame);
+  }
+  function close(){if(ended)return;ended=true;cancelAnimationFrame(raf);removeEventListener('resize',fit);d.classList.add('out');setTimeout(()=>{d.remove();if(done)try{done();}catch(e){}},RM?10:420);}
+  fit();addEventListener('resize',fit);
+  d.addEventListener('click',close);
+  setTimeout(()=>{if(!ended)sfx('brWhoosh');},T_FLY*1000-150);
+  if(RM){d.classList.add('landed');cap.style.top=Math.round(H*.44+Math.min(W*.25,H*.2)*1.25)+'px';}
+  raf=requestAnimationFrame(frame);
+  return{close};
+}
+
+// ---- intros one after another: your own first as your game starts, then your opponent's ----
+const INQ={busy:false,q:[]};
+function introQueue(fn){
+  if(INQ.busy){INQ.q.push(fn);return;}
+  INQ.busy=true;let fin=false;const next=()=>{if(fin)return;fin=true;clearTimeout(tm);INQ.busy=false;const n=INQ.q.shift();if(n)introQueue(n);};
+  const tm=setTimeout(next,16000);try{fn(next);}catch(e){next();}
+}
+// ---- your own intros (liam, 2026-12-31: "make it so any intros play for them to when going in a game") ----
+const INTRO_NAMES={star:'Boss Rush star',WC:'World Champion',GL:'Global Leader',GM:'Grand Master',SM:'Special Master',BM:'Bot Master',arrive:'Intro Manhunt arrival'};
+function myIntros(){if(!signedIn())return[];const L=[],T=myTitles();if(brChamp(myAcctId()))L.push('star');TI_ORDER.forEach(t=>{if(T.includes(t))L.push(t);});if(hasIntro())L.push('arrive');return L;}
+function myIntroPick(){const L=myIntros(),p=store.get('myIntro','auto');if(p==='off')return null;return L.includes(p)?p:L[0]||null;}
+function playIntro(k,name,mode,done){const fin=done||(()=>{});
+  if(k==='star')starIntro(name,mode,fin);else if(k==='arrive')slayerArrive(fin,name);else tiIntro([k],name,mode,fin);}
+function selfIntro(){ // as a game starts (not same-screen games, lessons or puzzles)
+  const k=myIntroPick();if(!k||!S||S.local||S.tut)return;const g=S.gid;
+  introQueue(done=>{if(S.gid!==g||S.over){done();return;}playIntro(k,myNetName(),'self',done);});
+}
+function myIntroHTML(){
+  const L=myIntros();if(!L.length)return'';const p=store.get('myIntro','auto'),cur=myIntroPick();
+  return`<section class="myintro"><h3>Your intro</h3><p>You see your own intro too when a game starts. Pick which one plays.</p><div class="chips">${L.map(k=>`<button data-a="myintro" data-v="${k}" class="${cur===k?'on':''}">${INTRO_NAMES[k]}</button>`).join('')}<button data-a="myintro" data-v="off" class="${p==='off'?'on':''}">Off</button>${cur?'<button data-a="myintroprev">▶ Preview</button>':''}</div></section>`;}
+// ---- Boss Rush: the game against Mira tells the server it started, and a 3-crown checkmate win is sent with its moves ----
+function brWonCheck(){ // once, for the winner: their intro, then a card
+  const id=myAcctId();if(!id||!brChamp(id)||store.get('brWonSeen','')===BR_EV.id||Date.now()<BR_EV.end)return;
+  if(S&&S.mode&&!S.over&&!homeOpen())return; // not in the middle of a game
+  store.set('brWonSeen',BR_EV.id);
+  starIntro(myNetName(),'won',()=>{S.card={q:null,title:'You won the Boss Rush!',text:'The star intro is yours to keep. Your opponents see it when a game against you starts, and you see it too. Pick which intro plays for you in Titles.'};try{render();}catch(e){}});
+}
+function brGameStart(){
+  if(!S||S.local||!S.bot||S.bot.id!==BR_EV.bot||S.trap||!brLive()||!signedIn())return;
+  const C=window.ChessCoach;if(!C||!C.social)return;
+  S.br={tok:null,n:null};const br=S.br;
+  C.social('brStart',{bot:BR_EV.bot}).then(r=>{if(r&&r.ok){br.tok=r.tok;br.n=r.n;}}).catch(()=>{});
+  S.card={q:null,title:'Boss Rush is on',text:`Checkmate Mira with <b>no hints and no takebacks</b> (all 3 crowns) and it counts as a Boss Rush win. Most wins by ${esc(new Date(BR_EV.end-1).toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'}))} gets the star intro.`};
+}
+function brGameEnd(res){
+  const br=S.br;if(!br||br.sent)return;br.sent=true;
+  const el=()=>$('endBr'),show=h=>{br.msg=h;const e=el();if(e)e.innerHTML=h;};
+  if(!(res&&res.winner&&res.winner===S.human)){show('');return;}
+  if(res.type!=='mate'){show('Boss Rush: only checkmate wins count.');return;}
+  if((S.crownsEarned||0)<3){show('Boss Rush: this win used a hint or takeback, so it doesn\'t count. Win with all 3 crowns.');return;}
+  if(!br.tok){show('Boss Rush: this game couldn\'t be checked with the server, so it didn\'t count.');return;}
+  show('Boss Rush: sending your win…');
+  window.ChessCoach.social('brWin',{tok:br.tok,mv:encMoves(),side:S.human,crowns:3}).then(r=>{
+    if(r&&r.counted){show(`${BR_STAR.replace('<svg','<svg style="width:15px;height:15px;vertical-align:-2px"')} Boss Rush win counted! You have <b>${r.n}</b> win${r.n===1?'':'s'}${r.rank?` · you're <b>#${r.rank}</b>`:''}`);BRS.me={n:r.n,rank:r.rank};BRS.at=0;}
+    else show('Boss Rush: this win didn\'t count'+(r&&r.why==='same-game'?' (the same game was already counted).':r&&r.why==='over'?' (the event is over).':'.'));
+  }).catch(()=>show('Boss Rush: this win didn\'t count (no connection to the server).'));
 }
 function titlesHTML(){
   const r=store.get('rating',800),me=new Set(myTitles()),id=myAcctId(),rows=(()=>{try{return worldRows(WORLD.real);}catch(e){return[];}})(),top=rows[0];
@@ -5161,6 +5458,7 @@ function titlesHTML(){
   else{const pos=id?rows.findIndex(x=>x.uid===id):-1,tr=top?top.rating:0;
     gl=`<p>Held by <b>${esc(top?top.name||'Player':'nobody')}</b>${top?` with <b>${tr}</b>`:''}.${pos>=0?` You're <b>#${pos+1}</b>.`:id?'':' Sign in and play rated online games to get on the board.'}${top&&top.chuck&&!top.real?' To take it you have to beat <b>chuckisurmom</b> in quick match and pass his rating.':''}</p>`+(id&&top?bar(r,Math.max(r,tr+1),r>tr?`Rating ${r}. You're ahead on points.`:`Rating ${r}. <b>${tr-r+1}</b> points to pass the leader.`):'');}
   return`${vhead('Titles')}<p class="lead">Titles show next to your name on the leaderboard, on your profile and in your games, and your online opponents see a special intro when a game against you starts. For the bot titles, a clean win (no hints, no takebacks) earns all 3 crowns. <span class="crtot">${me.size} / ${TITLES.length}</span></p>
+    ${myIntroHTML()}
     ${signedIn()?'':'<div class="empty" style="margin-bottom:10px">You\'re playing as a guest, so your progress isn\'t saved. Sign in to keep your wins and show your titles to other players.</div>'}
     <div class="ttls">
       ${card('GM',bar(r,GM_AT,r>=GM_AT?`Rating <b>${r}</b>`:`Rating ${r}. <b>${GM_AT-r}</b> points to go.`))}
@@ -5393,7 +5691,7 @@ function drawWorld(){
     `<ol class="lb">${shown.map(x=>{const i=rows.indexOf(x),d=x.delta||0;
       const av=x.photo?`<span class="av"><img src="${esc(x.photo)}" alt="" referrerpolicy="no-referrer"></span>`:avatar({id:'w'+(x.id||x.uid||i),name:x.name||'?',col:x.col||'#6b5a3e'});
       return`<li class="lbrow click${x.uid&&x.uid===myId?' me':''}${i===0?' gl1':''}" data-wi="${i}"><span class="pos">${i+1}</span>${x.uid&&isBMuid(x.uid)?`<span class="bmav">${av}</span>`:av}
-        <span class="nm"><b>${onDot(rowOnline(x,myId))}${isIntroRow(x)?'<span class="bdg intro" title="Holds the intro">INTRO</span>':''}${x.uid&&isBMuid(x.uid)?`<span class="bmname">${esc(x.name||'Player')}</span>`:esc(x.name||'Player')}${flagHTML(rowCC(x))}${divBadgeOf(x.uid&&x.uid===myId?{me:true}:x)}${badge(x,i)}</b>${rankBadge(x.rating)}</span>
+        <span class="nm"><b>${onDot(rowOnline(x,myId))}${isIntroRow(x)?'<span class="bdg intro" title="Holds the intro">INTRO</span>':''}${x.real&&x.uid?brBadge(x.uid):''}${x.uid&&isBMuid(x.uid)?`<span class="bmname">${esc(x.name||'Player')}</span>`:esc(x.name||'Player')}${flagHTML(rowCC(x))}${divBadgeOf(x.uid&&x.uid===myId?{me:true}:x)}${badge(x,i)}</b>${rankBadge(x.rating)}</span>
         <span class="rec"><small>${x.games||0} games</small>${x.crowns?`<small>${CROWN(true)} ${x.crowns}</small>`:''}</span>
         <span class="rt">${x.rating}${d?`<small class="${d>0?'up':'dn'}">${d>0?'▲':'▼'}${Math.abs(d)}</small>`:''}</span>
         <span class="act"></span></li>`;}).join('')}</ol>`+
@@ -5451,6 +5749,10 @@ $('home').addEventListener('click',e=>{
   else if(a==='playmenu'){HOME.playOpen=!HOME.playOpen;sfx('ui');renderHome();}
   else if(a==='evprev'){try{slayerArrive(()=>{},introHolderName()||undefined);}catch(e){}}
   else if(a==='evplay'){openOnline();}
+  else if(a==='brplay'){if(!signedIn()){sfx('ui');needSignIn();}else openSetup(BR_EV.bot);}
+  else if(a==='brprev'){const n=t.dataset.n;starIntro(n||myNetName(),n?'vs':'preview');}
+  else if(a==='myintro'){store.set('myIntro',t.dataset.v);sfx('ui');renderHome();}
+  else if(a==='myintroprev'){const k=myIntroPick();if(k)playIntro(k,myNetName(),'self');}
   else if(a==='bracket'){openHome('bracket');brkLoad(true);}
   else if(a==='lgprof'){const k=String(t.dataset.k||''),v=k.slice(2); // a name in the league table: their profile
     if(k[0]==='u'){const R=(WORLD.real||[]).find(x=>x.uid===v),e=lgRealMap(lgWeek(Date.now()).wk)[v];openProfile(R?{...R,real:true}:{uid:v,name:e?e.name:'Player',rating:800,real:true});}
@@ -5646,6 +5948,8 @@ function sfxNow(name,opt){
     case'win':[60,64,67,72,76].forEach((n,i)=>bell(t+i*.11,n,.18,D,1.4));pad(t+.5,[60,64,67,72],2.2,.045,D,1400);break;
     case'lose':[67,63,60,55].forEach((n,i)=>tone(t+i*.22,mtof(n),.5,'triangle',.16,D,{verb:true,lp:1600}));break;
     case'draw':bell(t,67,.15,D,1.2);bell(t+.2,67,.12,D,1.5);break;
+    case'brWhoosh':for(let k=0;k<9;k++)noise(t+k*.2,.32,'bandpass',300*Math.pow(1.38,k),1.4,.12+k*.025,D);tone(t,90,2.2,'sawtooth',.05,D,{to:260,lp:600,lpTo:2400});break;
+    case'brLand':tone(t,70,1.4,'sine',.7,D,{to:34});noise(t,.6,'lowpass',420,.8,.55,D,true);[79,83,86,91,95].forEach((n,i)=>bell(t+.12+i*.09,n,.13,D,2.2));noise(t+.1,1.2,'highpass',7000,.5,.05,D,true);break;
     case'crown':bell(t,84+(opt||0)*3,.16,D,1.2);noise(t,.15,'highpass',7000,.5,.08,D,true);break;
     case'tick':tone(t,1500,.03,'square',.06,D,{lp:3000});break;
     case'nope':tone(t,140,.12,'triangle',.22,D,{to:100});break;
@@ -6017,7 +6321,7 @@ function startNetGame(color,mode){
   S.net=true;S.friendly=!!ONLINE.friendly;if(ONLINE.p2p){S.online=true;$('onlineOv').classList.remove('on');}S.chat={text:`Connected to ${esc(REMOTE.name)}. Good luck!`};
   if(!humanTurn())S.busy=true;
   S.card={q:null,title:'Online game',text:`You're playing <b>${esc(REMOTE.name)}</b> online. You have ${color==='w'?'White, so you move first':'Black'}.`};
-  render();tiIntro(oppTitles(S.bot),REMOTE.name);
+  render();{const L=oppTitles(S.bot),n=REMOTE.name;if(L.length&&!NET.peerBr)introQueue(done=>tiIntro(L,n,false,done));}
 }
 /* ---- online games: 2 minutes without moving starts a 10 second countdown; at zero you lose for inactivity ---- */
 const IDLE_MS=120000,IDLE_COUNT=10000;
@@ -6068,7 +6372,9 @@ async function netCheckPass(pass){
   if(r.rated===false){ONLINE.friendly=true;if(S.net)S.friendly=true;render();} // suspended for a fair play review: not rated
 }
 function netRecv(msg){
-  if(msg.t==='hi'&&msg.intro&&!S.introShown&&!S.over){S.introShown=true;const nm=String(msg.name||'opponent').slice(0,24);try{slayerArrive(()=>{},nm);}catch(e){}} // they won the intro
+  if(msg.t==='hi')NET.peerBr=!!msg.br;
+  if(msg.t==='hi'&&msg.br){if(!S.brShown&&!S.over){S.brShown=S.introShown=true;const nm=String(msg.name||'opponent').slice(0,24);const o=$('tiIntro');if(o)o.remove();introQueue(done=>starIntro(nm,'vs',done));}} // they won a Boss Rush: the star intro
+  else if(msg.t==='hi'&&msg.intro&&!S.introShown&&!S.over){S.introShown=true;const nm=String(msg.name||'opponent').slice(0,24);introQueue(done=>{try{slayerArrive(done,nm);}catch(e){done();}});} // they won the intro
   if(msg.t==='pass'){if(NET.peerUid&&NET.peerVer==='wait'&&typeof msg.pass==='string')netCheckPass(msg.pass);return;}
   if(msg.t==='hi'){const was=NET.peerUid;NET.peer=msg.name||NET.peer;NET.peerUid=/^[A-Za-z0-9_-]{6,128}$/.test(msg.uid||'')?msg.uid:null;
    if(NET.peerUid&&!(NET.peerUid===was&&NET.verKey===netKey()&&['ok','wait','net'].includes(NET.peerVer))){NET.peerVer='wait';NET.verKey=netKey();clearTimeout(NET.verT);NET.verT=setTimeout(()=>{if(NET.peerVer==='wait')netUnverified();},15000);} // their pass follows the hello
@@ -7296,7 +7602,7 @@ function onlineWatchGame(){
     if(ONLINE.role==='host'&&!ONLINE.started&&d.guest){ // someone joined my game
       ONLINE.started=true;clearInterval(ONLINE.ping);clearTimeout(ONLINE.ghostT);
       Object.assign(NET,{peerCC:'',peerTi:'',peerDv:null,peerDr:0,peer:d.guestName||'Opponent',role:'host',open:true,myRematch:false,theirRematch:false,lastHostColor:ONLINE.myColor});
-      O.send(ONLINE.code,{t:'hi',dv:myDiv(),dr:lgRank(),uid:myAcctId()||'',name:myNetName(),cc:myCC(),ti:myTitles().join(','),intro:hasIntro()?1:0,r:store.get('rating',800),g:ONLINE.friendly?1:0,from:uid,id:Math.random().toString(36).slice(2)}).catch(()=>{});
+      O.send(ONLINE.code,{t:'hi',dv:myDiv(),dr:lgRank(),uid:myAcctId()||'',name:myNetName(),cc:myCC(),ti:myTitles().join(','),intro:hasIntro()?1:0,br:brChamp(myAcctId())?1:0,r:store.get('rating',800),g:ONLINE.friendly?1:0,from:uid,id:Math.random().toString(36).slice(2)}).catch(()=>{});
       {const code=ONLINE.code;sendPass(m=>O.send(code,{...m,from:uid,id:Math.random().toString(36).slice(2)}).catch(()=>{}));}
       netOpts.mode=d.mode;startNetGame(ONLINE.myColor,d.mode);S.online=true;S.friendly=!!ONLINE.friendly;$('onlineOv').classList.remove('on');sfx('start');render();
     }
@@ -7664,7 +7970,7 @@ function ghostStart(side,mode){
   startGame(side,'ghost',mode);
   S.ghost=true;S.ghostLeft=false;S.ghostAsk=false;if(fpSusp()){S.friendly=true;S.ghostUnrated=true;}S.chat={text:`Connected to ${esc(GHOST.name)}. Good luck!`};
   S.card={q:null,title:'Online game',text:`You're playing <b>${esc(GHOST.name)}</b> online. You have ${side==='w'?'White, so you move first':'Black'}.`};
-  render();tiIntro(oppTitles(S.bot),GHOST.name);
+  render();{const L=oppTitles(S.bot),n=GHOST.name;if(L.length)introQueue(done=>tiIntro(L,n,false,done));}
 }
 function ghostMatch(){
   if(ONLINE.stage!=='searching'||ONLINE.started)return;
@@ -7812,7 +8118,7 @@ async function p2pQuick(){
       {const conn=got;
         if(conn&&live()){P2P.conn=conn;P2P.remoteId=conn.peer;ONLINE.started=true;ONLINE.stage='playing';ONLINE.role='guest';
           Object.assign(NET,{peerCC:'',peerTi:'',peerDv:null,peerDr:0,peer:'Opponent',role:'guest',open:true,myRematch:false,theirRematch:false});
-          netSend({t:'hi',dv:myDiv(),dr:lgRank(),uid:myAcctId()||'',name:myNetName(),cc:myCC(),ti:myTitles().join(','),intro:hasIntro()?1:0,r:store.get('rating',800),g:1});sendPass(netSend);return;}
+          netSend({t:'hi',dv:myDiv(),dr:lgRank(),uid:myAcctId()||'',name:myNetName(),cc:myCC(),ti:myTitles().join(','),intro:hasIntro()?1:0,br:brChamp(myAcctId())?1:0,r:store.get('rating',800),g:1});sendPass(netSend);return;}
       }
       try{me.destroy();}catch(e){}P2P.peer=null;if(!live())return;
       // 2) nobody: wait in the first free slot for a while, then look again
@@ -7839,7 +8145,7 @@ async function p2pJoin(code){
     const t=setTimeout(()=>{if(ONLINE.stage==='joining'&&!ONLINE.started){ONLINE.err='Couldn\'t reach that game. Make sure the other device is still showing the code, then try again.';onlineStop(false);renderOnline();}},15000);
     conn.on('open',()=>{clearTimeout(t);ONLINE.started=true;ONLINE.stage='playing';
       Object.assign(NET,{peerCC:'',peerTi:'',peerDv:null,peerDr:0,peer:'Friend',role:'guest',open:true,myRematch:false,theirRematch:false});
-      netSend({t:'hi',dv:myDiv(),dr:lgRank(),uid:myAcctId()||'',name:myNetName(),cc:myCC(),ti:myTitles().join(','),intro:hasIntro()?1:0,r:store.get('rating',800),g:ONLINE.friendly?1:0});sendPass(netSend);renderOnline();});
+      netSend({t:'hi',dv:myDiv(),dr:lgRank(),uid:myAcctId()||'',name:myNetName(),cc:myCC(),ti:myTitles().join(','),intro:hasIntro()?1:0,br:brChamp(myAcctId())?1:0,r:store.get('rating',800),g:ONLINE.friendly?1:0});sendPass(netSend);renderOnline();});
   }catch(e){p2pClose();ONLINE.p2p=false;ONLINE.err='Couldn\'t connect. Check your internet connection and try again.';ONLINE.stage='idle';renderOnline();}
 }
 async function onlineHost(pub){
@@ -7878,7 +8184,7 @@ function onlineBeginGuest(code,g){
   Object.assign(NET,{peerCC:'',peerTi:'',peerDv:null,peerDr:0,peer:g.hostName||'Opponent',role:'guest',open:true,myRematch:false,theirRematch:false});
   netOpts.mode=g.mode;startNetGame(mine,g.mode);S.online=true;S.friendly=!!ONLINE.friendly;
   $('onlineOv').classList.remove('on');onlineWatchGame();
-  OL().send(code,{t:'hi',dv:myDiv(),dr:lgRank(),uid:myAcctId()||'',name:myNetName(),cc:myCC(),ti:myTitles().join(','),intro:hasIntro()?1:0,r:store.get('rating',800),g:ONLINE.friendly?1:0,from:OL().uid(),id:Math.random().toString(36).slice(2)}).catch(()=>{});
+  OL().send(code,{t:'hi',dv:myDiv(),dr:lgRank(),uid:myAcctId()||'',name:myNetName(),cc:myCC(),ti:myTitles().join(','),intro:hasIntro()?1:0,br:brChamp(myAcctId())?1:0,r:store.get('rating',800),g:ONLINE.friendly?1:0,from:OL().uid(),id:Math.random().toString(36).slice(2)}).catch(()=>{});
   sendPass(m=>OL().send(code,{...m,from:OL().uid(),id:Math.random().toString(36).slice(2)}).catch(()=>{}));
   render();
 }
@@ -8016,7 +8322,7 @@ function invBegin(){ // start the friend game now
   if(invHold.title){document.title=invHold.title;invHold.title=null;}
   document.querySelectorAll('.overlay.on').forEach(o=>o.classList.remove('on'));
   const color=ONLINE.myColor,mode=ONLINE.invMode||ONLINE.mode;ONLINE.mode=mode;
-  netSend({t:'hi',dv:myDiv(),dr:lgRank(),uid:myAcctId()||'',name:myNetName(),cc:myCC(),ti:myTitles().join(','),intro:hasIntro()?1:0,r:store.get('rating',800),g:ONLINE.friendly?1:0});sendPass(netSend);
+  netSend({t:'hi',dv:myDiv(),dr:lgRank(),uid:myAcctId()||'',name:myNetName(),cc:myCC(),ti:myTitles().join(','),intro:hasIntro()?1:0,br:brChamp(myAcctId())?1:0,r:store.get('rating',800),g:ONLINE.friendly?1:0});sendPass(netSend);
   netOpts.mode=mode;netSend({t:'start',color:color==='w'?'b':'w',mode});
   startNetGame(color,mode);sfx('start');render();invUI();
 }

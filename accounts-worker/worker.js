@@ -441,6 +441,50 @@ async function lgMap(env, now) { // uid -> [division, points, week, name]: each 
   const { results } = await env.DB.prepare('SELECT uid,wk,dv,pts,nm FROM league l WHERE wk>=? AND wk=(SELECT MAX(wk) FROM league x WHERE x.uid=l.uid)').bind(since).all();
   return Object.fromEntries(results.map(r => [r.uid, [r.dv, r.pts, r.wk, r.nm || 'Player']]));
 }
+// ---- Boss Rush (liam, 2026-12-31): from Friday January 1 to Thursday January 7, 2027 (New York time), whoever beats Mira (the 1300 bot)
+// the most times with all 3 crowns wins the star intro, theirs to keep. Ties go to whoever reached that number first.
+// Bot games are played on the player's own device, so the server checks what it can: every counted game was started with brStart
+// (one open game per player, a token that works once), the moves are replayed here (a legal game from the normal start, ending in
+// checkmate by the player's side), the game took at least as long as it could really take, and the same game can't count twice.
+// Banned or suspended players can't play it and don't show in the standings. Every counted game is kept (br_games) so a moderator can look.
+const BR = { ev: 'br2027', start: nyMidnight(2027, 1, 1), end: nyMidnight(2027, 1, 8), bot: 'mira', grace: 3 * 3600e3, maxGame: 6 * 3600e3 };
+const brMinMs = plies => 20e3 + plies * 400; // a real game: the bot alone thinks about a second for each of its moves
+let BR_OK = false;
+async function brEnsure(env) {
+  if (BR_OK) return;
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS br_runs(uid TEXT PRIMARY KEY, tok TEXT NOT NULL, started INTEGER NOT NULL)').run();
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS br_wins(ev TEXT NOT NULL, uid TEXT NOT NULL, name TEXT, n INTEGER NOT NULL DEFAULT 0, last INTEGER, PRIMARY KEY(ev,uid))').run();
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS br_games(id INTEGER PRIMARY KEY AUTOINCREMENT, ev TEXT NOT NULL, uid TEXT NOT NULL, name TEXT, side TEXT, mv TEXT NOT NULL, started INTEGER, ended INTEGER, UNIQUE(ev,uid,mv))').run();
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS br_champs(ev TEXT PRIMARY KEY, uid TEXT NOT NULL, name TEXT, n INTEGER, at INTEGER)').run();
+  BR_OK = true;
+}
+const BR_HIDDEN = "uid NOT IN (SELECT uid FROM bans WHERE lifted IS NULL AND (until IS NULL OR until>?)) AND uid NOT IN (SELECT uid FROM fp_players WHERE susp IS NOT NULL)";
+async function brSettle(env, now) { // after the event: the champion (once)
+  await brEnsure(env);
+  if (now < BR.end) return null;
+  const c = await env.DB.prepare('SELECT uid,name,n,at FROM br_champs WHERE ev=?').bind(BR.ev).first();
+  if (c) return c;
+  const w = await env.DB.prepare('SELECT uid,name,n,last FROM br_wins WHERE ev=? AND n>0 AND ' + BR_HIDDEN + ' ORDER BY n DESC, last ASC LIMIT 1').bind(BR.ev, now).first();
+  if (!w) return null;
+  await env.DB.prepare('INSERT OR IGNORE INTO br_champs(ev,uid,name,n,at) VALUES(?,?,?,?,?)').bind(BR.ev, w.uid, w.name || 'Player', w.n, now).run();
+  return env.DB.prepare('SELECT uid,name,n,at FROM br_champs WHERE ev=?').bind(BR.ev).first();
+}
+async function brPublic(env, now) {
+  const champ = await brSettle(env, now);
+  const { results } = await env.DB.prepare('SELECT uid,name,n,last FROM br_wins WHERE ev=? AND n>0 AND ' + BR_HIDDEN + ' ORDER BY n DESC, last ASC LIMIT 10').bind(BR.ev, now).all();
+  return { ev: BR.ev, start: BR.start, end: BR.end, bot: BR.bot, top: results.map(r => ({ uid: r.uid, name: r.name || 'Player', n: r.n })), champ: champ ? { uid: champ.uid, name: champ.name, n: champ.n } : null, now };
+}
+async function brChamps(env) { // everyone who has won a Boss Rush: uid -> name (they keep the star intro)
+  await brEnsure(env);
+  const { results } = await env.DB.prepare('SELECT uid,name FROM br_champs').all();
+  return Object.fromEntries(results.map(r => [r.uid, r.name || 'Player']));
+}
+async function brMine(env, me, now) {
+  const r = await env.DB.prepare('SELECT n,last FROM br_wins WHERE ev=? AND uid=?').bind(BR.ev, me).first();
+  const n = r ? r.n : 0;
+  const ahead = n ? await env.DB.prepare('SELECT COUNT(*) c FROM br_wins WHERE ev=? AND uid<>? AND (n>? OR (n=? AND last<?)) AND ' + BR_HIDDEN).bind(BR.ev, me, n, n, r.last, now).first() : null;
+  return { n, rank: n ? (ahead ? ahead.c : 0) + 1 : 0 };
+}
 let BRK_OK = false;
 async function brkEnsure(env) {
   if (BRK_OK) return;
@@ -725,9 +769,14 @@ export default {
         // on its next load; until then the leaderboard shows this rating instead of the older saved one (rows saved before it was set)
         const rset = {};
         (await env.DB.prepare('SELECT uid,rating,created FROM resets WHERE rating IS NOT NULL AND created>? ORDER BY id').bind(Date.now() - 90 * 864e5).all().then(x => x.results).catch(() => [])).forEach(r => { rset[r.uid] = [r.rating, r.created]; });
+        await brSettle(env, Date.now()).catch(() => null); // Boss Rush: once it's over, pick the champion
+        const brc = await brChamps(env).catch(() => ({})); // Boss Rush champions keep the star intro
         const bmRank = {}; // the Bot Masters with the most checkmates against 2000+ bots get #1, #2 and #3 next to BM
         tr.filter(r => String(r.t || '').split(',').includes('BM') && (r.m2k || 0) > 0).sort((a, b) => b.m2k - a.m2k || a.updated - b.updated).slice(0, 3).forEach((r, i) => { bmRank[r.uid] = i + 1; });
-        return new Response(JSON.stringify({ map: Object.fromEntries(results.map(r => [r.uid, r.cc])), titles: Object.fromEntries(tr.map(r => [r.uid, r.t])), hide, on, intro, bmRank, champ, act, lg, rset }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=20', ...cors(req) } });
+        return new Response(JSON.stringify({ map: Object.fromEntries(results.map(r => [r.uid, r.cc])), titles: Object.fromEntries(tr.map(r => [r.uid, r.t])), hide, on, intro, bmRank, champ, act, lg, rset, brc }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=20', ...cors(req) } });
+      }
+      if (path === '/bossrush' && req.method === 'GET') { // Boss Rush standings (top 10) and, once it's over, the champion
+        return new Response(JSON.stringify(await brPublic(env, Date.now())), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=15', ...cors(req) } });
       }
       if (path === '/bracket' && req.method === 'GET') { // the weekday bracket: sign-ups, the brackets being played, the last champion; ?game=id for one game with its moves
         const now = Date.now(); await brkTick(env, now);
@@ -752,7 +801,7 @@ export default {
         const op = b.op;
         // while suspended or banned, the server refuses everything that reaches other players or wins anything: online passes, live games,
         // friend requests, challenges, cheating reports, the intro and World Champion titles, and BM/SM title updates
-        if (['pass', 'request', 'challenge', 'fpReport', 'introWin', 'introActive', 'champClaim', 'titles', 'brkJoin', 'brkMove', 'brkDrawOffer', 'league'].includes(op) && await activeBan(env, me, now)) {
+        if (['pass', 'request', 'challenge', 'fpReport', 'introWin', 'introActive', 'champClaim', 'titles', 'brkJoin', 'brkMove', 'brkDrawOffer', 'league', 'brStart', 'brWin'].includes(op) && await activeBan(env, me, now)) {
           if (op === 'champClaim') return json(req, { champ: champOut(await champGet(env, now)), ok: false, why: 'banned' });
           return err(req, 'banned', 403);
         }
@@ -1056,6 +1105,37 @@ export default {
           if (!cur) { if (!cl.includes('GL')) return json(req, { champ: null, ok: false, why: 'gl' }); return json(req, { champ: champOut(await champSet(env, me, u ? u.name : name, now)), ok: true, claimed: true }); }
           if (cur.lost_to === me && now - (cur.lost_at || 0) < 3600e3) return json(req, { champ: champOut(await champSet(env, me, u ? u.name : name, now)), ok: true, took: true });
           return json(req, { champ: champOut(cur), ok: false, why: 'beat' });
+        }
+        if (op === 'brStart' || op === 'brWin' || op === 'brMe') { // Boss Rush (see BR): a game against Mira starts, or ends in a 3-crown checkmate win
+          await brEnsure(env);
+          const live = now >= BR.start && now < BR.end;
+          if (op === 'brMe') return json(req, { ok: true, live, ...(await brMine(env, me, now)), ...(await brPublic(env, now)) });
+          const susp = await env.DB.prepare('SELECT susp FROM fp_players WHERE uid=?').bind(me).first().catch(() => null);
+          if (susp && susp.susp) return json(req, { ok: false, why: 'suspended' }, 403);
+          if (op === 'brStart') {
+            if (!live) return json(req, { ok: false, why: now < BR.start ? 'not-yet' : 'over', start: BR.start, end: BR.end });
+            if (str(b.bot, 20) !== BR.bot) return json(req, { ok: false, why: 'bot' }, 400);
+            const tok = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('');
+            await env.DB.prepare('INSERT INTO br_runs(uid,tok,started) VALUES(?,?,?) ON CONFLICT(uid) DO UPDATE SET tok=excluded.tok,started=excluded.started').bind(me, tok, now).run(); // a new game ends any open one
+            return json(req, { ok: true, tok, ...(await brMine(env, me, now)) });
+          }
+          // brWin: the token works once
+          const run = await env.DB.prepare('SELECT tok,started FROM br_runs WHERE uid=?').bind(me).first();
+          if (!run || run.tok !== str(b.tok, 40)) return json(req, { ok: false, why: 'no-game', ...(await brMine(env, me, now)) }, 409);
+          await env.DB.prepare('DELETE FROM br_runs WHERE uid=? AND tok=?').bind(me, run.tok).run();
+          const fail = async why => json(req, { ok: false, why, ...(await brMine(env, me, now)) }, 400);
+          if (run.started < BR.start || run.started >= BR.end || now > BR.end + BR.grace) return fail('over');
+          const side = b.side === 'w' || b.side === 'b' ? b.side : '', mv = str(b.mv, 4000).trim().replace(/\s+/g, ' ');
+          if (!side || +b.crowns !== 3) return fail('crowns');
+          if (!/^([a-h][1-8][a-h][1-8][qrbn]?)( [a-h][1-8][a-h][1-8][qrbn]?)*$/.test(mv)) return fail('moves');
+          const R = KC.replay(mv);
+          if (!R.ok || !R.end || R.end.why !== 'mate' || R.end.result !== side) return fail('not-mate');
+          if (now - run.started < brMinMs(R.plies) || now - run.started > BR.maxGame) return fail('time');
+          const u = await env.DB.prepare('SELECT name FROM usernames WHERE uid=?').bind(me).first().catch(() => null), nm = (u && u.name) || name;
+          const ins = await env.DB.prepare('INSERT OR IGNORE INTO br_games(ev,uid,name,side,mv,started,ended) VALUES(?,?,?,?,?,?,?)').bind(BR.ev, me, nm, side, mv, run.started, now).run();
+          if (!ins.meta.changes) return fail('same-game');
+          await env.DB.prepare('INSERT INTO br_wins(ev,uid,name,n,last) VALUES(?,?,?,1,?) ON CONFLICT(ev,uid) DO UPDATE SET n=n+1,name=excluded.name,last=excluded.last').bind(BR.ev, me, nm, now).run();
+          return json(req, { ok: true, counted: true, ...(await brMine(env, me, now)) });
         }
         if (op === 'league') { // ranked divisions: this player's league record for this week (their own game keeps it; same trust as their rating)
           const wk = String(b.wk || ''), cur = lgWeekKey(now), int = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(+v || 0)));
