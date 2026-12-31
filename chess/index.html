@@ -1297,6 +1297,7 @@ body.fourd #board::after{content:'4D CHESS · ' attr(data-fd) ' turns left';posi
 .dvmb{width:34px;height:34px;flex:none}.dvmnone{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(255,255,255,.08);font-weight:700;opacity:.7}
 .dvmpick{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
 .dvmopt{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px 6px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.2);color:inherit;font:inherit;cursor:pointer}
+.dvmkeep{display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer}.dvmkeep input{width:18px;height:18px}
 .dvmopt .dvsvg{width:38px;height:38px}.dvmopt small{font-size:11.5px}.dvmopt:hover{border-color:rgba(255,255,255,.4)}.dvmopt.cur{border-color:#eab93c;background:rgba(234,185,60,.12)}.dvmopt:disabled{opacity:.5;cursor:default}
 .dvbtn{display:flex;align-items:center;gap:12px;width:100%;margin:12px 0 2px;text-align:left;background:linear-gradient(180deg,#2f2820,#241f19);border:1px solid #4a3e2f;border-radius:14px;padding:9px 12px;color:var(--text);cursor:pointer;transition:transform .12s,border-color .15s}
 .dvbtn:hover{border-color:#7a6446;transform:translateY(-1px)}
@@ -2312,7 +2313,7 @@ function worldApply(J){
   if(J.hide&&typeof J.hide==='object'){WORLD.hide=J.hide;store.set('worldHide',J.hide);}
   if(J.rset&&typeof J.rset==='object'){WORLD.rset=J.rset;store.set('worldRset',J.rset);rsetFix(WORLD.real);}
   if(J.lg&&typeof J.lg==='object'){WORLD.lg=J.lg;store.set('worldLg',J.lg);try{LGV++;const wk=lgWeek(Date.now()).wk,S0=store.get('lgSnap',null)||{},S1={};S1[wk]=J.lg;Object.keys(S0).sort().reverse().filter(k=>k!==wk).slice(0,1).forEach(k=>{S1[k]=S0[k];});store.set('lgSnap',S1);}catch(e){}} // ranked divisions
-  if(J.lgs&&typeof J.lgs==='object'){try{const id=myAcctId(),x=id&&J.lgs[id];if(Array.isArray(x))lgAdopt({dv:x[0],at:x[1]});}catch(e){}} // a division a moderator set for you
+  if(J.lgs&&typeof J.lgs==='object'){try{const id=myAcctId(),x=id&&J.lgs[id];if(Array.isArray(x))lgAdopt({dv:x[0],at:x[1],pts:x[2],w:x[3],d:x[4],l:x[5]});}catch(e){}} // a division a moderator set for you
   if(J.map&&typeof J.map==='object'){WORLD.cc=J.map;WORLD.ccAt=Date.now();store.set('worldCC',J.map);syncMyCC();}
 }
 function rowSavedAt(x){const u=x&&(x.updatedAt!=null?x.updatedAt:x.updated);if(u==null)return 0;if(typeof u==='number')return u;
@@ -5783,6 +5784,7 @@ $('home').addEventListener('click',e=>{
   else if(a==='mod-reload'){MOD.list=null;renderHome();modLoad();}
   else if(a==='dvm-open'){DVM.open=DVM.open===t.dataset.v?null:t.dataset.v;DVM.err=null;DVM.done=null;sfx('ui');const el=$('dvmRes');if(el)el.innerHTML=dvmResHTML();}
   else if(a==='dvm-set')dvmSet(t);
+  else if(a==='dvm-keep'){DVM.keep=!!t.checked;const el=$('dvmRes');if(el)el.innerHTML=dvmResHTML();}
   else if(a==='mod-join')ctlJoin(t.dataset.v,t.dataset.n||'Player',t.dataset.b||'the bot',t);
   else if(a==='fpa-toggle'){FPA.on=!FPA.on;store.set('fpAdminOn',FPA.on);FPA.list=null;FPA.err=null;sfx('ui');renderHome();}
   else if(a==='fpa-reload'){FPA.list=null;FPA.err=null;renderHome();}
@@ -6939,7 +6941,7 @@ function modHTML(){
 /* Mod menu, Set division (admins only, checked by the accounts server): put a player in a ranked division, Wood to Mythic.
    The server keeps it, and the player's own game takes it as their record for this week (0 points, a fresh start in that division),
    on every device, the next time it talks to the server. After that their own promotions and relegations count as usual. */
-const DVM={q:'',found:null,open:null,busy:false,err:null,done:null};
+const DVM={q:'',found:null,open:null,busy:false,err:null,done:null,keep:true};
 let dvmT=0;
 function dvmSearch(q){
   DVM.q=q.trim();DVM.found=null;DVM.open=null;DVM.err=null;DVM.done=null;clearTimeout(dvmT);const el=$('dvmRes');if(el)el.innerHTML=dvmResHTML();
@@ -6955,10 +6957,11 @@ function dvmResHTML(){
   if(!R.length)return`<p class="small">No player with a username starting with “${esc(DVM.q)}”.</p>`;
   return`<ul class="dvmlist">${R.map(p=>{const has=p.dv!=null,open=DVM.open===p.uid;
     return`<li${open?' class="on"':''}><div class="dvmrow">${has?divSvg(p.dv,'dvmb'):'<span class="dvmb dvmnone">?</span>'}
-      <span class="dvmname"><b>${esc(p.name)}</b><small>${has?esc(divName(p.dv))+' division':'No division yet (placed by rating when they play)'}${p.setAt?` · set by a mod ${esc(sgWhen(p.setAt))}`:''}</small></span>
+      <span class="dvmname"><b>${esc(p.name)}</b><small>${has?esc(divName(p.dv))+' division'+(p.pts?` · ${p.pts} point${p.pts===1?'':'s'} this week`:''):'No division yet (placed by rating when they play)'}${p.setAt?` · set by a mod ${esc(sgWhen(p.setAt))}`:''}</small></span>
       <button class="btn sm${open?'':' pri'}" data-a="dvm-open" data-v="${esc(p.uid)}">${open?'Close':'Set division'}</button></div>
       ${open?`<div class="dvmpick">${DIVS.map((D,i)=>`<button class="dvmopt${has&&i===p.dv?' cur':''}" data-a="dvm-set" data-v="${esc(p.uid)}" data-n="${esc(p.name)}" data-d="${i}"${DVM.busy?' disabled':''}>${divSvg(i)}<small>${D.name}</small></button>`).join('')}</div>
-        ${DVM.err?`<div class="neterr" style="margin-top:8px">${esc(DVM.err)}</div>`:''}<p class="small" style="margin:8px 0 0;opacity:.8">They start this week over in the new division with 0 points. It shows on their badge right away, and their game takes it the next time it talks to the server.</p>`:''}
+        <label class="dvmkeep"><input type="checkbox" data-a="dvm-keep"${DVM.keep?' checked':''}> Keep their points from this week${p.pts?` (${p.pts})`:''}</label>
+        ${DVM.err?`<div class="neterr" style="margin-top:8px">${esc(DVM.err)}</div>`:''}<p class="small" style="margin:8px 0 0;opacity:.8">${DVM.keep?'They keep this week\'s points and games in the new division.':'They start this week over in the new division with 0 points.'} It shows on their badge right away, and their game takes it the next time it talks to the server.</p>`:''}
       ${DVM.done===p.uid?`<p class="sgok" style="margin:8px 0 0">Moved to ${esc(divName(p.dv))}.</p>`:''}</li>`;}).join('')}</ul>`;
 }
 function dvmHTML(){
@@ -6968,13 +6971,14 @@ function dvmHTML(){
 }
 async function dvmSet(t){
   const uid=t.dataset.v,name=t.dataset.n||'Player',dv=+t.dataset.d,p=Array.isArray(DVM.found)&&DVM.found.find(x=>x.uid===uid);
-  if(p&&p.dv===dv&&!confirm(`${name} is already in ${divName(dv)}. Set it again? Their points this week go back to 0.`))return;
-  if(!(p&&p.dv===dv)&&!confirm(`Move ${name} to the ${divName(dv)} division? They start this week over in ${divName(dv)} with 0 points.`))return;
+  const keep=!!DVM.keep,pts=keep?' They keep this week\'s points.':` Their points this week go back to 0.`;
+  if(p&&p.dv===dv&&!confirm(`${name} is already in ${divName(dv)}. Set it again?${pts}`))return;
+  if(!(p&&p.dv===dv)&&!confirm(`Move ${name} to the ${divName(dv)} division?${pts}`))return;
   DVM.busy=true;DVM.err=null;const el=$('dvmRes');if(el)el.innerHTML=dvmResHTML();
-  try{const r=await window.ChessCoach.social('lgSet',{to:uid,dv});
-    if(p){p.dv=r.dv;p.setDv=r.dv;p.setAt=r.at;}DVM.open=null;DVM.done=uid;
-    WORLD.lg=Object.assign({},WORLD.lg||{});WORLD.lg[uid]=[r.dv,0,r.wk,r.name||name];LGV++;WORLD.ccAt=0;
-    if(uid===myAcctId())lgAdopt({dv:r.dv,at:r.at});
+  try{const r=await window.ChessCoach.social('lgSet',{to:uid,dv,keep});
+    if(p){p.dv=r.dv;p.pts=r.pts||0;p.setDv=r.dv;p.setAt=r.at;}DVM.open=null;DVM.done=uid;
+    WORLD.lg=Object.assign({},WORLD.lg||{});WORLD.lg[uid]=[r.dv,r.pts||0,r.wk,r.name||name];LGV++;WORLD.ccAt=0;
+    if(uid===myAcctId())lgAdopt(r);
     frToast(`<b>${esc(name)}</b> is now in the <b>${esc(divName(r.dv))}</b> division.`);}
   catch(e){DVM.err=String(e&&e.message||e).includes('403')?'Only the admin account can set divisions.':'Couldn\'t save it. Check your connection and try again.';}
   DVM.busy=false;const el2=$('dvmRes');if(el2)el2.innerHTML=dvmResHTML();
@@ -7871,14 +7875,15 @@ function lgPush(){ // let the server know your division and points (signed-in pl
   const id=myAcctId(),C=window.ChessCoach;if(!id||!C||!C.social||LG_BUSY)return;
   const L=lgMe(),nm=myNetName(),k=[id,L.wk,L.dv,L.pts,L.w,L.d,L.l,nm,L.ovr||0].join(':');if(LG_PUSHED===k)return;LG_BUSY=true;let take=null;
   C.social('league',{wk:L.wk,dv:L.dv,pts:L.pts,w:L.w||0,d:L.d||0,l:L.l||0,nm,ovr:L.ovr||0}).then(r=>{if(r&&r.ok){if(r.set){take=r.set;return;}LG_PUSHED=k;WORLD.lg=Object.assign({},WORLD.lg||{});WORLD.lg[id]=[L.dv,L.pts,L.wk,nm];}}).catch(()=>{}).finally(()=>{LG_BUSY=false;if(take)lgAdopt(take);});}
-// Set division (mod menu): a moderator put you in a division. Your game takes it as your record for this week (0 points, a fresh start
-// in that division) and remembers when it was set, so it's taken once and your own promotions after that count as usual.
+// Set division (mod menu): a moderator put you in a division. Your game takes it as your record for this week (with the points the
+// moderator let you keep, or 0) and remembers when it was set, so it's taken once and your own promotions after that count as usual.
 function lgAdopt(set){
   const dv=Math.max(0,Math.min(7,parseInt(set&&set.dv))),at=+(set&&set.at)||0;if(!at||isNaN(dv))return false;
   const L=lgMe();if(at<=(+L.ovr||0))return false;
   const W=lgWeek(Date.now()),moved=(L.dv|0)!==dv;
-  store.set('league',{wk:W.wk,dv,pts:0,w:0,d:0,l:0,ovr:at});LGV++;
-  const id=myAcctId();if(id){WORLD.lg=Object.assign({},WORLD.lg||{});WORLD.lg[id]=[dv,0,W.wk,myNetName()];}
+  const n=v=>Math.max(0,Math.min(500,parseInt(v)||0)),w=n(set.w),d=n(set.d),l=n(set.l),pts=Math.min(n(set.pts),3*w+d);
+  store.set('league',{wk:W.wk,dv,pts,w,d,l,ovr:at});LGV++;
+  const id=myAcctId();if(id){WORLD.lg=Object.assign({},WORLD.lg||{});WORLD.lg[id]=[dv,pts,W.wk,myNetName()];}
   try{lgPush();}catch(e){}
   if(moved){try{frToast(`A moderator moved you to the <b>${esc(divName(dv))}</b> division.`);}catch(e){}}
   try{if(typeof homeOpen==='function'&&homeOpen())renderHome();}catch(e){}

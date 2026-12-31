@@ -434,6 +434,7 @@ async function lgEnsure(env) {
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS league(uid TEXT NOT NULL, wk TEXT NOT NULL, dv INTEGER NOT NULL, pts INTEGER NOT NULL DEFAULT 0, w INTEGER NOT NULL DEFAULT 0, d INTEGER NOT NULL DEFAULT 0, l INTEGER NOT NULL DEFAULT 0, nm TEXT, upd INTEGER NOT NULL, PRIMARY KEY(uid,wk))').run();
   // divisions a moderator set from the mod menu (Set division): the player's game takes it as its own record, so it sticks on every device
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS lg_set(uid TEXT PRIMARY KEY, dv INTEGER NOT NULL, at INTEGER NOT NULL, by TEXT)').run();
+  for (const c of ['pts', 'w', 'd', 'l']) await env.DB.prepare(`ALTER TABLE lg_set ADD COLUMN ${c} INTEGER NOT NULL DEFAULT 0`).run().catch(() => null); // this week's points (and games) they keep in the new division
   LG_OK = true;
 }
 const lgWeekKey = now => { const p = nyParts(now); return ymd(Date.UTC(p.y, p.m - 1, p.d - ((p.dow + 6) % 7))); }; // Monday of this New York week
@@ -443,10 +444,10 @@ async function lgMap(env, now) { // uid -> [division, points, week, name]: each 
   const { results } = await env.DB.prepare('SELECT uid,wk,dv,pts,nm FROM league l WHERE wk>=? AND wk=(SELECT MAX(wk) FROM league x WHERE x.uid=l.uid)').bind(since).all();
   return Object.fromEntries(results.map(r => [r.uid, [r.dv, r.pts, r.wk, r.nm || 'Player']]));
 }
-async function lgSets(env, now) { // uid -> [division, when it was set]: divisions moderators set in the last 60 days
+async function lgSets(env, now) { // uid -> [division, when it was set, points, wins, draws, losses]: divisions moderators set in the last 60 days
   await lgEnsure(env);
-  const { results } = await env.DB.prepare('SELECT uid,dv,at FROM lg_set WHERE at>?').bind(now - 60 * 864e5).all();
-  return Object.fromEntries(results.map(r => [r.uid, [r.dv, r.at]]));
+  const { results } = await env.DB.prepare('SELECT uid,dv,at,pts,w,d,l FROM lg_set WHERE at>?').bind(now - 60 * 864e5).all();
+  return Object.fromEntries(results.map(r => [r.uid, [r.dv, r.at, r.pts || 0, r.w || 0, r.d || 0, r.l || 0]]));
 }
 // ---- Boss Rush (liam, 2026-12-31): from Friday January 1 to Thursday January 7, 2027 (New York time), whoever beats Mira (the 1300 bot)
 // the most times with all 3 crowns wins the star intro, theirs to keep. Ties go to whoever reached that number first.
@@ -1151,22 +1152,22 @@ export default {
           let w = int(b.w, 0, 500), d = int(b.d, 0, 500), l = int(b.l, 0, 500), dv = int(b.dv, 0, 7), pts = int(b.pts, 0, 3 * w + d);
           await lgEnsure(env);
           // a moderator set this player's division and their game hasn't taken it yet (it sends back when the one it took was set):
-          // keep the moderator's division, starting the week over in it, and tell the game so it takes it
-          const set = await env.DB.prepare('SELECT dv,at FROM lg_set WHERE uid=?').bind(me).first();
+          // keep the moderator's division (with the points they kept, if any), and tell the game so it takes it
+          const set = await env.DB.prepare('SELECT dv,at,pts,w,d,l FROM lg_set WHERE uid=?').bind(me).first();
           const take = set && !(+b.ovr >= set.at);
-          if (take) { dv = set.dv; pts = w = d = l = 0; }
+          if (take) { dv = set.dv; pts = set.pts || 0; w = set.w || 0; d = set.d || 0; l = set.l || 0; }
           await env.DB.prepare('INSERT INTO league(uid,wk,dv,pts,w,d,l,nm,upd) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(uid,wk) DO UPDATE SET dv=excluded.dv,pts=excluded.pts,w=excluded.w,d=excluded.d,l=excluded.l,nm=excluded.nm,upd=excluded.upd')
             .bind(me, wk, dv, pts, w, d, l, str(b.nm, 24) || name, now).run();
-          return json(req, { ok: true, wk, dv, pts, ...(take ? { set: { dv: set.dv, at: set.at } } : {}) });
+          return json(req, { ok: true, wk, dv, pts, ...(take ? { set: { dv: set.dv, at: set.at, pts, w, d, l } } : {}) });
         }
         if (op === 'lgFind' || op === 'lgSet') { // Set division (mod menu): only the admin (fp_admins), checked here on the server
           if (!(await fpAdmin(env, me))) return err(req, 'not-admin', 403);
           await lgEnsure(env);
           const wk = lgWeekKey(now);
           const divOf = async uid => { // the division the server has for them now: [division, set by a moderator?]
-            const r = await env.DB.prepare('SELECT dv FROM league WHERE uid=? ORDER BY wk DESC LIMIT 1').bind(uid).first();
+            const r = await env.DB.prepare('SELECT dv,wk,pts FROM league WHERE uid=? ORDER BY wk DESC LIMIT 1').bind(uid).first();
             const s = await env.DB.prepare('SELECT dv,at FROM lg_set WHERE uid=?').bind(uid).first();
-            return { dv: r ? r.dv : s ? s.dv : null, setDv: s ? s.dv : null, setAt: s ? s.at : null };
+            return { dv: r ? r.dv : s ? s.dv : null, pts: r && r.wk === wk ? r.pts : 0, setDv: s ? s.dv : null, setAt: s ? s.at : null };
           };
           if (op === 'lgFind') { // find players by username, with the division each one is in
             const q = String(b.q == null ? '' : b.q).toLowerCase().replace(/[%_\\]/g, '').trim().slice(0, 24);
@@ -1176,15 +1177,18 @@ export default {
             for (const r of results) players.push({ uid: r.uid, name: r.name, ...(await divOf(r.uid)) });
             return json(req, { players, wk });
           }
-          // lgSet: put one player in a division (0 Wood .. 7 Mythic), starting this week over in it (0 points)
+          // lgSet: put one player in a division (0 Wood .. 7 Mythic). keep: true keeps this week's points and games (their record as the server
+          // has it now); otherwise they start this week over in it with 0 points
           const dv = parseInt(b.dv);
           if (!to || /^cf_/.test(to) || !(dv >= 0 && dv <= 7)) return err(req, 'bad-input');
           const u = await env.DB.prepare('SELECT name FROM usernames WHERE uid=?').bind(to).first();
           if (!u) return err(req, 'no-user', 404);
-          await env.DB.prepare('INSERT INTO lg_set(uid,dv,at,by) VALUES(?,?,?,?) ON CONFLICT(uid) DO UPDATE SET dv=excluded.dv,at=excluded.at,by=excluded.by').bind(to, dv, now, me).run();
-          await env.DB.prepare('INSERT INTO league(uid,wk,dv,pts,w,d,l,nm,upd) VALUES(?,?,?,0,0,0,0,?,?) ON CONFLICT(uid,wk) DO UPDATE SET dv=excluded.dv,pts=0,w=0,d=0,l=0,upd=excluded.upd')
-            .bind(to, wk, dv, u.name, now).run();
-          return json(req, { ok: true, uid: to, name: u.name, wk, dv, at: now });
+          const cur = b.keep === true ? await env.DB.prepare('SELECT pts,w,d,l FROM league WHERE uid=? AND wk=?').bind(to, wk).first() : null;
+          const K = { pts: cur ? cur.pts : 0, w: cur ? cur.w : 0, d: cur ? cur.d : 0, l: cur ? cur.l : 0 };
+          await env.DB.prepare('INSERT INTO lg_set(uid,dv,at,by,pts,w,d,l) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(uid) DO UPDATE SET dv=excluded.dv,at=excluded.at,by=excluded.by,pts=excluded.pts,w=excluded.w,d=excluded.d,l=excluded.l').bind(to, dv, now, me, K.pts, K.w, K.d, K.l).run();
+          await env.DB.prepare('INSERT INTO league(uid,wk,dv,pts,w,d,l,nm,upd) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(uid,wk) DO UPDATE SET dv=excluded.dv,pts=excluded.pts,w=excluded.w,d=excluded.d,l=excluded.l,upd=excluded.upd')
+            .bind(to, wk, dv, K.pts, K.w, K.d, K.l, u.name, now).run();
+          return json(req, { ok: true, uid: to, name: u.name, wk, dv, at: now, ...K });
         }
         if (op === 'titles') { // the titles only the player's own game can check (BM: beat every default bot, SM: beat every special bot rated 2000 or below)
           const t = String(b.t || '').split(',').filter((x, i, a) => (x === 'BM' || x === 'SM') && a.indexOf(x) === i).join(',');
