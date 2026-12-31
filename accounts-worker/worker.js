@@ -432,6 +432,8 @@ let LG_OK = false;
 async function lgEnsure(env) {
   if (LG_OK) return;
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS league(uid TEXT NOT NULL, wk TEXT NOT NULL, dv INTEGER NOT NULL, pts INTEGER NOT NULL DEFAULT 0, w INTEGER NOT NULL DEFAULT 0, d INTEGER NOT NULL DEFAULT 0, l INTEGER NOT NULL DEFAULT 0, nm TEXT, upd INTEGER NOT NULL, PRIMARY KEY(uid,wk))').run();
+  // divisions a moderator set from the mod menu (Set division): the player's game takes it as its own record, so it sticks on every device
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS lg_set(uid TEXT PRIMARY KEY, dv INTEGER NOT NULL, at INTEGER NOT NULL, by TEXT)').run();
   LG_OK = true;
 }
 const lgWeekKey = now => { const p = nyParts(now); return ymd(Date.UTC(p.y, p.m - 1, p.d - ((p.dow + 6) % 7))); }; // Monday of this New York week
@@ -440,6 +442,11 @@ async function lgMap(env, now) { // uid -> [division, points, week, name]: each 
   const since = ymd(now - 56 * 864e5);
   const { results } = await env.DB.prepare('SELECT uid,wk,dv,pts,nm FROM league l WHERE wk>=? AND wk=(SELECT MAX(wk) FROM league x WHERE x.uid=l.uid)').bind(since).all();
   return Object.fromEntries(results.map(r => [r.uid, [r.dv, r.pts, r.wk, r.nm || 'Player']]));
+}
+async function lgSets(env, now) { // uid -> [division, when it was set]: divisions moderators set in the last 60 days
+  await lgEnsure(env);
+  const { results } = await env.DB.prepare('SELECT uid,dv,at FROM lg_set WHERE at>?').bind(now - 60 * 864e5).all();
+  return Object.fromEntries(results.map(r => [r.uid, [r.dv, r.at]]));
 }
 // ---- Boss Rush (liam, 2026-12-31): from Friday January 1 to Thursday January 7, 2027 (New York time), whoever beats Mira (the 1300 bot)
 // the most times with all 3 crowns wins the star intro, theirs to keep. Ties go to whoever reached that number first.
@@ -765,6 +772,7 @@ export default {
         const act = Object.fromEntries((await env.DB.prepare('SELECT uid,last FROM act WHERE last>?').bind(Date.now() - 30 * 864e5).all().then(x => x.results).catch(() => [])).map(r => [r.uid, r.last]));
         const lg = await lgMap(env, Date.now()).catch(() => ({})); // ranked divisions: each player's division and league points (not banned or suspended players)
         Object.keys(hide).forEach(u => { delete lg[u]; });
+        const lgs = await lgSets(env, Date.now()).catch(() => ({})); // divisions a moderator set: each player's game adopts its own
         // ratings the admin set (resets rows with a rating, last 90 days): uid -> [rating, when it was set]. Each player's own game applies its reset
         // on its next load; until then the leaderboard shows this rating instead of the older saved one (rows saved before it was set)
         const rset = {};
@@ -773,7 +781,7 @@ export default {
         const brc = await brChamps(env).catch(() => ({})); // Boss Rush champions keep the star intro
         const bmRank = {}; // the Bot Masters with the most checkmates against 2000+ bots get #1, #2 and #3 next to BM
         tr.filter(r => String(r.t || '').split(',').includes('BM') && (r.m2k || 0) > 0).sort((a, b) => b.m2k - a.m2k || a.updated - b.updated).slice(0, 3).forEach((r, i) => { bmRank[r.uid] = i + 1; });
-        return new Response(JSON.stringify({ map: Object.fromEntries(results.map(r => [r.uid, r.cc])), titles: Object.fromEntries(tr.map(r => [r.uid, r.t])), hide, on, intro, bmRank, champ, act, lg, rset, brc }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=20', ...cors(req) } });
+        return new Response(JSON.stringify({ map: Object.fromEntries(results.map(r => [r.uid, r.cc])), titles: Object.fromEntries(tr.map(r => [r.uid, r.t])), hide, on, intro, bmRank, champ, act, lg, lgs, rset, brc }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=20', ...cors(req) } });
       }
       if (path === '/bossrush' && req.method === 'GET') { // Boss Rush standings (top 10) and, once it's over, the champion
         return new Response(JSON.stringify(await brPublic(env, Date.now())), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=15', ...cors(req) } });
@@ -1140,11 +1148,43 @@ export default {
         if (op === 'league') { // ranked divisions: this player's league record for this week (their own game keeps it; same trust as their rating)
           const wk = String(b.wk || ''), cur = lgWeekKey(now), int = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(+v || 0)));
           if (wk !== cur) return json(req, { ok: false, why: 'week', wk: cur });
-          const w = int(b.w, 0, 500), d = int(b.d, 0, 500), l = int(b.l, 0, 500), dv = int(b.dv, 0, 7), pts = int(b.pts, 0, 3 * w + d);
+          let w = int(b.w, 0, 500), d = int(b.d, 0, 500), l = int(b.l, 0, 500), dv = int(b.dv, 0, 7), pts = int(b.pts, 0, 3 * w + d);
           await lgEnsure(env);
+          // a moderator set this player's division and their game hasn't taken it yet (it sends back when the one it took was set):
+          // keep the moderator's division, starting the week over in it, and tell the game so it takes it
+          const set = await env.DB.prepare('SELECT dv,at FROM lg_set WHERE uid=?').bind(me).first();
+          const take = set && !(+b.ovr >= set.at);
+          if (take) { dv = set.dv; pts = w = d = l = 0; }
           await env.DB.prepare('INSERT INTO league(uid,wk,dv,pts,w,d,l,nm,upd) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(uid,wk) DO UPDATE SET dv=excluded.dv,pts=excluded.pts,w=excluded.w,d=excluded.d,l=excluded.l,nm=excluded.nm,upd=excluded.upd')
             .bind(me, wk, dv, pts, w, d, l, str(b.nm, 24) || name, now).run();
-          return json(req, { ok: true, wk, dv, pts });
+          return json(req, { ok: true, wk, dv, pts, ...(take ? { set: { dv: set.dv, at: set.at } } : {}) });
+        }
+        if (op === 'lgFind' || op === 'lgSet') { // Set division (mod menu): only the admin (fp_admins), checked here on the server
+          if (!(await fpAdmin(env, me))) return err(req, 'not-admin', 403);
+          await lgEnsure(env);
+          const wk = lgWeekKey(now);
+          const divOf = async uid => { // the division the server has for them now: [division, set by a moderator?]
+            const r = await env.DB.prepare('SELECT dv FROM league WHERE uid=? ORDER BY wk DESC LIMIT 1').bind(uid).first();
+            const s = await env.DB.prepare('SELECT dv,at FROM lg_set WHERE uid=?').bind(uid).first();
+            return { dv: r ? r.dv : s ? s.dv : null, setDv: s ? s.dv : null, setAt: s ? s.at : null };
+          };
+          if (op === 'lgFind') { // find players by username, with the division each one is in
+            const q = String(b.q == null ? '' : b.q).toLowerCase().replace(/[%_\\]/g, '').trim().slice(0, 24);
+            if (!q) return json(req, { players: [] });
+            const { results } = await env.DB.prepare('SELECT uid, name FROM usernames WHERE lower LIKE ? ORDER BY (lower=?) DESC, lower LIMIT 12').bind(q + '%', q).all();
+            const players = [];
+            for (const r of results) players.push({ uid: r.uid, name: r.name, ...(await divOf(r.uid)) });
+            return json(req, { players, wk });
+          }
+          // lgSet: put one player in a division (0 Wood .. 7 Mythic), starting this week over in it (0 points)
+          const dv = parseInt(b.dv);
+          if (!to || /^cf_/.test(to) || !(dv >= 0 && dv <= 7)) return err(req, 'bad-input');
+          const u = await env.DB.prepare('SELECT name FROM usernames WHERE uid=?').bind(to).first();
+          if (!u) return err(req, 'no-user', 404);
+          await env.DB.prepare('INSERT INTO lg_set(uid,dv,at,by) VALUES(?,?,?,?) ON CONFLICT(uid) DO UPDATE SET dv=excluded.dv,at=excluded.at,by=excluded.by').bind(to, dv, now, me).run();
+          await env.DB.prepare('INSERT INTO league(uid,wk,dv,pts,w,d,l,nm,upd) VALUES(?,?,?,0,0,0,0,?,?) ON CONFLICT(uid,wk) DO UPDATE SET dv=excluded.dv,pts=0,w=0,d=0,l=0,upd=excluded.upd')
+            .bind(to, wk, dv, u.name, now).run();
+          return json(req, { ok: true, uid: to, name: u.name, wk, dv, at: now });
         }
         if (op === 'titles') { // the titles only the player's own game can check (BM: beat every default bot, SM: beat every special bot rated 2000 or below)
           const t = String(b.t || '').split(',').filter((x, i, a) => (x === 'BM' || x === 'SM') && a.indexOf(x) === i).join(',');

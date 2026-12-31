@@ -1291,6 +1291,13 @@ body.fourd #board::after{content:'4D CHESS · ' attr(data-fd) ' turns left';posi
 .dvsvg{display:block;overflow:visible}
 #dvTip{position:fixed;z-index:3000;pointer-events:none;background:#121110;color:#f3ead9;border:1px solid #4a3f31;border-radius:9px;padding:7px 10px;font:600 13px/1.3 system-ui,-apple-system,Segoe UI,sans-serif;box-shadow:0 8px 22px rgba(0,0,0,.5);opacity:0;transform:translateY(3px);transition:opacity .12s,transform .12s;max-width:min(320px,90vw);left:-999px;top:-999px}
 #dvTip.on{opacity:1;transform:none}
+.dvmlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.dvmlist>li{padding:8px 12px;border-radius:10px;background:rgba(255,255,255,.05)}.dvmlist>li.on{background:rgba(255,255,255,.09);outline:1px solid rgba(255,255,255,.14)}
+.dvmrow{display:flex;align-items:center;gap:10px}.dvmname{flex:1;min-width:0;display:flex;flex-direction:column}.dvmname small{opacity:.75}
+.dvmb{width:34px;height:34px;flex:none}.dvmnone{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(255,255,255,.08);font-weight:700;opacity:.7}
+.dvmpick{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
+.dvmopt{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px 6px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.2);color:inherit;font:inherit;cursor:pointer}
+.dvmopt .dvsvg{width:38px;height:38px}.dvmopt small{font-size:11.5px}.dvmopt:hover{border-color:rgba(255,255,255,.4)}.dvmopt.cur{border-color:#eab93c;background:rgba(234,185,60,.12)}.dvmopt:disabled{opacity:.5;cursor:default}
 .dvbtn{display:flex;align-items:center;gap:12px;width:100%;margin:12px 0 2px;text-align:left;background:linear-gradient(180deg,#2f2820,#241f19);border:1px solid #4a3e2f;border-radius:14px;padding:9px 12px;color:var(--text);cursor:pointer;transition:transform .12s,border-color .15s}
 .dvbtn:hover{border-color:#7a6446;transform:translateY(-1px)}
 .dvbtn .dvsvg.big{width:46px;height:46px;flex:none;filter:drop-shadow(0 3px 5px rgba(0,0,0,.5))}
@@ -2305,6 +2312,7 @@ function worldApply(J){
   if(J.hide&&typeof J.hide==='object'){WORLD.hide=J.hide;store.set('worldHide',J.hide);}
   if(J.rset&&typeof J.rset==='object'){WORLD.rset=J.rset;store.set('worldRset',J.rset);rsetFix(WORLD.real);}
   if(J.lg&&typeof J.lg==='object'){WORLD.lg=J.lg;store.set('worldLg',J.lg);try{LGV++;const wk=lgWeek(Date.now()).wk,S0=store.get('lgSnap',null)||{},S1={};S1[wk]=J.lg;Object.keys(S0).sort().reverse().filter(k=>k!==wk).slice(0,1).forEach(k=>{S1[k]=S0[k];});store.set('lgSnap',S1);}catch(e){}} // ranked divisions
+  if(J.lgs&&typeof J.lgs==='object'){try{const id=myAcctId(),x=id&&J.lgs[id];if(Array.isArray(x))lgAdopt({dv:x[0],at:x[1]});}catch(e){}} // a division a moderator set for you
   if(J.map&&typeof J.map==='object'){WORLD.cc=J.map;WORLD.ccAt=Date.now();store.set('worldCC',J.map);syncMyCC();}
 }
 function rowSavedAt(x){const u=x&&(x.updatedAt!=null?x.updatedAt:x.updated);if(u==null)return 0;if(typeof u==='number')return u;
@@ -5721,7 +5729,7 @@ async function loadWorld(force){
 }
 setInterval(()=>{if(homeOpen()&&HOME.view==='board'&&HOME.tab==='world')loadWorld(true);},12000); // keeps ratings and LIVE games fresh
 setTimeout(()=>loadWorld(),1500); // fetch real players early so the board is ready when opened
-$('home').addEventListener('input',e=>{if(e.target&&e.target.id==='fpaQ')fpaSearch(e.target.value);});
+$('home').addEventListener('input',e=>{if(e.target&&e.target.id==='fpaQ')fpaSearch(e.target.value);if(e.target&&e.target.id==='dvmQ')dvmSearch(e.target.value);});
 $('home').addEventListener('click',e=>{
   const rg=e.target.closest('[data-rg]');
   if(rg){const g=gameHistory()[+rg.dataset.rg];if(g){const B=g.local?null:botById(g.bot),sd=g.side||'w';reviewRecord(g,g.local?null:{[sd]:meName(),[sd==='w'?'b':'w']:g.net||B.name});}return;}
@@ -5773,6 +5781,8 @@ $('home').addEventListener('click',e=>{
   else if(a==='fpe-reload'){FPE.list=null;FPE.err=null;renderHome();}
   else if(a==='mod-tab'){HOME.modTab=FPA.admin?t.dataset.v:'fun';if(HOME.modTab==='sugg')SG.adm=null;if(HOME.modTab==='fp')FPE.list=null;sfx('ui');renderHome();if(HOME.modTab==='fun')modLoad();}
   else if(a==='mod-reload'){MOD.list=null;renderHome();modLoad();}
+  else if(a==='dvm-open'){DVM.open=DVM.open===t.dataset.v?null:t.dataset.v;DVM.err=null;DVM.done=null;sfx('ui');const el=$('dvmRes');if(el)el.innerHTML=dvmResHTML();}
+  else if(a==='dvm-set')dvmSet(t);
   else if(a==='mod-join')ctlJoin(t.dataset.v,t.dataset.n||'Player',t.dataset.b||'the bot',t);
   else if(a==='fpa-toggle'){FPA.on=!FPA.on;store.set('fpAdminOn',FPA.on);FPA.list=null;FPA.err=null;sfx('ui');renderHome();}
   else if(a==='fpa-reload'){FPA.list=null;FPA.err=null;renderHome();}
@@ -6920,11 +6930,54 @@ function modHTML(){
     <p class="small">Loading…</p>`; // the fake mod menu: every button starts the joke game, and the account has no real mod powers
   if(!FPA.admin&&!FPA.ctl)return`${vhead('Mod menu')}<p class="lead">Only admins can open the mod menu.</p>`;
   if(!FPA.admin){HOME.modTab='fun';return`${vhead('Mod menu')}<p class="lead">Only mods see this menu, and the server checks every action.</p>${modFunHTML()}`;} // bot mods: play as a bot only, no bans
-  const tab=HOME.modTab==='fun'?'fun':HOME.modTab==='sugg'?'sugg':HOME.modTab==='fp'?'fp':'bans',tb=(id,label)=>`<button class="btn${tab===id?' pri':''}" data-a="mod-tab" data-v="${id}">${label}</button>`;
+  const tab=HOME.modTab==='fun'?'fun':HOME.modTab==='sugg'?'sugg':HOME.modTab==='fp'?'fp':HOME.modTab==='div'?'div':'bans',tb=(id,label)=>`<button class="btn${tab===id?' pri':''}" data-a="mod-tab" data-v="${id}">${label}</button>`;
   return`${vhead('Mod menu')}
     <p class="lead">Only admins see this menu, and the server checks every action.</p>
-    <div class="btns" style="grid-template-columns:1fr 1fr;margin:0 0 14px">${tb('bans','Bans &amp; suspensions')}${tb('fp','Fair play evidence')}${tb('fun','Play as a bot')}${tb('sugg','Suggestions'+(SG.adm?` (${SG.adm.filter(x=>x.status==='new').length})`:''))}</div>
-    ${tab==='bans'?fpAdminHTML():tab==='fp'?fpEvHTML():tab==='sugg'?sgAdminHTML():modFunHTML()}`;
+    <div class="btns" style="grid-template-columns:1fr 1fr;margin:0 0 14px">${tb('bans','Bans &amp; suspensions')}${tb('fp','Fair play evidence')}${tb('fun','Play as a bot')}${tb('sugg','Suggestions'+(SG.adm?` (${SG.adm.filter(x=>x.status==='new').length})`:''))}${tb('div','Set division')}</div>
+    ${tab==='bans'?fpAdminHTML():tab==='fp'?fpEvHTML():tab==='sugg'?sgAdminHTML():tab==='div'?dvmHTML():modFunHTML()}`;
+}
+/* Mod menu, Set division (admins only, checked by the accounts server): put a player in a ranked division, Wood to Mythic.
+   The server keeps it, and the player's own game takes it as their record for this week (0 points, a fresh start in that division),
+   on every device, the next time it talks to the server. After that their own promotions and relegations count as usual. */
+const DVM={q:'',found:null,open:null,busy:false,err:null,done:null};
+let dvmT=0;
+function dvmSearch(q){
+  DVM.q=q.trim();DVM.found=null;DVM.open=null;DVM.err=null;DVM.done=null;clearTimeout(dvmT);const el=$('dvmRes');if(el)el.innerHTML=dvmResHTML();
+  if(!DVM.q)return;const mine=DVM.q;
+  dvmT=setTimeout(async()=>{let r;try{r=(await window.ChessCoach.social('lgFind',{q:mine})).players||[];}catch(e){r=String(e&&e.message||e).includes('403')?'403':'err';}
+    if(DVM.q!==mine)return;DVM.found=r;const el2=$('dvmRes');if(el2)el2.innerHTML=dvmResHTML();},300);
+}
+function dvmResHTML(){
+  const R=DVM.found;if(!DVM.q)return'';
+  if(R==='403')return`<div class="neterr">Only the admin account can set divisions.</div>`;
+  if(R==='err')return`<div class="neterr">Couldn't search. Check your connection.</div>`;
+  if(!R)return`<p class="small">Searching…</p>`;
+  if(!R.length)return`<p class="small">No player with a username starting with “${esc(DVM.q)}”.</p>`;
+  return`<ul class="dvmlist">${R.map(p=>{const has=p.dv!=null,open=DVM.open===p.uid;
+    return`<li${open?' class="on"':''}><div class="dvmrow">${has?divSvg(p.dv,'dvmb'):'<span class="dvmb dvmnone">?</span>'}
+      <span class="dvmname"><b>${esc(p.name)}</b><small>${has?esc(divName(p.dv))+' division':'No division yet (placed by rating when they play)'}${p.setAt?` · set by a mod ${esc(sgWhen(p.setAt))}`:''}</small></span>
+      <button class="btn sm${open?'':' pri'}" data-a="dvm-open" data-v="${esc(p.uid)}">${open?'Close':'Set division'}</button></div>
+      ${open?`<div class="dvmpick">${DIVS.map((D,i)=>`<button class="dvmopt${has&&i===p.dv?' cur':''}" data-a="dvm-set" data-v="${esc(p.uid)}" data-n="${esc(p.name)}" data-d="${i}"${DVM.busy?' disabled':''}>${divSvg(i)}<small>${D.name}</small></button>`).join('')}</div>
+        ${DVM.err?`<div class="neterr" style="margin-top:8px">${esc(DVM.err)}</div>`:''}<p class="small" style="margin:8px 0 0;opacity:.8">They start this week over in the new division with 0 points. It shows on their badge right away, and their game takes it the next time it talks to the server.</p>`:''}
+      ${DVM.done===p.uid?`<p class="sgok" style="margin:8px 0 0">Moved to ${esc(divName(p.dv))}.</p>`:''}</li>`;}).join('')}</ul>`;
+}
+function dvmHTML(){
+  return`<div style="margin:12px 0 4px"><label for="dvmQ" style="display:block;margin-bottom:6px"><b>Set a player's ranked division</b></label>
+    <input id="dvmQ" type="search" autocomplete="off" placeholder="Type their username" value="${esc(DVM.q||'')}" style="width:100%;box-sizing:border-box;padding:9px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.25);color:inherit;font:inherit">
+    <div id="dvmRes" style="margin-top:8px">${dvmResHTML()}</div></div>`;
+}
+async function dvmSet(t){
+  const uid=t.dataset.v,name=t.dataset.n||'Player',dv=+t.dataset.d,p=Array.isArray(DVM.found)&&DVM.found.find(x=>x.uid===uid);
+  if(p&&p.dv===dv&&!confirm(`${name} is already in ${divName(dv)}. Set it again? Their points this week go back to 0.`))return;
+  if(!(p&&p.dv===dv)&&!confirm(`Move ${name} to the ${divName(dv)} division? They start this week over in ${divName(dv)} with 0 points.`))return;
+  DVM.busy=true;DVM.err=null;const el=$('dvmRes');if(el)el.innerHTML=dvmResHTML();
+  try{const r=await window.ChessCoach.social('lgSet',{to:uid,dv});
+    if(p){p.dv=r.dv;p.setDv=r.dv;p.setAt=r.at;}DVM.open=null;DVM.done=uid;
+    WORLD.lg=Object.assign({},WORLD.lg||{});WORLD.lg[uid]=[r.dv,0,r.wk,r.name||name];LGV++;WORLD.ccAt=0;
+    if(uid===myAcctId())lgAdopt({dv:r.dv,at:r.at});
+    frToast(`<b>${esc(name)}</b> is now in the <b>${esc(divName(r.dv))}</b> division.`);}
+  catch(e){DVM.err=String(e&&e.message||e).includes('403')?'Only the admin account can set divisions.':'Couldn\'t save it. Check your connection and try again.';}
+  DVM.busy=false;const el2=$('dvmRes');if(el2)el2.innerHTML=dvmResHTML();
 }
 /* Mod menu, Fair play evidence: flagged players, each with a link to one page of evidence (fairplay.html?evidence=uid):
    engine accuracy per game, move times, tab switches, normal chess against special games, and a move-by-move replay of every saved game */
@@ -7798,7 +7851,7 @@ function lgMe(){
     const played=(L.w||0)+(L.d||0)+(L.l||0);let rank=0,up=false,down=false;
     if(played){const T=lgTable(lgWeekOf(L.wk).end,L,lgRealMap(L.wk));rank=T.findIndex(x=>x.me)+1;up=rank>0&&rank<=LG_UP&&L.pts>0&&L.dv<7;down=!up&&rank>T.length-LG_DOWN&&(L.dv|0)>0;}
     if(played)store.set('leagueLast',{wk:L.wk,dv:L.dv,rank,pts:L.pts,w:L.w,d:L.d,l:L.l,up,down,seen:false});
-    L={wk:W.wk,dv:Math.max(0,Math.min(7,(+L.dv||0)+(up?1:0)-(down?1:0))),pts:0,w:0,d:0,l:0};store.set('league',L);setTimeout(()=>{try{lgPush();}catch(e){}},0);
+    L={wk:W.wk,dv:Math.max(0,Math.min(7,(+L.dv||0)+(up?1:0)-(down?1:0))),pts:0,w:0,d:0,l:0,...(L.ovr?{ovr:L.ovr}:{})};store.set('league',L);setTimeout(()=>{try{lgPush();}catch(e){}},0);
   }
   return L;}
 const myDiv=()=>lgMe().dv|0;
@@ -7816,8 +7869,20 @@ function lgGame(score){ // a ranked online game just finished
 let LG_PUSHED='',LG_BUSY=false;
 function lgPush(){ // let the server know your division and points (signed-in players), so others see your badge
   const id=myAcctId(),C=window.ChessCoach;if(!id||!C||!C.social||LG_BUSY)return;
-  const L=lgMe(),nm=myNetName(),k=[id,L.wk,L.dv,L.pts,L.w,L.d,L.l,nm].join(':');if(LG_PUSHED===k)return;LG_BUSY=true;
-  C.social('league',{wk:L.wk,dv:L.dv,pts:L.pts,w:L.w||0,d:L.d||0,l:L.l||0,nm}).then(r=>{if(r&&r.ok){LG_PUSHED=k;WORLD.lg=Object.assign({},WORLD.lg||{});WORLD.lg[id]=[L.dv,L.pts,L.wk,nm];}}).catch(()=>{}).finally(()=>{LG_BUSY=false;});}
+  const L=lgMe(),nm=myNetName(),k=[id,L.wk,L.dv,L.pts,L.w,L.d,L.l,nm,L.ovr||0].join(':');if(LG_PUSHED===k)return;LG_BUSY=true;let take=null;
+  C.social('league',{wk:L.wk,dv:L.dv,pts:L.pts,w:L.w||0,d:L.d||0,l:L.l||0,nm,ovr:L.ovr||0}).then(r=>{if(r&&r.ok){if(r.set){take=r.set;return;}LG_PUSHED=k;WORLD.lg=Object.assign({},WORLD.lg||{});WORLD.lg[id]=[L.dv,L.pts,L.wk,nm];}}).catch(()=>{}).finally(()=>{LG_BUSY=false;if(take)lgAdopt(take);});}
+// Set division (mod menu): a moderator put you in a division. Your game takes it as your record for this week (0 points, a fresh start
+// in that division) and remembers when it was set, so it's taken once and your own promotions after that count as usual.
+function lgAdopt(set){
+  const dv=Math.max(0,Math.min(7,parseInt(set&&set.dv))),at=+(set&&set.at)||0;if(!at||isNaN(dv))return false;
+  const L=lgMe();if(at<=(+L.ovr||0))return false;
+  const W=lgWeek(Date.now()),moved=(L.dv|0)!==dv;
+  store.set('league',{wk:W.wk,dv,pts:0,w:0,d:0,l:0,ovr:at});LGV++;
+  const id=myAcctId();if(id){WORLD.lg=Object.assign({},WORLD.lg||{});WORLD.lg[id]=[dv,0,W.wk,myNetName()];}
+  try{lgPush();}catch(e){}
+  if(moved){try{frToast(`A moderator moved you to the <b>${esc(divName(dv))}</b> division.`);}catch(e){}}
+  try{if(typeof homeOpen==='function'&&homeOpen())renderHome();}catch(e){}
+  return true;}
 setInterval(()=>{try{lgPush();}catch(e){}},60000);
 // someone's division and where they are in their league this week: {dv, rank} (rank 0 = not known)
 function divOf(x){
