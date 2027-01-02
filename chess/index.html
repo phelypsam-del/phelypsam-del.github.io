@@ -2463,6 +2463,8 @@ const QSYM={brilliant:'!!',great:'!',best:'<svg viewBox="0 0 24 24"><path d="M12
   good:'<svg viewBox="0 0 24 24"><path d="M4.5 12.5l5 5 10-11" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   book:'<svg viewBox="0 0 24 24"><path d="M3 5.5C5.5 4 8.5 4 11 5.6V20c-2.5-1.5-5.5-1.5-8 0zM21 5.5C18.5 4 15.5 4 13 5.6V20c2.5-1.5 5.5-1.5 8 0z" fill="currentColor"/></svg>',
   inacc:'?!',mistake:'?',blunder:'??'};
+// multiplayer (online, quick match, ranked, friends, same-screen): no move grades or best moves while the game is on
+const mpPlay=()=>!!(S&&(S.net||S.ghost||S.local)&&!S.over&&!S.tut);
 function classify(loss,isBest){
   if(isBest||loss<=8)return'best';if(loss<=40)return'excellent';if(loss<=100)return'good';
   if(loss<=200)return'inacc';if(loss<=400)return'mistake';return'blunder';
@@ -2873,7 +2875,8 @@ function humanMove(m){
   if(m.promo)extras.push(`Promoted to a ${pieceName(m.promo)}!`);
   if(inCheck(G.w))extras.push('Check!');
   if(S.poisonSpread){const ps=S.poisonSpread;S.poisonSpread=null;extras.push(ic('skull')+' That was your poisoned piece! It captured, so the poison has secretly moved to another of your pieces.');S.chat={text:pickLine(S.bot,'spread'),played:S.chat&&S.chat.played};S.pendingWave=ic('skull')+' The poison has spread to another piece!';}
-  S.card={q,title:(S.local?sideName(mover)+': ':'')+sanStr,text:text+(extras.length?' '+extras.join(' '):''),coach:CO&&!S.local?CO:null};
+  if(mpPlay())S.card={q:null,title:(S.local?sideName(mover)+': ':'')+sanStr,text:extras.join(' '),coach:null}; // multiplayer: no grade, no better move
+  else S.card={q,title:(S.local?sideName(mover)+': ':'')+sanStr,text:text+(extras.length?' '+extras.join(' '):''),coach:CO&&!S.local?CO:null};
   if(S.local){
     S.human=G.w?'w':'b';
     if(S.autoFlip)S.flip=S.human==='b';
@@ -3965,7 +3968,7 @@ function showHint(bm,bySF){
 $('hintBtn').onclick=()=>{
   sfx('hint');
   if(S.tut){if(S.tut.kind==='ot'){OT.hint();return;}if(humanTurn()&&!S.busy)(S.tut.kind==='puz'?puzHint:tutHint)();return;}
-  if(!S.human||S.over||S.busy||!humanTurn()||S.hintBusy)return;
+  if(!S.human||S.over||S.busy||!humanTurn()||S.hintBusy||mpPlay())return;
   if(S.hint&&S.hint.m&&S.hint.ply===S.hist.length){showHint(S.hint.m,S.hint.sf);return;}   // second press: show where it goes
   const fallback=()=>{if(!S.coach)analyze();const C=S.coach;if(!C||!C.bm)return;
     const cands=[];for(const m of S.legal){const sc=C.map[mkey(m)];if(sc!=null)cands.push({m,score:sc});}
@@ -4388,7 +4391,7 @@ function render(){
   const tg={};if(!viewing)for(const t of S.targets)tg[t.to]=t;
   // move-quality badge on the square the last shown move landed on
   let QB=null;{const k=curPly(),hq=k>0?(S.review&&S.review.data[k-1]?S.review.data[k-1].q:S.hist[k-1]&&S.hist[k-1].q):null;
-    if(hq&&Q[hq]&&hq!=='illegal'&&LM&&pref.badges!==false){const key=S.gid+':'+k+':'+hq;QB={sq:LM.to,q:hq,pop:key!==S.qbKey};if(QB.pop){S.qbKey=key;if(/brilliant|great/.test(hq)&&!viewing)setTimeout(()=>sfx('select'),120);}}}
+    if(hq&&Q[hq]&&hq!=='illegal'&&LM&&pref.badges!==false&&!mpPlay()){const key=S.gid+':'+k+':'+hq;QB={sq:LM.to,q:hq,pop:key!==S.qbKey};if(QB.pop){S.qbKey=key;if(/brilliant|great/.test(hq)&&!viewing)setTimeout(()=>sfx('select'),120);}}}
   const MKS=MK.key===mkKey()?MK.sqs:[],CSG=S.spectate&&S.spectate.ctl&&S.spectate.ctl.botTurn&&!S.spectate.ctl.sent?S.spectate.ctl.sug:null;
   for(let i=0;i<64;i++){
     const sq=S.flip?63-i:i,r=sq>>3,c=sq&7,p=VB[sq];
@@ -4424,7 +4427,7 @@ function render(){
   }
   const RV=S.review&&S.review.done?S.review:null;
   if(RV){const d=RV.data[curPly()-1];if(d&&d.best&&d.q!=='best'&&d.q!=='book')el.insertAdjacentHTML('beforeend',boardArrow(d.best.from,d.best.to,'#4fbf5a'));}
-  else if(S.arrow&&S.view===S.hist.length-1)el.insertAdjacentHTML('beforeend',boardArrow(S.arrow.from,S.arrow.to,S.arrow.col));
+  else if(S.arrow&&S.view===S.hist.length-1&&!mpPlay())el.insertAdjacentHTML('beforeend',boardArrow(S.arrow.from,S.arrow.to,S.arrow.col));
   else if(S.tip&&S.tip.arrow&&S.view==null&&humanTurn()&&!S.over)el.insertAdjacentHTML('beforeend',boardArrow(S.tip.arrow.from,S.tip.arrow.to,S.tip.arrow.col));
   {const ua=(MK.key===mkKey()?MK.arrows:[]).concat(MK.draw&&MK.draw.to!==MK.draw.from?[MK.draw]:[]);
    if(ua.length)el.insertAdjacentHTML('beforeend',userArrowsSVG(ua));}
@@ -4506,13 +4509,13 @@ function render(){
   renderReview();
   $('resignBtn').disabled=!S.human||!!S.over||!!S.tut;
   $('undoBtn').disabled=!canUndo()||!!(S.over&&S.over.type==='review');
-  $('hintBtn').disabled=!S.human||!!S.over||!!S.busy||!humanTurn()||!!(S.net||S.ghost);
+  $('hintBtn').disabled=!S.human||!!S.over||!!S.busy||!humanTurn()||!!(S.net||S.ghost||S.local);
   renderClocks();
   specDecor();
   musicSync();
 }
 const invisHidden=p=>!!(p&&S.bot&&S.bot.invis&&!S.over&&!S.local&&S.human&&isW(p)!==humanW()&&up(p)!=='K');
-function cell(h,rd){const q=rd?rd.q:h.q;return(q?`<i class="qd" style="background:${Q[q].col}" title="${Q[q].label}"></i>`:'')+h.san;}
+function cell(h,rd){const q=rd?rd.q:mpPlay()?null:h.q;return(q?`<i class="qd" style="background:${Q[q].col}" title="${Q[q].label}"></i>`:'')+h.san;}
 function endText(){
   const o=S.over,n=S.bot.name;
   if(S.local){
