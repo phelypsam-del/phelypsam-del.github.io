@@ -13,7 +13,7 @@ Per player move (opening, forced moves, moves played after a hint and already-de
   - think time (sent by the game): engines make players' times flat, and hard moves come as fast as easy ones
   - leaving the page during the player's turn (sent by the game): moves right after coming back are compared with the rest
 """
-import json, math, os, subprocess, sys, time, urllib.request
+import json, math, os, subprocess, sys, time, urllib.error, urllib.request
 
 API = os.environ.get('FAIRPLAY_API', 'https://knightfall-accounts.phelypsam.workers.dev')
 DEPTH = int(os.environ.get('FAIRPLAY_DEPTH', '16'))
@@ -29,23 +29,40 @@ HARD_MAX = 600      # ...and the game isn't already decided
 FAST_DS = 30        # a 'fast' move: 3 seconds or less (tenths of a second)
 
 
-def oidc_token():
-    url = os.environ.get('ACTIONS_ID_TOKEN_REQUEST_URL')
-    tok = os.environ.get('ACTIONS_ID_TOKEN_REQUEST_TOKEN')
-    if not url or not tok:
-        sys.exit('No GitHub sign-in token: this script runs only inside the fairplay workflow.')
-    req = urllib.request.Request(url + '&audience=knightfall-fairplay', headers={'Authorization': 'Bearer ' + tok})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return json.load(r)['value']
+TOKEN_MAX_AGE = float(os.environ.get('FAIRPLAY_TOKEN_MAX_AGE', '120'))  # GitHub's sign-in token is only good for about 5 minutes, so get a new one well before that
 
 
-def call(path, token, body=None):
+class Auth:
+    """GitHub sign-in token for the accounts server, fetched again whenever it's getting old."""
+    def __init__(self):
+        self.url = os.environ.get('ACTIONS_ID_TOKEN_REQUEST_URL')
+        self.req_tok = os.environ.get('ACTIONS_ID_TOKEN_REQUEST_TOKEN')
+        if not self.url or not self.req_tok:
+            sys.exit('No GitHub sign-in token: this script runs only inside the fairplay workflow.')
+        self.value, self.at = None, 0.0
+
+    def token(self, fresh=False):
+        if fresh or self.value is None or time.time() - self.at > TOKEN_MAX_AGE:
+            req = urllib.request.Request(self.url + '&audience=knightfall-fairplay', headers={'Authorization': 'Bearer ' + self.req_tok})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                self.value = json.load(r)['value']
+            self.at = time.time()
+        return self.value
+
+
+def call(path, auth, body=None):
+    """Ask the accounts server. A 401 (token no longer accepted) gets one retry with a brand-new token."""
     data = None if body is None else json.dumps(body).encode()
-    req = urllib.request.Request(API + path, data=data, method='GET' if body is None else 'POST',
-                                 headers={'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json',
-                                          'User-Agent': 'knightfall-fairplay'})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return json.load(r)
+    for attempt in (0, 1):
+        req = urllib.request.Request(API + path, data=data, method='GET' if body is None else 'POST',
+                                     headers={'Authorization': 'Bearer ' + auth.token(fresh=attempt == 1),
+                                              'Content-Type': 'application/json', 'User-Agent': 'knightfall-fairplay'})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            if e.code != 401 or attempt == 1:
+                raise
 
 
 class Engine:
@@ -209,12 +226,13 @@ def accuracy(best, after):
 
 def main():
     start = time.time()
-    token = oidc_token()
-    games = call('/fairplay/pending?n=%d' % MAX_GAMES, token)['games']
+    auth = Auth()
+    games = call('/fairplay/pending?n=%d' % MAX_GAMES, auth)['games']
     print('%d game(s) waiting' % len(games))
     if not games:
         return
     eng = Engine()
+    failed = 0
     for g in games:
         if time.time() - start > TIME_BUDGET:
             print('Out of time; the rest wait for the next run'); break
@@ -224,14 +242,20 @@ def main():
             print('game %s: could not check (%s)' % (g['id'], e))
             res = {'id': g['id'], 'n': 0, 'acpl': None, 't1n': 0, 't1': None, 'na': 0, 'acc': None, 'ex': {}, 'depth': DEPTH, 'engine': eng.name, 'moves': []}
             eng = Engine()
-        if time.time() - start > 3000:
-            token = oidc_token()
-        r = call('/fairplay/result', token, res)
+        try:
+            r = call('/fairplay/result', auth, res)
+        except (urllib.error.URLError, OSError, ValueError) as e:  # the game stays in the queue for the next run
+            print('game %s: result not saved (%s), will retry next run' % (g['id'], e))
+            failed += 1
+            continue
         ex = res.get('ex') or {}
         print('game %s: %d moves counted, accuracy %s, avg loss %s, top match %s, only-moves found %s/%s, left page %s times -> level %s' % (
             g['id'], res['n'], None if res['acc'] is None else round(res['acc'], 1), None if res['acpl'] is None else round(res['acpl'], 1),
             None if res['t1'] is None else '%d%%' % round(res['t1'] * 100),
             round((ex.get('hardHit') or 0) * ex.get('hardN', 0)), ex.get('hardN', 0), ex.get('awayEvents', 0), r.get('level')))
+
+    if failed:
+        sys.exit('%d result(s) could not be saved' % failed)
 
 
 if __name__ == '__main__':
